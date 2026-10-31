@@ -1,0 +1,24 @@
+<div id="proof-picker" class="authority-picker">
+  <h3>查找具体依据</h3>
+  <p class="small muted">本包共 {{ picker.total }} 条具体依据，每页最多25条。筛选和加入选择只保留本页填写，不保存业务判断；原文在新标签页打开。</p>
+  <div class="picker-filters">
+    <label>来源资料<select name="proof_source"><option value="">全部来源</option>{% for source in sources %}<option value="{{ source.occurrence_id }}" {% if form.proof_source == source.occurrence_id %}selected{% endif %}>{{ source.label }}（{{ source.proof_count }}条）</option>{% endfor %}</select></label>
+    <label>位置<input name="proof_position" value="{{ form.proof_position }}" maxlength="100" placeholder="段落、工作表、G15 或页码"></label>
+    <label>正文关键词<input name="proof_q" value="{{ form.proof_q }}" maxlength="100" placeholder="搜索保存的原文，不推测未提取内容"></label>
+  </div>
+  <div class="form-actions">
+    <button type="submit" name="picker_action" value="filter" formnovalidate class="button secondary">筛选依据</button>
+    <button type="submit" name="picker_action" value="clear" formnovalidate class="button secondary">清除筛选</button>
+  </div>
+  <p class="small" role="status">匹配 {{ picker.page.paginator.count }} 条 · 第 {{ picker.page.number }} / {{ picker.page.paginator.num_pages }} 页 · 已选及引用 {{ picker.retained|length }} 条 · 当前选择区与结果页未展示 {{ picker.hidden }} 条</p>
+  {% for proof in picker.page %}
+    {% if proof.selected %}<p class="small picker-selected">{{ proof.label }} · 已在下方选择区保留 <a href="{% url 'workbench:evidence' proof.id %}" target="_blank" rel="noopener">回看原文 ↗</a></p>
+    {% else %}{% include 'workbench/authority_proof.html' %}{% endif %}
+  {% empty %}<p class="notice neutral">没有匹配的具体依据。请调整来源、位置或关键词；已选依据仍在下方保留。</p>{% endfor %}
+  <div class="form-actions">
+    <button type="submit" name="picker_action" value="apply" formnovalidate class="button secondary">加入选择 / 更新选择区</button>
+    {% if picker.page.has_previous %}<button type="submit" name="picker_action" value="previous" formnovalidate class="button secondary">上一页依据</button>{% endif %}
+    {% if picker.page.has_next %}<button type="submit" name="picker_action" value="next" formnovalidate class="button secondary">下一页依据</button>{% endif %}
+  </div>
+  <p class="small muted">勾选结果后加入选择或翻页，会保留勾选项及其他输入。字段引用的依据自动保留；要移除它，请先清除对应字段引用。下拉框只列已选及当前页，其他依据可通过筛选加入。</p>
+</div>

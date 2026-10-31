@@ -1,0 +1,26 @@
+{% extends 'workbench/base.html' %}
+{% block title %}原生Excel价格数据质量{% endblock %}
+{% block breadcrumb %}原生Excel质量审核{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>原生Excel入库质量检查</h1><p>将需人工关注的金额异常集中到来源工作簿层，不要求逐条检查全部材料单价。</p></div><a class="button secondary" href="{% url 'workbench:native_excel_prices' %}">返回价格查询 →</a></div>
+<div class="notice neutral"><strong>机器核验不等于合同审核。</strong> 金额差异可能由公式、综合单价组成、税口径、字段错位等原因产生；在查明原因前不自动修订原Excel单价、合价，不进入历史正式价格库。</div>
+<p class="small muted">已按原表复核{{ corrected_count }}条错误单价列映射；{{ excluded_count }}条综合单价成本组成行不再参与工程量清单统计。原始提取与其审计凭证仍保留。</p>
+<section class="metrics"><div><span>新增完整待核明细</span><strong>{{ complete_total }}</strong></div>
+<div><span>需复核金额明细</span><strong>{{ amount_mismatches }}</strong></div>
+<div><span>金额差异集中来源</span><strong>{{ groups|length }}份</strong></div>
+<div><span>独立不完整价格证据</span><strong>{{ partial_total }}</strong></div></section>
+<section class="panel quote-panel"><h2>金额异常按Excel文件集中核对</h2>
+<p>技术排查后仅保留未能自动解释的金额差异；请按下方文件集中人工核对。</p>
+<div class="table-scroll"><table><thead><tr><th>来源合同 / 项目</th><th>业务阶段</th><th>异常行数</th><th>操作</th></tr></thead><tbody>
+{% for group in groups %}<tr><td>{{ group.source__contract_codes_candidate|default:"编号待核" }}<small>{{ group.source__relative_path|truncatechars:115 }}</small></td><td>{{ group.source__document_stage_candidate }}</td><td><strong>{{ group.count }}</strong></td>
+<td><a href="{% url 'workbench:native_excel_prices' %}?amount=MONEY_MISMATCH_REVIEW&amp;source={{ group.source_id }}">只查看该文件异常 →</a></td></tr>
+{% empty %}<tr><td colspan="4">当前没有金额不一致的记录。</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel quote-panel"><h2>当前全量检查与来源关联</h2>
+<p>现库登记{{ source_count }}份原生Excel，本轮已有{{ run_count }}份持久化文件处理结果；执行失败或待恢复{{ run_errors }}份。文件来源对应{{ source_relation_count }}条，均保留匹配依据与候选状态。</p>
+<p>当前完整待核清单<strong>{{ complete_total }}条</strong>，其中金额差异<strong>{{ amount_mismatches }}条</strong>。按相同来源单价单元格折叠后的独立证据<strong>{{ partial_total }}条</strong>。指标实时读取数据库，技术处理状态不表示业务批准。</p></section>
+<section class="panel quote-panel"><h2>仍需补齐的版式</h2><p>原生Excel文件已登记，但尚不能断言所有清单均已完整提取。</p>
+<p><strong>已有完整清单新增明细：</strong>{{ complete_sources }}份；<strong>仅有不完整价格证据、无新增完整清单：</strong>{{ partial_without_complete }}份；<strong>尚需核对原表结构或非价格性质：</strong>{{ needs_layout }}份（不包括已有旧库复用的文件）。</p>
+<p>确认字段映射冲突时必须先核对原Excel工作表和列位置，不能直接更改正式合同价。</p>
+<p><a class="button secondary" href="{% url 'workbench:native_excel_partial_prices' %}">查询不完整单价证据 →</a> <a class="button secondary" href="{% url 'workbench:reorganized_excel_catalog' %}">原始文件索引 →</a></p>
+</section>{% endblock %}

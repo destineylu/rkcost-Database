@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block title %}登录{% endblock %}
+{% block content %}{% if demo_mode %}<section class="notice neutral"><h2>进入可操作报价演示</h2><p>独立数据库支持搜索、引用、计算、保存重开。请在隔离副本操作。</p><a class="button primary" href="{% url 'workbench:quotations' %}">进入可操作报价演示 →</a> <a class="button secondary" href="{% url 'workbench:home' %}">进入本轮隔离产品演示 →</a></section>{% endif %}<div class="login-layout"><section class="login-intro"><div class="eyebrow">融科工程造价工作台</div><h1>查得到、比得清，<br>报得出、结得准。</h1><p>历史合同价格可检索、可比较、可追溯；<br>报价与框架协议结算在同一工作台完成。</p><div class="intro-rule"><span>智能造价参考</span><span>造价指标库</span><span>工程报价</span><span>框架协议结算</span><span>供应商看板</span></div></section>
+<section class="login-card"><span class="section-index">进入工作台</span><h2>账号登录</h2><p class="muted">仅能查看已向当前账号授权的资料。</p>
+{% if limited %}<div class="notice error" role="alert">尝试次数过多，请5分钟后再试。</div>{% elif form.errors %}<div class="notice error" role="alert">账号或密码不正确，或账号已停用。</div>{% endif %}
+<form method="post">{% csrf_token %}{% if next_path %}<input type="hidden" name="next" value="{{ next_path }}">{% endif %}<label for="id_username">登录名</label><input id="id_username" name="username" type="text" autocomplete="username" maxlength="150" value="{{ form.username.value|default:'' }}" required autofocus>
+<label for="id_password">密码</label><input id="id_password" name="password" type="password" autocomplete="current-password" required>
+<button class="button primary full" type="submit">登录</button></form><p class="login-note">{% if quotation_demo_only %}普通演示账号：e2e-v3-reader；审核演示账号：e2e-v3-reviewer；密码均为 fixture-only。仅供本机合成报价副本。{% elif demo_mode %}使用独立演示账号；合成示例和实际未审核候选均非批准价格。{% else %}首位使用者：RK。账号权限与业务批准分开。{% endif %}</p></section></div>{% endblock %}
+

@@ -1,0 +1,16 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF来源组详情{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>来源候选分组：{{ group_key }}</h1>
+<p>同一编号组内的PDF仍可能是不同的报价阶段、供应商或合同版本。必须由有权操作人员根据原件和合同材料建立准确的合同关联。</p>
+<p><a href="{% url 'workbench:pdf_contract_groups' %}">← 返回分组</a></p>
+{% if can_propose %}<h2>由有权人员批量提交候选归属（不等于合同确认）</h2>
+<p>只能将核对过原件、合同编号完全一致且本人拥有来源审核权限的PDF加入该批次；尚不能通过这个按钮发布单价。</p>
+<form method="post" action="{% url 'workbench:pdf_contract_group_propose' group_key %}">{% csrf_token %}
+<input type="hidden" name="idempotency_key" value="{{ proposal_key }}">
+<p><label>真实合同版本 <select name="contract_id" required><option value="">核对后选择</option>{% for c in matching_contracts %}<option value="{{ c.pk }}">{{ c.name|truncatechars:75 }} · {{ c.business_number }} · V{{ c.version }}</option>{% endfor %}</select></label></p>
+<p><label>本组资料归属角色 <select name="relation_kind" required><option value="boq_detail">合同工程量清单</option><option value="quote_attachment">报价附件</option><option value="pricing_explanation">价格说明</option><option value="summary_attachment">汇总附件</option><option value="unclassified">尚未分类</option></select></label></p>
+<p><label>本人确认合同归属的依据与尚不明确事项 <textarea name="reason" minlength="24" maxlength="3000" rows="3" required></textarea></label></p>
+<p><label><input type="checkbox" name="inspected_all" value="yes" required> 我逐份查看了下面选中的原PDF和合同材料，理解这只是候选关联</label></p>
+{% endif %}
+<div class="table-scroll"><table><thead><tr>{% if can_propose %}<th>选中核对的PDF</th>{% endif %}<th>来源编号</th><th>文件路径</th><th>候选精确合同编号</th><th>可核对内容</th></tr></thead><tbody>
+{% for record in records %}<tr>{% if can_propose %}<td>{% if record.can_propose_source %}<input type="checkbox" name="source_sha256" value="{{ record.source_sha256 }}" aria-label="选择 {{ record.source_id }}">{% else %}缺少来源权限{% endif %}</td>{% endif %}<td>{{ record.source_id }}</td><td class="wrap-any">{{ record.original_path }}</td><td>{{ record.exact_business_number|default:'未知' }}</td><td><a href="{% url 'workbench:machine_controlled_source_pdf' record.source_sha256 %}" target="_blank" rel="noopener">受控原件 ↗</a> · <a href="{% url 'workbench:machine_source_pages' %}?source={{ record.source_id|urlencode }}">查看该文件候选页 →</a></td></tr>{% endfor %}
+</tbody></table></div>{% if can_propose %}<button type="submit">批量保存已选PDF的候选合同归属（不批准价格）</button></form>{% endif %}</div></section>{% endblock %}

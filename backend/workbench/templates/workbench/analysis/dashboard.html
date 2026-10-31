@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}{% block title %}数据覆盖与进展{% endblock %}{% block breadcrumb %}数据覆盖与进展{% endblock %}{% block content %}<div class="page-heading"><div><h1>数据覆盖与业务进展</h1><p>按当前账号权限统计。候选价格、正式价格与批准结算分别呈现，模拟业务不计入真实汇总。</p></div></div>
+<section class="metrics">{% for label,value in stats.items %}<div><span>{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}</section>
+<div class="grid-2">
+<section class="panel"><div class="panel-heading"><div><h2>合同与结算进展</h2><p>可见正式合同版本 {{ contract_count }} 个{% if candidates != None %} · 主数据候选 {{ candidates }} 个（不代表真实供应商数）{% endif %}</p></div></div><div class="panel-body">
+<h3>工单状态</h3><div class="chips">{% for state,count in workstates.items %}<span class="tag">{{ state|business_state }} · {{ count }}</span>{% empty %}<span class="muted small">暂无工单</span>{% endfor %}</div>
+<h3 class="mt">结算状态</h3><div class="chips">{% for state,count in settlementstates.items %}<span class="tag">{{ state|business_state }} · {{ count }}</span>{% empty %}<span class="muted small">暂无结算</span>{% endfor %}</div>
+<div class="actions mt"><a href="{% url 'workbench:framework_hub' %}" class="button secondary compact">协议、工单及结算</a><a href="{% url 'workbench:business_master_index' %}" class="button secondary compact">主数据确权</a></div></div></section>
+<section class="panel"><div class="panel-heading"><h2>常用处理入口</h2></div><div class="panel-body"><ul class="link-list"><li><a href="{% url 'workbench:analysis_reference' %}">智能造价参考</a><small>自然语言描述工程，生成有据的参考分析</small></li><li><a href="{% url 'workbench:cost_analytics' %}">指标与价格分析</a><small>按类别、单位、阶段汇总价格观察</small></li><li><a href="{% url 'workbench:business_quality' %}">异常与差异回查</a><small>金额差异、缺失来源集中处理</small></li><li><a href="{% url 'workbench:integration_reviews' %}">审核中心</a><small>合同批次审核与发布</small></li></ul><p class="small muted mb0">没有可靠计量分母时不生成单方造价；正式价格数为当前权限下证据仍有效的原生价格，不是机器候选数。</p></div></section>
+</div>{% endblock %}

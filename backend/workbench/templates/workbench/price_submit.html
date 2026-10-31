@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block title %}提报单价复核{% endblock %}
+{% block content %}<h1>提报单价复核</h1>
+<p class="lede">逐字段核对原始依据，保存不可覆盖的单价版本与第一人意见。还需独立二审及第三人批准。</p>
+<div class="notice">本批支持无未决差异的原生清单、人民币、明确单位与正单价。数量和金额保留合同清单原值；原表空值请留空，不能补零，也不代表实际施工量。请按原文选择税、供材和价格阶段；日期格式为 YYYY-MM-DD。</div>
+<p><a href="{% url 'workbench:price_detail' candidate_id=entry.packet.id %}">查看原始候选与清单</a> · <a href="{% url 'workbench:authority_detail' version_id=contract.id %}">查看合同与适用条件</a> · <a target="_blank" rel="noopener" href="{% url 'workbench:evidence' evidence_id=entry.proof.id %}">打开原始清单行</a></p>
+{% if error %}<div class="notice" role="alert">{{ error }}</div>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="base_sha256" value="{{ base_sha256 }}"><input type="hidden" name="expected_price_id" value="{{ expected_price_id }}"><input type="hidden" name="expected_draft_id" value="{{ expected_draft_id }}"><input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+{% include 'workbench/price_fields.html' %}<section class="panel"><label for="reason">第一人核对说明</label><textarea id="reason" name="reason" required maxlength="5000">{{ reason }}</textarea><label><input type="checkbox" name="checked" value="yes" required>我已逐项核对原始单元格、范围、税、供材、计量和日期，不将报价数量当实际施工量。</label><button class="button" type="submit">保存并提交独立二审</button></section></form>{% endblock %}

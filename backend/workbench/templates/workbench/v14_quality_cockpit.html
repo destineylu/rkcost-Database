@@ -1,0 +1,68 @@
+{% extends 'workbench/base.html' %}
+{% block title %}V14 · 全库自动质检进度{% endblock %}
+{% block breadcrumb %}造价数据 / 自动识别精度复核{% endblock %}
+{% block content %}
+<div class="page-heading"><div>
+  
+  <h1>全库识别质量复核进度</h1>
+<p><a href="{% url 'workbench:v16_quality' %}"><strong>打开V16全部1349份来源PDF持续验收总览 →</strong></a></p>
+  <p>{{ corpus_pdf_count }}份PDF · {{ corpus_pages }}页 · 现有{{ machine_draft_rows }}条机器草稿。这里仅显示机器核验任务，不把OCR完成量当作价格准确率。</p>
+</div><a class="button secondary" href="{% url 'workbench:v9_review' %}">返回V9待审核队列</a></div>
+<div class="notice warning"><strong>这是机器质量控制台，不是正式价格库。</strong> 新发现的数量、综合单价、金额数值必须继续确认来源行身份、计价范围、名称、单位和合同版本；未经独立证据或人工授权，不得标为正式历史单价。</div>
+<section class="panel"><div class="panel-body">
+<h2>全库自动复核分层</h2>
+<p>14,265页已经完成机器风险排序；P0/P1优先共<strong>{{ high_risk_pages }}页</strong>，
+其中零机器草稿<strong>{{ zero_draft_source_pages }}页</strong>、既有机器问题<strong>{{ other_machine_triaged }}页</strong>。</p>
+<p>这1,986页的第一层机器质量检查已完成；1,501个高风险零草稿页的第二文字检测及区域复读也已完成。<strong>完整源PDF打印行计数、合同版本和实际价格准确性仍未验收</strong>，不得把机器覆盖当作工程造价正式合格。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>第一层：跨格式漏提检查</h2></div>
+<div class="panel-body">
+<p>零草稿页OCR坐标检查 <strong>{{ zero_draft_first_pass }} / {{ zero_draft_source_pages }}页</strong>；
+发现<strong>{{ first_ocr_triple_pages }}页</strong>有量价对应证据，合计{{ primary_triples }}个初步候选。</p>
+<p>与V9按来源页和数字对照后，有<strong>{{ novel_triples }}</strong>个量价组合尚无对应机器候选。
+它们不是已验收的漏提行。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>第二层：PP-OCRv6独立数字复核</h2></div>
+<div class="panel-body">
+<p>数量／单价／合价三字段二次识别 <strong>{{ independent_price_numeric_checked }} / {{ novel_triples }}</strong>个候选，
+其中三数字一致<strong>{{ independent_price_numeric_agreed }}</strong>个；
+存在置信度不足或不一致<strong>{{ independent_numeric_disagreements }}</strong>个。</p>
+<p class="muted">二次OCR仅独立复读旧OCR已框出的数字，不能解决编码、项目名称、单位、跨页重复或旧检测器完全未框出的行。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>第三层：PP-OCRv6独立整页文字检测</h2></div>
+<div class="panel-body">
+<p>独立检查原图 <strong>{{ second_page_detector_checked }} / {{ zero_draft_source_pages }}页</strong>；
+发现与旧OCR不对应的文字检测区域 {{ novel_detected_text_box_count }}处；
+其中已完成第二次文字识别 {{ new_regions_second_text_readback }}处。</p>
+<p class="muted">未识别或旧框之外的普通文字不等于“漏提价格”。来源行和列头匹配还需继续做证据复核。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>V15 · 原图证据与随机反漏检抽样</h2></div>
+<div class="panel-body">
+<p>新发现 <strong>{{ v15_new_full_row_proposals }}</strong> 条机器量价候选已形成来源名称、单位和行截图证据；
+<strong>{{ v15_dual_numeric_image_cases }}</strong> 条双OCR数字疑点已归档原图逐行截图。两类数据仍是机器研究候选，不是正式单价。</p>
+<p>已固定的64页分层随机样本已完成原图独立文字检测 <strong>{{ v15_random_page_detector_done }}/64页</strong>，
+其中{{ v15_missing_historical_source_rasters_regenerated }}页原机器无渲染图，已从SHA校验后的原PDF单独重绘。</p>
+<p>P3低风险抽样已完整复读 <strong>{{ v15_P3_full_image_OCR_pages }}/16页</strong>，独立OCR尚未找到具有数量／单价／合价三个独立表头的明显分项清单页（目前{{ v15_P3_suspected_itemized_table_headers }}页）。
+但检测到的合同包干总价、投标总价与保险条款不得混入工程量单价库，也不能据此认定P3全库不存在漏提。</p>
+<p class="muted">P0/P1/P2另48页的原图真值统计仍未完成。64页试验抽样不能证明全库准确率达到99%。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>人工作业控制</h2></div>
+<div class="panel-body">
+<p>现有V9候选{{ V9_pending_candidates }}项全部待审，V13仍有{{ remaining_V13_held }}条证据不足。
+人工优先只处理原图源行证据冲突、合同计价口径及抽样校准，不进行万条数据的重录。</p>
+<p><a href="{% url 'workbench:v12_held' %}">查看{{ remaining_V13_held }}条尚未入队项目的来源页 →</a></p>
+<p class="muted">真实来源页明细完整率、字段准确率尚无足够独立原图真值。即使机器两模型结果一致，也不能代替统计抽样验收。</p>
+</div></section>
+<section class="panel"><div class="panel-heading"><h2>已获RK来源权限的高风险PDF</h2></div>
+<div class="panel-body"><p>470份高风险来源PDF中，当前已获单独来源查看授权的{{ accessible_source_pdf_count }}份。
+没有来源授权的PDF不会在下面泄露文件路径、内容或明细。</p></div>
+<div class="table-scroll"><table><thead><tr><th>来源</th><th>P0页</th><th>P1页</th><th>自动复核页面</th></tr></thead><tbody>
+{% for s in source_page %}
+<tr><td>{{ s.source_id }}</td><td>{{ s.p0 }}</td><td>{{ s.p1 }}</td><td>{{ s.source_pages|truncatechars:120 }}</td></tr>
+{% empty %}<tr><td colspan="4">尚无获此账号授权的高风险来源PDF。</td></tr>{% endfor %}
+</tbody></table></div><div class="panel-body"><nav class="form-actions">
+{% if source_page.has_previous %}<a href="?page={{ source_page.previous_page_number }}">上一页</a>{% endif %}
+<span>{{ source_page.number }}/{{ source_page.paginator.num_pages }}</span>
+{% if source_page.has_next %}<a href="?page={{ source_page.next_page_number }}">下一页</a>{% endif %}
+</nav></div></section>
+{% endblock %}

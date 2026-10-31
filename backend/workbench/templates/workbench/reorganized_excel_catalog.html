@@ -1,0 +1,27 @@
+{% extends 'workbench/base.html' %}
+{% block title %}重新整理的合同Excel来源清单{% endblock %}
+{% block breadcrumb %}新目录Excel整理{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>合同成本Excel重新整理</h1><p>只读索引 · 以项目、阶段、楼栋、供应商及原工作表来源分离管理。</p></div><a class="button secondary" href="{% url 'workbench:excel_price_intake' %}">旧Excel已收录库 →</a></div>
+<div class="notice neutral"><strong>520份Excel已完成电子解析和增量收录；没有安全识别到明细的文件仍需针对版式补充处理。</strong> 匹配旧资料按内容SHA256判断；相同文件可属于多个项目或供应商，不能仅凭重复哈希合并业务记录。未核准文件不能作为合同单价直接引用。</div>
+<p><a class="button primary" href="{% url 'workbench:native_excel_prices' %}">打开新增原生Excel待核价格库 →</a></p>
+<p><a class="button primary" href="{% url 'workbench:native_excel_prices' %}">打开新原生Excel已入库明细（待核） →</a></p>
+<section class="metrics"><div><span>原目录Excel</span><strong>{{ summary.excel_count }}</strong></div><div><span>未命中旧批次</span><strong>{{ summary.excel_files_without_legacy_registered_sha }}</strong></div><div><span>内容重复组</span><strong>{{ summary.excel_identical_hash_groups }}</strong></div><div><span>旧.xls待兼容</span><strong>{{ summary.excel_legacy_xls }}</strong></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>项目试点：RK-F-GC-2025-077</h2><span class="muted">电子表格已明确分离A座与C座，并排除了小计/总计重复计价。</span></div><a class="button primary" href="{% url 'workbench:reorganized_excel_pilot_ac' %}">查看试点原表核对结果 →</a></div></section>
+<section class="panel quote-panel"><h2>电子文件索引与阶段检索</h2>
+<form method="get" class="filters">
+<label>合同编号 / 项目名称 / Excel文件名<input name="q" maxlength="100" value="{{ filters.q }}" placeholder="例如：RK-F-GC-2025-077"></label>
+<label>业务阶段<select name="stage"><option value="">全部阶段</option>{% for value,label in stages %}<option value="{{ value }}" {% if filters.stage == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>与旧库的关系<select name="relation"><option value="all">全部文件</option><option value="new" {% if filters.relation == 'new' %}selected{% endif %}>未命中旧批次</option><option value="previous" {% if filters.relation == 'previous' %}selected{% endif %}>与旧批次相同</option><option value="duplicate" {% if filters.relation == 'duplicate' %}selected{% endif %}>本目录内内容重复</option></select></label>
+<button class="button primary" type="submit">检索目录</button></form>
+<p class="small muted">找到{{ current_count }}份Excel，当前第{{ page.number }}/{{ page.paginator.num_pages }}页。分类是目录规则初筛，尚未获得合同签署/供应商/清单阶段确认。</p>
+<div class="table-scroll"><table><thead><tr><th>原始文件相对路径</th><th>合同编号候选</th><th>阶段候选</th><th>原Excel工作表</th><th>旧资料匹配</th><th>新增原生明细</th><th>新增原生明细</th><th>整理状态</th></tr></thead><tbody>
+{% for file in page %}<tr><td class="wrap-any">{{ file.relative_path }}</td><td>{{ file.contract_codes|default:"待识别合同编号" }}</td><td>{{ file.stage_label }}{% if file.building_hint != 'UNKNOWN' %}<small>楼栋：{{ file.building_hint }}</small>{% endif %}</td><td>{{ file.worksheet_names|truncatechars:120|default:"旧.xls待兼容读取" }}</td><td>{% if file.has_previous %}<strong>匹配原有：{{ file.previous_source_ids }}</strong>{% else %}旧库未匹配{% endif %}{% if file.has_duplicate %}<small>相同内容：{{ file.duplicate_hash_group }}</small>{% endif %}</td><td>{% if file.native_source_id %}<a href="{% url 'workbench:native_excel_source_detail' file.native_source_id %}"><strong>{{ file.native_rows_count }}条</strong> · 来源详情 →</a>{% else %}尚未注册{% endif %}</td><td>{% if file.native_source_id %}<a href="{% url 'workbench:native_excel_source_detail' file.native_source_id %}">完整{{ file.native_rows_count }}条 / 缺字段或仅单价{{ file.partial_rows_count }}条 · 来源详情 →</a>{% else %}未登记{% endif %}</td><td>{{ file.native_excel_status }}<small>{{ file.review_reasons|truncatechars:120|default:"尚需业务确认" }}</small></td></tr>
+{% empty %}<tr><td colspan="7">当前条件没有对应文件。</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">{% if page.has_previous %}<a href="?{{ page_query }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %} {% if page.has_next %}<a href="?{{ page_query }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p></section>
+<section class="panel quote-panel"><h2>本轮整理规则</h2>
+<p><strong>一份工作簿一条来源记录；一张工作表单独识别表头和结构；清单明细保存楼栋、序号、原行号。</strong> 合同附件、招标清单、投标报价、补充协议、结算必须分别入库，不互相覆盖。原始Excel原件不移动，不因为存在文件或项目编号就认定为已签约合同价。</p>
+<p class="small muted">索引位置：runtime/registry/reorganized_2025_2026_excel。原目录新增或更换文件后需重新运行只读索引脚本刷新，不会自动启动PDF识别。</p>
+</section>
+{% endblock %}

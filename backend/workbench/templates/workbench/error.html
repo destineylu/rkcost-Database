@@ -1,0 +1,1 @@
+{% extends 'workbench/base.html' %}{% block title %}操作未完成{% endblock %}{% block content %}<section class="error-panel"><h1>本次操作未完成。</h1><p role="alert">{{ message }}</p><div class="form-actions"><a class="button primary" href="{% url 'workbench:catalog' %}">返回候选列表</a><a class="button secondary" href="{% url 'workbench:history' %}">查看历史</a></div></section>{% endblock %}

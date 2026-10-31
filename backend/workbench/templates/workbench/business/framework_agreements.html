@@ -1,0 +1,12 @@
+{% extends 'workbench/base.html' %}{% block title %}协议资料台账{% endblock %}{% block breadcrumb %}协议资料台账{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>框架协议资料台账</h1><p>汇总待进入结算的框架协议原件与价格清单，只读展示；协议确权、单价发布后才可用于结算。</p></div>
+<form method="get" class="actions"><input name="q" value="{{ q }}" placeholder="协议或文件名称" aria-label="搜索协议"><button class="button secondary">搜索</button></form></div>
+{% if not available %}<div class="notice warning">未找到协议资料目录：{{ root }}。请由管理员在系统设置中确认目录位置。</div>{% endif %}
+<section class="metrics"><div><span>协议资料包</span><strong>{{ totals.agreements }}</strong></div><div><span>含Excel价格清单</span><strong>{{ totals.with_price }}</strong></div><div><span>价格清单已入库</span><strong>{{ totals.ingested }}</strong><small>按文件内容指纹匹配</small></div><div><span>已入库价格条目</span><strong>{{ totals.rows }}</strong><small>待确权与审核</small></div></section>
+<section class="panel"><div class="table-scroll"><table><thead><tr><th>协议资料</th><th>期间</th><th>文件构成</th><th>价格清单</th><th>结算准备状态</th></tr></thead><tbody>
+{% for a in agreements %}<tr data-href="{% url 'workbench:framework_agreement_detail' a.key %}"><td><a href="{% url 'workbench:framework_agreement_detail' a.key %}"><strong>{{ a.name }}</strong></a>{% if a.parties %}<small>相对方线索：{{ a.parties|join:'、' }}</small>{% endif %}</td><td class="nowrap">{{ a.years|default:'—' }}</td><td><small>协议正文 {{ a.contract_count }} · 共 {{ a.file_count }} 个文件</small></td>
+<td>{% if a.price_files %}<span class="tag {% if a.ingested_price_files == a.price_files|length %}tag-ok{% else %}tag-warn{% endif %}">Excel {{ a.price_files|length }} 份 · 已入库 {{ a.ingested_price_files }}</span>{% if a.ingested_rows %}<small>{{ a.ingested_rows }} 条价格待审核</small>{% endif %}{% elif a.price_doc_count %}<span class="tag">文档报价 {{ a.price_doc_count }} 份</span><small>需转为Excel清单</small>{% else %}<span class="tag">无独立价格清单</span><small>单价可能在协议正文中</small>{% endif %}</td>
+<td>{% if a.ingested_rows %}<span class="status candidate">待协议确权</span>{% elif a.price_files %}<span class="status conflicted">清单待入库</span>{% else %}<span class="status unknown">待整理单价</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty">没有找到协议资料。</div></td></tr>{% endfor %}</tbody></table></div></section>
+<p class="small muted">资料目录：{{ root }}。本页不修改原件，不自动建立正式协议或单价。</p>
+{% endblock %}

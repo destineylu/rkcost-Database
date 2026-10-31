@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}供应商经营详情{% endblock %}{% block breadcrumb %}供应商经营详情{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>{{ supplier.name }}</h1><p>编号 {{ supplier.supplier_code }} · {{ supplier.region|default:'地区待补充' }} · {{ supplier.get_business_category_display }}</p></div><a class="button secondary" href="{% url 'workbench:supplier_dashboard' %}">返回看板 →</a></div>
+{% if perms.suppliers.change_supplier %}<p><a href="{% url 'workbench:supplier_edit' 'supplier' supplier.pk %}">修改供应商档案 →</a></p>{% endif %}
+<p><a class="button primary" href="{% url 'workbench:supplier_prices' supplier.pk %}">查看关联的PDF与新旧Excel价格</a></p>{% include 'suppliers/filters.html' %}
+<section class="metrics">
+<div><span>已核实合同数量</span><strong>{{ metrics.contract_count }}</strong></div>
+<div><span>有效合同净金额</span><strong>{% if has_verified_data %}¥{{ metrics.total_amount|floatformat:2 }}{% else %}暂无已核实数据{% endif %}</strong></div>
+<div><span>执行中 / 已完成</span><strong>{{ metrics.executing }} / {{ metrics.completed }}</strong></div>
+<div><span>合作项目数</span><strong>{{ metrics.project_count }}</strong></div>
+</section>
+<section class="panel"><div class="panel-heading"><h2>本供应商合同金额趋势</h2><span class="muted">只显示已确认的有效合同；变更金额归入主合同签署期。</span></div>
+<div class="panel-body"><ul class="bars trend-bars">{% for point in metrics.trend %}<li><span class="bar-label">{{ point.year }}</span><span class="bar"><i class="w{{ point.width|bar_step }}"></i></span><span class="bar-num">¥{{ point.amount|floatformat:2 }}</span></li>
+{% empty %}<li class="muted">尚无可以统计的已核实合同。</li>{% endfor %}</ul></div></section>
+<section class="panel"><h2>待核实及作废合同（不计入业绩）</h2>{% for contract in pending_contract_rows %}<p><a href="{% url 'workbench:supplier_contract_detail' contract.pk %}">{{ contract.contract_number }} · {{ contract.project.name }}</a> · {{ contract.get_record_state_display }} · 登记金额{{ contract.base_amount }}</p>{% empty %}<p>暂无。</p>{% endfor %}</section>
+<section class="panel">
+<div class="panel-heading"><h2>合同明细与金额构成</h2>
+{% if perms.suppliers.add_suppliercontract %}<a class="button primary" href="{% url 'workbench:supplier_new' 'contract' %}?supplier={{ supplier.pk }}">＋ 新增合同</a>{% endif %}</div>
+<div class="table-scroll"><table><thead><tr><th>合同编号</th><th>项目</th><th>签订年度</th><th>主合同金额</th><th>有效变更</th><th>净合同金额</th><th>详情</th></tr></thead><tbody>
+{% for record in contracts %}<tr><td>{{ record.contract.contract_number }}</td><td>{{ record.contract.project.name }}</td><td>{{ record.contract.signed_date.year }}</td><td>¥{{ record.base_amount|floatformat:2 }}</td><td>¥{{ record.delta|floatformat:2 }}</td><td>¥{{ record.effective_amount|floatformat:2 }}</td><td><a href="{% url 'workbench:supplier_contract_detail' record.contract.pk %}">金额构成 →</a></td></tr>
+{% empty %}<tr><td colspan="7">暂无已核实合同；待核合同不算实际合作规模。</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel">
+<div class="panel-heading"><h2>关联的历史Excel报价来源</h2>
+{% if perms.suppliers.add_supplierquotesource %}<a class="button secondary" href="{% url 'workbench:supplier_new' 'quotation' %}?supplier={{ supplier.pk }}">＋ 关联Excel来源</a>{% endif %}</div>
+<div class="notice neutral">这批Excel来源价格仍处于原来的待核状态。关联仅说明来源于该供应商，不自动认定成交价。</div>
+<div class="table-scroll"><table><thead><tr><th>Excel来源文件</th><th>合作项目</th><th>价格阶段</th><th>已有明细条数</th><th>原始价格表</th></tr></thead><tbody>
+{% for link in quote_links %}<tr><td>{{ link.excel_source_id|source_name }}</td><td>{{ link.project.name|default:'未关联项目' }}</td><td>{{ link.get_price_stage_display }}</td><td>{{ link.row_count }}</td><td><a href="{% url 'workbench:supplier_prices' supplier.pk %}">统一查看相关来源价格</a></td></tr>
+{% empty %}<tr><td colspan="5">尚未关联Excel报价来源。录入供应商来源编号后可查看原始报价。</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

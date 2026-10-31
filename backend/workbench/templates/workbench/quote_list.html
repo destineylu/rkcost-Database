@@ -1,0 +1,17 @@
+{% extends 'workbench/base.html' %}
+{% block title %}工程报价{% endblock %}{% block breadcrumb %}报价列表{% endblock %}
+{% block content %}<div class="quotation">
+<div class="page-heading"><div><h1>工程报价</h1><p>从工程量清单出发：导入或录入清单 → 匹配历史单价 → 填写工程量自动计算 → 保存并导出Excel报价书。</p></div></div>
+{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
+<div class="grid-2 quote-home">
+<section class="panel"><div class="panel-heading"><div><h2>我的报价</h2><p>点击继续编辑；每次保存都会形成可追溯的版本</p></div><span class="count-tag">{{ quotes|length }} 份</span></div>
+{% if quotes %}<div class="table-scroll"><table><thead><tr><th>工程名称</th><th>位置</th><th class="num">清单行</th><th>最近修改</th><th></th></tr></thead><tbody>{% for q in quotes %}<tr data-href="{% url 'workbench:quote_detail' q.id %}"><td><a href="{% url 'workbench:quote_detail' q.id %}"><strong>{{ q.name }}</strong></a>{% if q.notes %}<small>{{ q.notes|truncatechars:60 }}</small>{% endif %}</td><td>{{ q.building|default:'—' }} {{ q.floor }}</td><td class="num">{{ q.line_count }}</td><td class="nowrap">{{ q.updated_at|date:'Y-m-d H:i' }}<small>版本 {{ q.version }}</small></td><td class="nowrap"><a class="button secondary compact" href="{% url 'workbench:quote_export' q.id %}">导出</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty"><h3>还没有报价</h3><p>在右侧填写工程名称即可开始。</p></div>{% endif %}</section>
+<section class="panel quote-panel" id="new-quote"><h2>新建报价</h2><form method="post" novalidate>{% csrf_token %}
+<label>工程名称<input name="name" value="{{ values.name }}" maxlength="200" placeholder="例如：A座5层506租区装修恢复" required></label>
+<div class="form-grid"><label>楼栋<input name="building" value="{{ values.building }}" maxlength="80" placeholder="如 A座"></label><label>楼层<input name="floor" value="{{ values.floor }}" maxlength="80" placeholder="如 5层"></label></div>
+<label class="mt">备注<textarea name="notes" rows="3" maxlength="5000" placeholder="工程范围、计价条件等（可选）">{{ values.notes }}</textarea></label>
+<button class="button primary full" type="submit">建立报价并开始编制</button>
+<p class="small muted mt mb0">建立后可导入工程量清单Excel，或逐条搜索历史单价组价。</p></form></section>
+</div>
+</div>{% endblock %}

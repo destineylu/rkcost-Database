@@ -1,0 +1,235 @@
+# YAML 1.2 using the JSON subset; no additional parser dependency.
+{
+  "version": "T03-draft-v1",
+  "date": "2026-10-04",
+  "technical_status": "draft; validation report separate",
+  "business_approved": false,
+  "reviewer": null,
+  "publication_enabled": false,
+  "normalization": "Unicode NFKC + trim; case-sensitive; no guessing unknown aliases",
+  "units": [
+    {
+      "id": "m",
+      "dimension": "length",
+      "semantic_family": "length",
+      "aliases": [
+        "m",
+        "米",
+        "延米"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "mm",
+      "dimension": "length",
+      "semantic_family": "length",
+      "aliases": [
+        "mm",
+        "毫米"
+      ],
+      "factor_to_family_base": "0.001"
+    },
+    {
+      "id": "cm",
+      "dimension": "length",
+      "semantic_family": "length",
+      "aliases": [
+        "cm",
+        "厘米"
+      ],
+      "factor_to_family_base": "0.01"
+    },
+    {
+      "id": "m2",
+      "dimension": "area",
+      "semantic_family": "area",
+      "aliases": [
+        "m2",
+        "m²",
+        "㎡",
+        "平方米"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "cm2",
+      "dimension": "area",
+      "semantic_family": "area",
+      "aliases": [
+        "cm2",
+        "cm²",
+        "平方厘米"
+      ],
+      "factor_to_family_base": "0.0001"
+    },
+    {
+      "id": "m3",
+      "dimension": "volume",
+      "semantic_family": "volume",
+      "aliases": [
+        "m3",
+        "m³",
+        "立方米"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "L",
+      "dimension": "volume",
+      "semantic_family": "volume",
+      "aliases": [
+        "L",
+        "升"
+      ],
+      "factor_to_family_base": "0.001"
+    },
+    {
+      "id": "item",
+      "dimension": "count",
+      "semantic_family": "single_item",
+      "aliases": [
+        "个"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "equipment",
+      "dimension": "count",
+      "semantic_family": "equipment",
+      "aliases": [
+        "台"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "set",
+      "dimension": "count",
+      "semantic_family": "assembly_set",
+      "aliases": [
+        "套"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "door",
+      "dimension": "count",
+      "semantic_family": "door_assembly",
+      "aliases": [
+        "樘"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "system",
+      "dimension": "system_scope",
+      "semantic_family": "system_scope",
+      "aliases": [
+        "系统"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "job",
+      "dimension": "job_scope",
+      "semantic_family": "job_scope",
+      "aliases": [
+        "项"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "workday",
+      "dimension": "labor_day",
+      "semantic_family": "labor_day",
+      "aliases": [
+        "工日"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "hour",
+      "dimension": "time",
+      "semantic_family": "elapsed_time",
+      "aliases": [
+        "h",
+        "小时"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "day",
+      "dimension": "time",
+      "semantic_family": "elapsed_time",
+      "aliases": [
+        "天",
+        "日历天"
+      ],
+      "factor_to_family_base": "24"
+    },
+    {
+      "id": "month",
+      "dimension": "service_period",
+      "semantic_family": "calendar_month",
+      "aliases": [
+        "月"
+      ],
+      "factor_to_family_base": "1"
+    },
+    {
+      "id": "year",
+      "dimension": "service_period",
+      "semantic_family": "calendar_year",
+      "aliases": [
+        "年"
+      ],
+      "factor_to_family_base": "1"
+    }
+  ],
+  "conditional_conversions": [
+    {
+      "from": "hour",
+      "to": "workday",
+      "requires": [
+        "approved_rule_version",
+        "hours_per_workday",
+        "time_record_approved"
+      ],
+      "issue": "F01"
+    },
+    {
+      "from": "length",
+      "to": "insulation_volume",
+      "requires": [
+        "measured_length",
+        "actual_outer_diameter",
+        "insulation_thickness",
+        "approved_geometry_formula",
+        "parameter_evidence"
+      ],
+      "issue": "DN is not outer diameter"
+    },
+    {
+      "from": "count_to_set_or_system",
+      "to": "set_or_system",
+      "requires": [
+        "explicit_scope_or_bill_of_materials",
+        "approved_conversion"
+      ],
+      "issue": "no automatic item/equipment/set/system equivalence"
+    }
+  ],
+  "price_conversion": "quantity factors are not unit-price multipliers; unit price conversion uses the reciprocal with preserved precision and approved rounding",
+  "quantity_states": [
+    "unknown",
+    "provided_unconfirmed",
+    "confirmed",
+    "confirmed_zero",
+    "conflicted"
+  ],
+  "unknown_is_null": true,
+  "zero_requires_reason_and_confirmation": true,
+  "negative_allowed_only_with_approved_adjustment": true,
+  "fractional_count_requires_business_confirmation": true,
+  "nominal_diameter_is_not_quantity_unit": true,
+  "calendar_year_month_conversion_not_automatic": true
+}

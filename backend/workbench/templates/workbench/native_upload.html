@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block content %}<h1>Excel批量上传与增量入库</h1><p><a href="{% url 'workbench:unified_prices' %}">统一价格搜索 →</a></p>
+<div class="notice neutral">原件按SHA256保存。相同内容与相同业务线索重复上传复用执行记录；不同项目、供应商或阶段分别留痕。解析结果均待核，不会发布正式价格。</div>
+<section class="panel"><form method="post" enctype="multipart/form-data">{% csrf_token %}
+<p><label>原生Excel（每批最多{{ batch_limit }}份，每份{{ file_mb }}MB）<input type="file" name="files" multiple accept=".xls,.xlsx,.xlsm" required></label></p>
+<p><label>项目候选<input name="project" maxlength="500"></label> <label>合同编号候选<input name="contract" maxlength="200"></label> <label>供应商候选<input name="supplier" maxlength="200"></label></p>
+<p><label>价格阶段<select name="stage"><option value="OTHER">待确认</option><option value="CONTRACT_ATTACHMENT">合同附件待核</option><option value="SUPPLEMENT">补充协议待核</option><option value="SETTLEMENT">结算待核</option><option value="QUOTATION">报价</option><option value="BUDGET">预算</option><option value="BID_SUBMISSION">投标</option><option value="TENDER_BASE">招标基准</option></select></label></p>
+<p><label><input type="checkbox" name="retry" value="1">重新检查已有来源（自动跳过已有原单元格）</label></p><button class="button primary">保存来源并解析</button></form></section>
+{% if results %}<section class="panel"><h2>本批执行结果</h2>{% for r in results %}<p>{{ r.name }} · {{ r.status }} · 累计新增完整{{ r.complete|default:0 }} · 独立单价/多口径证据{{ r.partial|default:0 }} {% if r.duplicate %}· 重复来源，已复用{% endif %} {% if r.content_duplicates %}· 库中相同哈希来源{{ r.content_duplicates }}份，业务归属分别留痕{% endif %}</p>{% endfor %}</section>{% endif %}{% endblock %}

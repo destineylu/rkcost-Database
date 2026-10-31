@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}
+{% block title %}新原生Excel造价明细{% endblock %}
+{% block breadcrumb %}新原生Excel增量入库{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>新原生Excel造价明细 · 待核</h1><p>源自{{ source_count }}份电子Excel，逐文件保留工作表、原行号、楼栋、业务阶段和金额核验；无需PDF OCR。</p></div><a class="button secondary" href="{% url 'workbench:reorganized_excel_catalog' %}">原始文件索引 →</a></div>
+<div class="notice neutral"><strong>所有新增价格均未获得业务确认。</strong> “合同附件待核”不等于合同签约价格。金额不一致的明细默认从结果列表中隐藏，但可通过筛选单独查看；不同供应商及不同投标轮次严格独立。</div>
+<p>{% if perms.core.view_nativeexcelpartialpriceevidence %}<a class="button secondary" href="{% url 'workbench:native_excel_partial_prices' %}">查看独立材料单价与缺字段证据 →</a>{% endif %} <a class="button secondary" href="{% url 'workbench:native_excel_quality' %}">查看金额异常集中复核 →</a></p>
+<section class="metrics"><div><span>已扫描电子文件</span><strong>{{ source_count }}</strong></div><div><span>可用作待核清单的明细</span><strong>{{ total_count }}</strong></div><div><span>数量×单价与合价一致（含列修正）</span><strong>{{ exact_count }}</strong></div><div><span>需核验金额</span><strong>{{ mismatch_count }}</strong></div></section>
+<p class="small muted">原始识别总数{{ raw_count }}条；隔离{{ excluded_component_count }}条成本组成分析记录；{{ corrected_count }}条已按原表正确单价列复算修正。<strong>技术核对不代表业务批准。</strong></p>
+<section class="panel quote-panel"><h2>价格清单检索</h2>
+<form method="get" class="filters">
+<label>项目名称、规格或合同编号<input name="q" maxlength="100" value="{{ q }}" placeholder="例如：RK-F-GC-2025-077 或 风机盘管"></label>
+<label>价格来源阶段<select name="stage"><option value="">全部阶段</option>{% for k,v in stages %}<option value="{{ k }}" {% if stage == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>楼栋<select name="building"><option value="">全部楼栋</option><option value="A座" {% if building == 'A座' %}selected{% endif %}>A座</option><option value="B座" {% if building == 'B座' %}selected{% endif %}>B座</option><option value="C座" {% if building == 'C座' %}selected{% endif %}>C座</option><option value="UNKNOWN" {% if building == 'UNKNOWN' %}selected{% endif %}>楼栋待核</option></select></label>
+<label>金额检查<select name="amount"><option value="MONEY_MATCH" {% if amount == 'MONEY_MATCH' %}selected{% endif %}>金额一致</option><option value="MONEY_MISMATCH_REVIEW" {% if amount == 'MONEY_MISMATCH_REVIEW' %}selected{% endif %}>金额不一致待核</option><option value="all" {% if amount == 'all' %}selected{% endif %}>全部记录</option></select></label>
+<button class="button primary" type="submit">检索原Excel价格</button></form>
+<p class="small muted">匹配{{ result_count }}条；默认仅展示金额一致的候选明细。<a href="{% url 'workbench:excel_price_intake' %}">旧Excel候选（独立保留） →</a></p>
+<div class="table-scroll"><table><thead><tr><th>原项目 / 来源合同</th><th>原Excel工作表/行号</th><th>楼栋</th><th>清单项目名称</th><th>计量单位</th><th>工程量</th><th>原单价</th><th>原合价</th><th>金额核验</th></tr></thead><tbody>
+{% for r in page %}<tr>
+<td><a href="{% url 'workbench:native_excel_source_detail' r.source_id %}">{{ r.source.contract_codes_candidate|default:'编号待确认'|truncatechars:45 }}</a><small>{{ r.source.project_group_candidate|truncatechars:60 }}</small></td>
+<td>{{ r.worksheet|truncatechars:45 }} · 行{{ r.source_row }}</td>
+<td>{{ r.building|default:'待核' }}</td>
+<td><a href="{% url 'workbench:native_excel_price_detail' r.id %}">{{ r.item_name|truncatechars:90 }}</a></td>
+<td>{{ r.unit }}</td><td>{{ r.quantity_raw }}</td><td>{% if r.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}<strong>{{ r.technical_resolution.verified_rate_raw }}</strong><small>原表最终单价列第{{ r.technical_resolution.verified_rate_column }}列</small>{% else %}{{ r.unit_price_raw }}{% endif %}</td><td>{{ r.amount_raw }}</td>
+<td>{% if r.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}重新定位单价列 · 复算一致{% elif r.amount_check == "MONEY_MATCH" %}数值一致{% else %}<strong>不一致 · 待业务复核</strong>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9">当前筛选条件下没有可展示的原生Excel待核明细。</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">第{{ page.number }}/{{ page.paginator.num_pages }}页{% if page.has_previous %} <a href="?{{ request.GET.urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}{% if page.has_next %} <a href="?{{ request.GET.urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>
+</section>
+{% endblock %}

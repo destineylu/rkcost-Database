@@ -1,0 +1,4 @@
+{% extends 'workbench/base.html' %}{% block title %}合同权威{% endblock %}{% block breadcrumb %}合同权威{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>先核身份，再核适用条件。</h1><p>每个合同包显示可访问的最新版本。确认合同不等于批准价格。</p></div><span class="scope-tag">{{ rows|length }} 个合同包</span></div>
+<section class="panel"><div class="table-scroll"><table><thead><tr><th>合同 / 版本</th><th>权威状态</th><th>登记问题 / 未知观察</th><th>操作</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.version.name }}<span class="subtext">{{ row.version.cluster.key }} · V{{ row.version.version }}</span></td><td><span class="status {% if row.version.applicability_confirmed %}confirmed{% else %}candidate{% endif %}">{{ row.state }}</span></td><td>{{ row.issues }} / {{ row.unknown }}</td><td><a href="{% url 'workbench:authority_detail' row.version.id %}">核对版本与依据 →</a></td></tr>{% empty %}<tr><td colspan="4">没有可访问的合同版本。</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

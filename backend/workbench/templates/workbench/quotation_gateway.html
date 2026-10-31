@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block title %}进入可操作报价演示{% endblock %}
+{% block content %}<section class="panel quote-panel"><h1>进入可操作报价演示</h1>
+{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
+<p>独立持久化工作台支持新建工程、搜索引用、填写工程量、自动计算、保存和重新登录继续编辑。</p>
+<div class="notice warning">DEMO ONLY：使用既有合成测试资料及隔离报价副本。示例通过原有证据和授权检查，但不是真实人工批准价格，不得用于正式工程报价。Excel/PDF 未审核候选不能引用。</div>
+<a class="button primary" href="{{ quotation_demo_url }}">进入可操作报价演示 →</a>
+<p>报价工作台使用独立登录：普通演示账号 <code>e2e-v3-reader</code>；审核演示账号 <code>e2e-v3-reviewer</code>；演示密码均为 <code>fixture-only</code>。仅限本机隔离副本。</p>
+</section>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'workbench/base.html' %}{% block title %}本次工程报价手工清单{% endblock %}{% block breadcrumb %}报价草稿 / 本次清单录入{% endblock %}
+{% block content %}<div class="quotation">
+<div class="page-heading"><div><h1>{% if line %}编辑手工报价子目{% else %}手工添加清单子目{% endif %}</h1><p>{{ quote.name }} · {{ quote.building }} {{ quote.floor }}</p></div><a class="button secondary" href="{% url 'workbench:quote_detail' quote.id %}">返回报价</a></div>
+<div class="notice neutral"><strong>本次报价手工单价</strong>：这是你为当前报价录入的价格，既不修改历史价格，也不会自动成为已批准的合同价或造价指标。</div>
+{% if issue %}<div class="notice warning" role="alert">{{ issue }}；原报价单未部分修改。</div>{% endif %}
+<section class="panel quote-panel"><h2>清单项目与单价</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}"><input type="hidden" name="line_id" value="{{ line.id|default:'' }}">
+<div class="quote-info-grid"><label>项目名称（必填）<input name="name" value="{{ values.name|default:'' }}" maxlength="200" required placeholder="例如：空调风管清洗"></label><label>专业<select name="discipline" required>{% for key,label in disciplines %}<option value="{{ key }}" {% if values.discipline == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label>计量单位（必填）<input name="unit" value="{{ values.unit|default:'' }}" maxlength="50" required placeholder="例如：平方米"></label></div>
+<label>规格 / 工艺说明<textarea name="specification" maxlength="1200" rows="3">{{ values.specification|default:'' }}</textarea></label>
+<div class="quote-info-grid"><label>本次工程量（可稍后填写）<input name="quantity" inputmode="decimal" value="{{ values.quantity|default:'' }}" placeholder="例如：1053" maxlength="120"></label><label>本次单价（元，必填）<input name="unit_price" inputmode="decimal" value="{{ values.unit_price|default:'' }}" placeholder="例如：2.20" required maxlength="120"></label></div>
+<p class="small muted">价格、工程量按普通十进制精确保存；金额按分四舍五入计算。后续可修改手工录入项，不影响任何历史报价来源。</p>
+<label>清单备注<textarea name="notes" maxlength="1000">{{ values.notes }}</textarea></label><button class="button primary" type="submit">{% if line %}保存修改并重新计算{% else %}添加子目并计算报价{% endif %}</button>
+</form></section></div>{% endblock %}

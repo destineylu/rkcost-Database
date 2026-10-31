@@ -1,0 +1,53 @@
+{% extends 'workbench/base.html' %}
+{% load tz %}
+{% block title %}真实历史案例查询{% endblock %}
+{% block breadcrumb %}已核对历史案例{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>从已核对的历史事实开始。</h1><p>只查最新人工确认记录；不使用待核候选，也不生成当前报价。</p></div><span class="scope-tag">真实资料 · 只读查询</span></div>
+<section class="panel" aria-labelledby="query-title">
+<div class="panel-heading"><div><h2 id="query-title">输入实际需求</h2><span class="muted">关键词用空格分隔，所有词均须命中同一条已核对记录。不作语义推断。</span></div></div>
+<form method="get" class="filters"><label for="history-query" class="grow">业务需求<input id="history-query" name="q" value="{{ result.query }}" maxlength="200" placeholder="例如：A座 装修恢复 天棚"></label><button type="submit">查询已确认历史案例</button></form>
+</section>
+{% if result.executed %}
+<p role="status">实际查询：<strong>{{ result.query }}</strong>。全部命中关键词：{% for term in result.terms %}「{{ term }}」{% if not forloop.last %}、{% endif %}{% endfor %}。返回 {{ result.case_count }} 个案例、{{ result.price_count }} 条已核对历史价格；当前可读且符合条件的已确认记录共 {{ result.eligible_count }} 条。</p>
+{% else %}<p class="muted">输入关键词后执行查询。楼栋、楼层、项目名称、清单描述或专业文件名均可作为关键词。</p>{% endif %}
+<div class="notice" role="note"><strong>{{ result.insufficient }}</strong><br>展示的是已人工核对的历史附件原值，不是当前合理价格、推荐报价或已批准结算价；不能由历史单价自动推导当前项目总价。</div>
+{% for case in result.cases %}
+<section class="mt panel" aria-label="历史案例 {{ case.project_name }}">
+<div class="panel-heading"><div><h2>{{ case.project_name }}</h2><span class="muted">按同一合同分组，仅展示命中本次需求的已核对记录。</span></div><span class="count-tag">{{ case.records|length }} 条历史价格</span></div>
+{% for row in case.records %}
+<article data-candidate-id="{{ row.candidate_id }}" class="pad">
+<h3>{{ row.candidate_id }} · 人工核对修订 {{ row.revision }}</h3>
+<p>确认人：{{ row.confirmed_by }} · {% localtime off %}{{ row.confirmed_at_local|date:"Y-m-d H:i:s" }}{% endlocaltime %}（America/Los_Angeles）<br>楼栋/楼层：{{ row.building_floor|default:"未知" }}（已核对范围文字识别）；项目类型：{{ row.project_type|default:"未独立标注" }}；专业来源：{{ row.profession }}（已核对文件名）。</p>
+<p>核对范围：{{ row.scope|default:"未知" }}<br>价格阶段：{{ row.stage }}（{% if row.stage == 'contract_attachment_candidate' %}合同清单附件候选；未推定签署执行状态或最终结算价{% else %}人工保存的阶段原值{% endif %}）。</p>
+<p><strong>合同归属已由该行人工核对；合同权威/版本适用性没有因此获得批准。</strong>合同权威状态：{{ row.contract_authority_state }}；正式参考价发布：未批准；结算用途：未批准。仅作为本次历史事实查询。</p>
+<h3>已确认价格事实</h3>
+<div class="table-scroll"><table><thead><tr><th>字段</th><th>人工保存值</th><th>原始位置与证据</th></tr></thead><tbody>
+{% for field in row.prices %}<tr><th scope="row">{{ field.label }}</th><td class="pre-wrap">{{ field.value }}</td><td><a href="{% url 'workbench:evidence' field.evidence_id %}">{{ field.position }} ↗</a></td></tr>{% endfor %}
+</tbody></table></div>
+<h3>为什么找到这条记录</h3><ul>{% for reason in row.match_reasons %}<li>「{{ reason.term }}」命中{% for match in reason.matches %}已核对的{{ match.label }}{% if not forloop.last %}、{% endif %}{% endfor %}。<details><summary>查看命中文字</summary>{% for match in reason.matches %}<p><strong>{{ match.label }}：</strong>{{ match.value }}</p>{% endfor %}</details></li>{% endfor %}</ul>
+<h3>原始证据与人工记录</h3>
+<p class="wrap-any">{{ row.source_file }}<br><a href="{% url 'workbench:evidence' row.row_evidence_id %}">查看原始清单 {{ row.row_position }} ↗</a> · <a href="{% url 'workbench:download' row.row_evidence_id %}">下载清单原件</a><br><a href="{% url 'workbench:evidence' row.contract_evidence_id %}">合同归属依据 {{ row.contract_position }} ↗</a> · <a href="{% url 'workbench:real_review' row.candidate_id %}">查看人工核对及修改历史 ↗</a><br><small class="muted">原件SHA256：{{ row.source_sha256 }} · 修订ID：{{ row.revision_id }}</small></p>
+<h3>可比性限制</h3><ul>{% for field in row.context %}<li>{{ field.label }}：{% if field.value %}{{ field.value }}（已核对）{% else %}未知 / 尚未确认{% endif %}</li>{% endfor %}</ul>
+<p>供料、税或施工范围不同会影响可比性；附件数量与金额不能认定为实际完成量。仅凭关键词命中不能认定两个工程完全相同。</p>
+<details><summary>保留的核对未决事项（不自动消除）</summary><ul>{% for text in row.unresolved %}<li>{{ text }}</li>{% endfor %}</ul></details>
+</article>{% endfor %}
+</section>
+{% empty %}{% if result.executed and not pdf_result.result_count %}<section class="panel"><div class="panel-heading"><h2>未找到同时命中这些关键词的已确认记录</h2></div><p class="pad-x">可以调整关键词；程序不会自动放宽人工确认条件或用待核候选填充结果。</p></section>{% endif %}{% endfor %}
+{% if result.executed %}
+<section class="mt panel" aria-label="PDF正式发布历史价格">
+<div class="panel-heading"><div><h2>PDF正式发布历史价格</h2><span class="muted">仅列入已由正式Registry发布、合同适用已确认、原件有权限可查看的PDF价格，不包含机器候选。</span></div><span class="count-tag">{{ pdf_result.result_count }} 条</span></div>
+<div class="pad"><p>当前可访问且仍满足发布校验的PDF价格 {{ pdf_result.eligible_count }} 条。</p>
+{% for p in pdf_result.records %}
+<article class="pad-block">
+<h3>{{ p.name }}</h3><p>合同：{{ p.contract_name }} · 价格阶段：{{ p.stage }} · 有效业务日期：{{ p.business_date }}。</p>
+<p><strong>历史单价：{{ p.unit_price }} {{ p.currency }}/{{ p.normalized_unit }}</strong>（原单位：{{ p.source_unit }}）；数量：{{ p.quantity }}；合价：{{ p.amount }}。</p>
+<p>含税情况：{{ p.tax_basis }}；供料模式：{{ p.supply_mode }}；计量依据：{{ p.measurement_basis }}。</p>
+<p>合同范围：{{ p.scope_text }}；允许使用范围：{{ p.approved_use_scope }}。</p>
+<p>原PDF第{{ p.source_page }}页 · 来源SHA256：{{ p.source_sha256 }}。首次审核：{{ p.first_reviewer }}；独立二审：{{ p.second_reviewer }}；独立发布：{{ p.publisher }}。</p>
+<p><a href="{% url 'workbench:evidence' p.original_registry_evidence_id %}">查看经双人复核的PDF行级证据 ↗</a></p>
+</article>{% empty %}<p>目前没有同时命中查询并满足正式发布条件的PDF历史价格。机器候选不填充此区域。</p>{% endfor %}
+</div></section>
+{% endif %}
+{% if result.executed %}<p class="muted">人工验收：判断需求解释与案例相关性，核对数值与保存记录一致，打开原始证据，确认未知条件和历史价格用途表达正确。</p>{% endif %}
+{% endblock %}

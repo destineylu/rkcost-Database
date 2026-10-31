@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block title %}历史参考 · 演示可用范围{% endblock %}
+{% block content %}<section class="panel quote-panel"><h1>历史参考 · 演示可用范围</h1>
+<p>当前产品演示库没有可作为真实批准历史价格的记录。合成示例、实际未审 Excel/PDF 候选与正式人工确认历史价格分别展示。</p>
+<a class="button primary" href="{% url 'workbench:demo_reference' %}">查看 Demo 历史参考 →</a>
+<a class="button secondary" href="{% url 'workbench:demo_indicators' %}">查询实际未审核候选 →</a>
+<a class="button secondary" href="{{ quotation_demo_url }}">进入可操作报价演示 →</a>
+<p>DEMO ONLY 示例可用于体验报价交互；未审核候选不参与正式报价，当前不提供真实批准价格的报价验收。</p>
+</section>{% endblock %}

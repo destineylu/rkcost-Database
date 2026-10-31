@@ -1,0 +1,39 @@
+# Source distribution: do not publish local business records or runtime state.
+/*
+!/.gitignore
+!/README.md
+!/SOURCE-DISTRIBUTION.md
+!/manage.py
+!/requirements*.txt
+!/backend/
+!/scripts/
+!/tests/
+!/db/
+!/vendor/
+!/docs/
+
+# Publish API definitions and taxonomy configuration, not acceptance evidence.
+/docs/*
+!/docs/api/
+!/docs/domain/
+/docs/domain/*
+!/docs/domain/*.yaml
+
+# Local environments, secrets and generated files at every depth.
+**/.venv/
+**/__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+*.db
+*.log
+*.key
+*.pem
+*.pfx
+*.p12
+**/login*.json
+**/*credentials*.json
+**/access.json

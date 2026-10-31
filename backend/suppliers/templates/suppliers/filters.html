@@ -1,0 +1,7 @@
+<form method="get" class="filters" aria-label="经营看板筛选">
+<label>年度<select name="year"><option value="">全部年度</option>{% for y in years %}<option value="{{ y }}" {% if filters.year == y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+<label>业务类别<select name="category"><option value="">全部类别</option>{% for k,v in categories %}<option value="{{ k }}" {% if filters.category == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>地区<select name="region"><option value="">全部地区</option>{% for x in regions %}<option value="{{ x }}" {% if filters.region == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+<label>项目类型<select name="project_type"><option value="">全部类型</option>{% for k,v in project_types %}<option value="{{ k }}" {% if filters.project_type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+{% if period %}<label>趋势粒度<select name="trend"><option value="year" {% if period == 'year' %}selected{% endif %}>按年度</option><option value="quarter" {% if period == 'quarter' %}selected{% endif %}>按季度</option></select></label>{% endif %}<button type="submit" class="button primary">筛选统计</button>
+</form>

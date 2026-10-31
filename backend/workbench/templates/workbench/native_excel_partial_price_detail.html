@@ -1,0 +1,27 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}
+{% block title %}原Excel缺字段价格证据{% endblock %}
+{% block breadcrumb %}不完整原始价格来源{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>{{ row.item_name }}</h1><p>{{ row.worksheet }} · 原始行{{ row.source_row }} · {{ row.source.document_stage_candidate|stage_label }}</p></div><a class="button secondary" href="{% url 'workbench:native_excel_partial_prices' %}">返回单价证据 →</a></div>
+<div class="notice neutral"><strong>禁止将未核准证据当作可结算的完整清单。</strong> {% if row.evidence_kind == 'MISSING_MEASUREMENT_UNIT' or row.evidence_kind == 'EXPLICIT_PRICE_MISSING_UNIT' %}原表没有独立计量单位列，不应自动推断单位。{% elif row.evidence_kind == 'CURRENT_UNIT_PRICE_ONLY' %}原表提供单价，不提供工程量和合价，适用于材料价格检索的待核证据。{% elif row.evidence_kind == 'PREVIOUS_CONTRACT_PRICE_REFERENCE' %}这是明确标注的往期参考价，不能冒用为本期合同价格。{% else %}此记录保留独立价格列与原始上下文，供应商、报价轮次、税费或数量金额关系仍需分别核实。{% endif %}</div>
+<section class="panel quote-panel"><h2>原始字段与证据追溯</h2><div class="table-scroll"><table><tbody>
+<tr><th>项目 / 物料</th><td>{{ row.item_name }}</td></tr>
+<tr><th>规格特征</th><td>{{ row.specification|default:"未提供" }}</td></tr>
+<tr><th>楼栋</th><td>{{ row.building|unknown_dash }}</td></tr>
+<tr><th>计量单位</th><td>{{ row.unit_raw|default:"未提供，不作推断" }}</td></tr>
+<tr><th>工程量</th><td>{{ row.quantity_raw|default:"未提供" }}</td></tr>
+<tr><th>单价</th><td>{{ row.unit_price_raw }}</td></tr>
+<tr><th>合价</th><td>{{ row.amount_raw|default:"未提供" }}</td></tr>
+<tr><th>单价原始表头</th><td>{{ row.rate_header }}</td></tr>
+<tr><th>算术核验</th><td>{{ row.amount_check|amount_check_label }}</td></tr>
+<tr><th>证据类别</th><td>{{ row.evidence_kind|evidence_kind_label }} · {{ row.review_state|review_state_label }}</td></tr>
+<tr><th>文件阶段（待确认）</th><td>{{ row.source.document_stage_candidate|stage_label }}</td></tr>
+<tr><th>合同编号候选</th><td>{{ row.source.contract_codes_candidate|default:"未提取" }}</td></tr>
+<tr><th>文件相对路径</th><td class="wrap-any">{{ row.source.relative_path }}</td></tr>
+<tr><th>工作表 / 原始物理行号</th><td>{{ row.worksheet }}!{{ row.source_row }}</td></tr>
+<tr><th>字段列定位</th><td>{{ row.source_columns|columns_text }}</td></tr>
+<tr><th>技术详情</th><td><details class="tech"><summary>展开</summary><span class="small mono wrap-any">源文件SHA256：{{ row.source.source_sha256 }}</span></details></td></tr>
+</tbody></table></div>
+<p><a href="{% url 'workbench:native_excel_source_detail' row.source_id %}">返回此Excel工作簿的清单与来源 →</a></p>
+</section>
+{% endblock %}

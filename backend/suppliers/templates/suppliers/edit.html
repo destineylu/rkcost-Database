@@ -1,0 +1,7 @@
+{% extends 'workbench/base.html' %}{% block title %}供应商及合同台账录入{% endblock %}{% block breadcrumb %}台账编辑{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>{% if existing %}编辑{% else %}新增{% endif %}{{ label }}</h1><p>核实台账必须填写原合同依据；无证据的合同先存为“待核实”。</p></div><a href="{% url 'workbench:supplier_dashboard' %}" class="button secondary">返回看板 →</a></div>
+<section class="panel quote-panel"><form method="post">{% csrf_token %}{% if form.non_field_errors %}<div class="notice warning">{{ form.non_field_errors }}</div>{% endif %}
+<div class="quote-info-grid">{% for field in form %}<label>{{ field.label }}{% if field.field.required %} *{% endif %}{{ field }}{% if field.errors %}<span class="field-error">{{ field.errors }}</span>{% endif %}</label>{% endfor %}</div>
+<p class="small muted">主合同和补充协议导入后应由管理人员核查合同原件再确认。已核实记录不得直接改写金额，需通过补充协议增减。</p>
+<button class="button primary" type="submit">保存{{ label }}</button></form></section>
+{% endblock %}

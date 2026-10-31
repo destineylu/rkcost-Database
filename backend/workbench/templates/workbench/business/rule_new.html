@@ -1,0 +1,2 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}{% block content %}<h1>框架协议计价规则提议</h1><p>{{ contract.name }} · <a href="{% url 'workbench:business_contract' contract.pk %}">返回协议</a></p><div class="notice neutral">逐行数量×协议单价×约定系数后到分，再汇总、加每工单固定调整并按约定计税。税率、调整系数和固定金额必须明确填写，来源依据由另一名人员确认。规则适用期沿用本协议版本。</div>{% if issue %}<div class="notice warning">{{ issue }}</div>{% endif %}<section class="panel quote-panel"><form method="post">{% csrf_token %}{{ form.as_p }}<button class="button primary">保存规则提议，等待独立确认</button></form></section>{% endblock %}
+

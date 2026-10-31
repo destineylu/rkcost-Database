@@ -1,0 +1,26 @@
+{% if f.empty_original %}<tr class="review-field" id="field-{{ f.key }}" tabindex="-1" data-field="{{ f.key }}"><th>{{ f.label }}<span class="small muted">原资料缺项，无需操作</span><span class="field-blocker" hidden></span></th><td>原资料未提供可核对值<br><span class="small muted">保持未知，不补造</span></td><td>无需选择或补填<input type="hidden" name="{{ f.key }}_value" value=""><input type="hidden" name="{{ f.key }}_state" value="unknown"><input type="hidden" name="{{ f.key }}_proof" value=""><input type="hidden" name="{{ f.key }}_reason" value="{{ f.reason }}"></td><td><a href="{% url 'workbench:evidence' candidate.source_evidence_id %}" target="_blank" rel="noopener">{{ f.location }} ↗</a><p class="small muted">不阻塞保存为需进一步核实；该项保持未知。</p></td></tr>{% else %}
+{% with saved_text=f.value|default_if_none:''|linebreaksbr original_text=f.before.value|default_if_none:''|linebreaksbr %}
+<tr class="review-field{% if f.blocker %} has-blocker{% endif %}{% if f.difference or f.issues %} has-conflict{% endif %}{% if saved_text != original_text %} has-modification{% endif %}" id="field-{{ f.key }}" tabindex="-1" data-field="{{ f.key }}">
+<th scope="row"><span>{{ f.label }}</span><span class="field-blocker" {% if not f.blocker %}hidden{% endif %}>⚠ 待处理：{{ f.blocker }}</span>{% if f.difference or f.issues %}<span class="review-tag conflict">原文差异</span>{% endif %}{% if saved_text != original_text %}<span class="review-tag modified">修改原值</span>{% endif %}</th>
+<td class="review-value-cell"><div class="review-value-preview">{{ f.value|default_if_none:'未知 / 未提供' }}</div>
+{% if saved_text != original_text %}<div class="review-original small">准备时：{{ f.before.value|default_if_none:'未知'|truncatechars:90 }}</div>{% endif %}
+{% if f.difference %}<p class="review-conflict-note">旧摘录：{{ f.excerpt|default_if_none:'未知' }}；原词元：{{ f.source|default_if_none:'未知' }}。不自动舍入。</p>{% endif %}
+{% if f.presentation %}<p class="small muted">Excel浮点存储尾数，非价格冲突。展示 {{ f.presentation.value }}；原词元在下方保留，人工保存后记录展示值与理由。</p>{% endif %}
+<details class="review-value-editor"><summary>完整原文 / 修改核对值</summary>
+<div class="review-original"><strong>准备时原值：</strong><div class="review-full-text">{{ f.before.value|default_if_none:'未知' }}</div></div>
+{% if f.native %}{% if f.scan %}<p class="small">扫描辅助摘录（不是已核原文）：{{ f.excerpt|default_if_none:'未知' }}。请从页首原始候选打开PDF原页；本字段尚无可确认依据。</p>{% else %}<div class="review-original"><strong>原始单元格 {{ f.location }}：</strong><div class="review-full-text">{{ f.source|default_if_none:'未知 / 原单元格无值' }}</div></div><p class="small">旧摘录候选：{{ f.excerpt|default_if_none:'未知 / 未提供' }}</p>{% endif %}{% endif %}
+{% if f.key == 'stage' %}<p class="small">合同清单附件候选；签署与执行状态待核，不能直接认定结算价。仅填写有原文支持的阶段。</p>{% endif %}
+<label for="{{ f.key }}_value">{{ f.label }} · 核对值</label><textarea id="{{ f.key }}_value" name="{{ f.key }}_value" rows="{% if f.key == 'specification' or f.key == 'zone_candidate' %}4{% else %}2{% endif %}" maxlength="5000">{{ f.value|default_if_none:'' }}</textarea><p class="small muted">修改原值后，请在右侧“依据 / 说明”填写理由。</p>
+</details></td>
+<td class="review-decision"><label class="sr-only" for="{{ f.key }}_state">{{ f.label }} · 判断</label><select id="{{ f.key }}_state" name="{{ f.key }}_state" class="review-state">{% for value,label in states %}<option value="{{ value }}" {% if f.state == value %}selected{% endif %}>{% if value == 'confirmed' %}✓ 已核对{% elif value == 'unknown' %}? 未知{% else %}待核对{% endif %}</option>{% endfor %}</select></td>
+<td class="review-basis-cell">
+{% if f.evidence_id %}<a class="review-proof-link" href="{% url 'workbench:evidence' f.evidence_id %}" target="_blank" rel="noopener">{% if f.native %}{{ f.location|cut:'4.7 分部分项工程和单价措施项目清单与计价表 · ' }}{% else %}查看依据{% endif %} ↗</a>{% else %}<span class="small muted">暂无可确认依据</span>{% endif %}
+{% if f.state == 'unknown' %}<p class="review-unknown-note">当前未确认，保持未知</p>{% endif %}
+<details class="review-basis" {% if f.difference or f.issues %}open{% endif %}><summary>依据 / 说明{% if f.reason %} · 已有说明{% endif %}</summary>
+{% if f.difference %}<p class="review-conflict-note">原词元与摘录不同。保留原词元可选待核；采用其他值须记录依据及理由。</p>{% endif %}
+{% if f.issues %}<p class="small review-conflict-note">{{ f.readable_issues|join:'、' }}。超过数值精度的原词元只能原样留待核。</p>{% endif %}
+<label for="{{ f.key }}_proof">{{ f.label }} · 判断依据</label><select id="{{ f.key }}_proof" name="{{ f.key }}_proof"><option value="">暂无可确认依据</option>{% for p in f.choices %}<option value="{{ p.id }}" {% if f.evidence_id == p.id %}selected{% endif %}>{{ p.label }}</option>{% endfor %}</select>
+<label for="{{ f.key }}_reason">{{ f.label }} · 更正理由 / 不确定项说明</label><input id="{{ f.key }}_reason" name="{{ f.key }}_reason" value="{{ f.reason }}" maxlength="5000">
+</details></td></tr>
+{% endwith %}
+{% endif %}

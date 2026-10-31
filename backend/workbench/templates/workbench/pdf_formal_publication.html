@@ -1,0 +1,35 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF价格正式发布验收{% endblock %}
+{% block content %}
+<section class="panel"><div class="panel-body"><h1>PDF历史价格正式发布验收</h1>
+<p><strong>必须由独立发布人员本人依据已确认合同、经过两人核验的PDF行级证据、明确的价格业务口径完成。</strong> 本页不会从机器OCR自动批准。</p>
+<p>候选：{{ record.source_id }}，PDF第{{ record.page }}页；{{ record.item_name }}</p>
+<p>原件单位：{{ record.unit }}；数量：{{ record.quantity }}；单价：{{ record.unit_price }}；合价：{{ record.amount }}。</p>
+<p><a href="{% url 'workbench:machine_catalog_detail' kind record_id %}">查看原始机器证据 →</a></p>
+<form method="get"><label>先选择合同版本核查正式发布条件 <select name="contract_id"><option value="">请选择</option>
+{% for contract in contract_choices %}<option value="{{ contract.pk }}" {% if contract_id == contract.pk|stringformat:'s' %}selected{% endif %}>{{ contract.name|truncatechars:75 }} · V{{ contract.version }} · {{ contract.authority_state }}</option>{% endfor %}
+</select></label><button type="submit">检查发布条件</button></form>
+{% if diagnostics.ready %}<p><strong>当前来源及合同发布前置条件满足；仍需提供完整业务口径并由发布人签署。</strong></p>
+{% else %}<p><strong>发布阻断项：</strong></p><ul>{% for blocker in diagnostics.blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>{% endif %}
+<h2>已签署完整业务字段的审核状态</h2>
+<p>首次字段审核：{% if business_signoffs.first %}已签署（实名用户ID {{ business_signoffs.first.reviewer_id }}）{% else %}待真实审核{% endif %}。
+独立业务字段二审：{% if business_signoffs.second %}已签署（实名用户ID {{ business_signoffs.second.reviewer_id }}）{% else %}待真实审核{% endif %}。</p>
+{% if can_business_review %}
+<h2>两位原图审核人分别确认完整发布字段</h2>
+<p>只有本人先前已经签署相应原图行级审核记录，且合同已正式确认时才会保存。第二审核人的全部业务字段必须与第一位审核人的冻结记录一致，不能自动代签。</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="contract_id" value="{{ contract_id }}">
+{% include 'workbench/pdf_business_fields.html' %}
+<p><label>本人复核全部业务字段的依据和限制 <textarea name="review_reason" minlength="16" maxlength="2000" required></textarea></label></p>
+<p><label><input type="checkbox" name="explicit_approval" value="yes" required> 本人已核对原PDF、已确认的合同版本、税口径和计量依据，并确认此完整字段快照</label></p>
+{% if perms.core.review_v9_stage %}<button type="submit" name="action" value="business_first">签署完整业务字段一审（不发布）</button>{% endif %}
+{% if perms.core.add_reviewdecision %}<button type="submit" name="action" value="business_second">签署完整业务字段独立二审（不发布）</button>{% endif %}
+</form>{% endif %}
+{% if can_publish and diagnostics.ready %}
+<h2>独立发布人填写业务口径</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="idempotency_key" value="{{ idempotency_key }}"><input type="hidden" name="contract_id" value="{{ contract_id }}">
+{% include 'workbench/pdf_business_fields.html' %}
+<p><label>批准使用的价格范围及限制 <textarea name="approved_use_scope" minlength="12" maxlength="2000" required></textarea></label></p>
+<p><label>本次独立发布理由 <textarea name="reason" minlength="16" maxlength="2000" required></textarea></label></p>
+<p><label><input name="explicit_approval" type="checkbox" value="yes" required> 本人已经核对来源证据、不同人员的两轮审核及合同适用性，自愿提交正式历史价格发布（非结算批准）</label></p>
+<button type="submit" name="action" value="publish">执行正式价格发布（事务提交）</button></form>
+{% else %}<p>发布操作未开放：请先解除上述阻断并使用真实授权发布账号。此页面不支持一键跳过合同或二审。</p>{% endif %}
+</div></section>{% endblock %}

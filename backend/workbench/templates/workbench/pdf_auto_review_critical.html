@@ -1,0 +1,14 @@
+{% extends 'workbench/base.html' %}{% block title %}718页自动与人工异常分流{% endblock %}
+{% block content %}<section class="panel"><div class="panel-body"><h1>718个重点来源页：自动处理与人工优先队列</h1>
+<p><strong>“优先自动处理”并不表示已确认合同或价格。</strong> 机器数字一致、原图重新渲染一致，也不能证明整页无漏提、字段语义正确或供应商价格已经成交。</p>
+<p>本账号有权访问的重点异常页：{{ critical_total }} 页；需要优先人工判断：{{ human_total }} 页；应继续由程序处理：{{ machine_total }} 页。</p>
+<p><a href="?queue=manual">人工重点队列</a> · <a href="?queue=machine">自动后续任务</a> · <a href="?queue=all">所有重点异常页</a> · <a href="{% url 'workbench:pdf_auto_review' %}">按合同组汇总</a></p>
+<h2>{% if queue == 'manual' %}当前人工优先判断{% elif queue == 'machine' %}自动修复/证据继续补足{% else %}全部重点页{% endif %}</h2>
+<div class="table-scroll"><table><thead><tr><th>来源PDF</th><th>页码</th><th>原异常</th><th>处理建议</th><th>可能新增行数字已双重匹配</th><th>重复/价格变体</th><th>OCR数字冲突</th><th>正确表头候选</th><th>名称/单位GPU复核</th><th>价格阶段列映射</th><th>原图复核</th><th>查看</th></tr></thead><tbody>
+{% for x in rows %}<tr><td>{{ x.source_id }}</td><td>{{ x.page }}</td><td>{{ x.original_action }}</td><td>{{ x.action_route }}</td><td>{{ x.possible_new }}</td><td>{{ x.overlap }}</td><td>{{ x.digit_conflicts }}</td><td>{{ x.header_aligned }}（歧义{{ x.header_ambiguous }}）</td><td>{% if x.recovered_candidates is not None %}候选{{ x.recovered_candidates }}；一致{{ x.strict_name_unit|add:x.extra_name_unit }}；分歧{{ x.name_unit_disagreements }}；未测{{ x.not_targeted_fields }}{% else %}—{% endif %}</td><td>{% if x.submitted_columns is not None %}送审{{ x.submitted_columns }}；审定{{ x.audit_columns }}；待辨{{ x.still_ambiguous_columns }}{% else %}—{% endif %}</td><td>{{ x.independent_raster_visual_status }}</td><td><a href="{% url 'workbench:machine_source_page' x.source_sha256 x.page %}">原PDF与明细 →</a></td></tr>
+{% empty %}<tr><td colspan="12">当前授权范围内没有对应的来源页</td></tr>{% endfor %}</tbody></table></div>
+<p>第 {{ rows.number }}/{{ rows.paginator.num_pages }} 页。
+{% if rows.has_previous %}<a href="?queue={{ queue }}&amp;page={{ rows.previous_page_number }}">上一页</a>{% endif %}
+{% if rows.has_next %}<a href="?queue={{ queue }}&amp;page={{ rows.next_page_number }}">下一页</a>{% endif %}</p>
+<p>全部候选均仍处于机器证据阶段，未自动形成任何历史价格正式发布。</p>
+</div></section>{% endblock %}

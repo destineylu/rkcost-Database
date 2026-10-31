@@ -1,0 +1,10 @@
+{% extends 'workbench/base.html' %}{% block title %}合同组AI证据核验包{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>合同候选组来源页审核包</h1>
+<p><strong>{{ group_key }}</strong>：{{ totals.pages }} 个来源页、{{ totals.candidate_rows }} 条候选、高风险页 {{ totals.urgent_pages }} 页，{{ totals.original_text_numeric_rows }} 条原PDF行区间重读出三个数值。</p>
+<p>机器核验仍存在价格列语义、完整性、合同归属和价格阶段的未决项。这里按高风险页排序，不自动审批。</p>
+<p><a href="{% url 'workbench:pdf_auto_review' %}">← 返回合同组审核列表</a></p>
+<div class="table-scroll"><table><thead><tr><th>来源PDF</th><th>页码</th><th>候选行</th><th>机器初筛</th><th>原PDF数字出现</th><th>未完备/异常</th><th>整页风险类别</th><th>人工核对入口</th></tr></thead><tbody>
+{% for p in pages %}<tr><td>{{ p.source_id }}</td><td>{{ p.page }}</td><td>{{ p.candidate_rows }}</td><td>{{ p.first_machine_pass }}</td><td>{{ p.native_number_supported }}</td><td>{{ p.exceptions }}</td><td>{{ p.page_recall_action }}{% if p.p0_p1_source_recall %} · 高风险{% endif %}</td><td><a href="{% url 'workbench:machine_source_page' p.source_sha256 p.page %}">查看本页+原件 →</a></td></tr>
+{% empty %}<tr><td colspan="8">无授权页面</td></tr>{% endfor %}</tbody></table></div>
+<p>第 {{ pages.number }}/{{ pages.paginator.num_pages }} 页。{% if pages.has_previous %}<a href="?page={{ pages.previous_page_number }}">上一页</a>{% endif %}
+{% if pages.has_next %}<a href="?page={{ pages.next_page_number }}">下一页</a>{% endif %}</p></div></section>{% endblock %}

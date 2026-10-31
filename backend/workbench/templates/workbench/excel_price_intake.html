@@ -1,0 +1,14 @@
+{% extends 'workbench/base.html' %}{% block title %}Excel造价明细 · 已收录待核{% endblock %}{% block breadcrumb %}Excel已收录明细{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Excel造价明细 · 已入库</h1><p>直接从正式Registry结构化候选表查询此前提供的Excel文件，无需PDF识别。</p></div><span class="scope-tag">EXTRACTED_UNREVIEWED · 待业务核准</span></div>
+<div class="notice neutral"><strong>已收录4,282条、112个Excel来源。</strong> 价格及金额按原始Excel提取文本保留；机器复核不等于正式合同价确认。<strong>此表不能直接替代已批准历史单价或正式报价依据。</strong></div>
+<section class="panel quote-panel"><h2>搜索已收录Excel价格</h2>
+<form method="get" class="filters"><label>清单项目名称 / 规格 / 工作表<input name="q" maxlength="100" value="{{ q }}" placeholder="例如：风机盘管、拆除、钢骨架"></label>
+<label>Excel来源编号<input name="source" maxlength="30" value="{{ source }}" placeholder="例如：F0146"></label>
+<label>金额核对<select name="amount"><option value="all" {% if amount == 'all' %}selected{% endif %}>全部状态</option><option value="EXACT_MATCH" {% if amount == 'EXACT_MATCH' %}selected{% endif %}>金额直接吻合</option><option value="DISPLAY_ROUNDING_ONLY" {% if amount == 'DISPLAY_ROUNDING_ONLY' %}selected{% endif %}>显示舍入差异</option></select></label>
+<button class="button primary" type="submit">搜索价格</button></form><p class="small muted">当前匹配{{ result_count }}条，每页30条。点击项目查看原Excel工作表、单元格坐标及文件指纹。</p>
+<div class="table-scroll"><table><thead><tr><th>来源</th><th>清单项目</th><th>计量单位</th><th>工程量</th><th>单价</th><th>原清单合价</th><th>金额检查</th><th>证据</th></tr></thead><tbody>
+{% for r in page %}<tr><td>{{ r.source_id }}</td><td><a href="{% url 'workbench:excel_price_intake_detail' r.pk %}">{{ r.item_name|truncatechars:70 }}</a></td><td>{{ r.unit }}</td><td>{{ r.quantity_raw }}</td><td>{{ r.unit_price_raw }}</td><td>{{ r.amount_raw }}</td><td>{% if r.amount_validation == 'EXACT_MATCH' %}直接吻合{% else %}显示舍入差异{% endif %}</td><td><a href="{% url 'workbench:excel_price_intake_detail' r.pk %}">查看源表定位 →</a></td></tr>
+{% empty %}<tr><td colspan="8">当前条件下没有匹配的Excel造价子目。</td></tr>{% endfor %}
+</tbody></table></div><p class="small">第{{ page.number }}/{{ page.paginator.num_pages }}页。 {% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;amount={{ amount|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %} {% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;amount={{ amount|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>
+</section>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'workbench/base.html' %}{% block title %}机器候选来源{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>机器候选字段及证据</h1>
+<p><strong>本记录未经正式价格核准，不能直接用于已确认的历史价格检索、报价或结算。</strong></p>
+<p><a href="{% url 'workbench:machine_catalog' %}">返回机器候选检索</a></p>
+<p>{% if kind != 'quarantine' %}<a href="{% url 'workbench:pdf_formal_publication' kind record_id %}">检查本条PDF是否符合正式发布条件 →</a>{% endif %}</p>
+{% if hash_check %}<h2>PDF原件SHA-256复验</h2><div class="table-scroll"><table><tbody>{% for k,v in hash_check.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if machine_registry_proof %}<h2>正式Registry已登记的PDF机器行级证据</h2><p>以下证据仅表示已保存机器候选，不表示原图字段核准。</p><div class="table-scroll"><table><tbody>{% for k,v in machine_registry_proof.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if repair %}<h2>建议修复字段（未正式批准）</h2><div class="table-scroll"><table><tbody>{% for k,v in repair.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v|default_if_none:"" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if numeric_repair %}<h2>GPU数值修复建议（尚未批准）</h2><div class="table-scroll"><table><tbody>{% for k,v in numeric_repair.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if quality %}<h2>验收与价格属性</h2><div class="table-scroll"><table><tbody>{% for k,v in quality.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v }}</td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+<h2>原始机器记录（原值保留）</h2><div class="table-scroll"><table><tbody>{% for k,v in entry.items %}<tr><th>{{ k }}</th><td class="wrap-any">{{ v|default_if_none:"" }}</td></tr>{% endfor %}</tbody></table></div>
+</div></section>{% endblock %}

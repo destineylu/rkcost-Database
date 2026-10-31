@@ -1,0 +1,15 @@
+{% extends 'workbench/base.html' %}{% block title %}工程造价AI证据核验与异常审核包{% endblock %}
+{% block content %}<section class="panel"><div class="panel-body"><h1>AI证据核验与批量异常审核</h1>
+<p><strong>机器初筛、原PDF数值存在性与真正价格审批相互独立。</strong> 自动核验不会为任何记录授予合同权威、价格阶段批准或历史价格发布资格。</p>
+<p>当前账号有权查看 {{ stats.sources|default:0 }} 份PDF，涉及 {{ stats.n|default:0 }} 个来源页、{{ stats.candidates|default:0 }} 条机器候选；按 {{ group_count }} 个合同候选组组织。</p>
+<p>原金额与数量基础复算初筛通过：{{ stats.arith_only|default:0 }} 条；原生PDF行区域找到三个数字：{{ stats.direct_native|default:0 }} 条；含异常或未核证据的候选：{{ stats.exceptions|default:0 }} 条（与前两项可重叠）。</p>
+<p>高召回风险来源页：{{ stats.urgent_pages|default:0 }} 页。<strong>原PDF找到三个数字不等于确认其正确的项目、价格列、合同或税费口径。</strong></p>
+<p><a href="{% url 'workbench:machine_catalog' %}">返回机器候选库</a> · <a href="{% url 'workbench:pdf_contract_groups' %}">查看合同编号候选</a></p>
+<p><a href="{% url 'workbench:pdf_auto_review_critical' %}?queue=manual">当前重点人工判断队列 →</a> · <a href="{% url 'workbench:pdf_auto_review_critical' %}?queue=machine">继续机器自动补证的页 →</a></p><h2>按合同候选组审阅（高风险优先）</h2>
+<div class="table-scroll"><table><thead><tr><th>合同候选组</th><th>PDF</th><th>来源页</th><th>候选行</th><th>算术初筛</th><th>原PDF数字匹配</th><th>需要进一步核证的行</th><th>高风险页</th><th>查看</th></tr></thead><tbody>
+{% for g in groups %}<tr><td>{{ g.suggested_code|default:g.group_key }}</td><td>{{ g.sources }}</td><td>{{ g.pages }}</td><td>{{ g.rows }}</td><td>{{ g.arithmetic_only }}</td><td>{{ g.native_text_supported }}</td><td>{{ g.risk_rows }}</td><td>{{ g.urgent_pages }}</td><td><a href="{% url 'workbench:pdf_auto_review_group' g.group_key %}">审核包 →</a></td></tr>
+{% empty %}<tr><td colspan="9">没有授权的来源审核包</td></tr>{% endfor %}</tbody></table></div>
+<p>第 {{ groups.number }}/{{ groups.paginator.num_pages }} 页。{% if groups.has_previous %}<a href="?page={{ groups.previous_page_number }}">上一页</a>{% endif %}
+{% if groups.has_next %}<a href="?page={{ groups.next_page_number }}">下一页</a>{% endif %}</p>
+<p>审核工作量按来源页/合同组统计，暂不强制逐条操作；整页仍不确定的价格列必须留在异常队列。</p>
+</div></section>{% endblock %}

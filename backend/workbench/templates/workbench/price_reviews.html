@@ -1,0 +1,3 @@
+{% extends 'workbench/base.html' %}{% block title %}价格复核{% endblock %}{% block content %}
+<h1>价格复核</h1><p class="lede">原始清单 → 第一人核对 → 独立二审 → 第三人按用途批准。发布结果仅供历史单价参考。</p>
+<p><a href="{% url 'workbench:prices' %}">从价格候选开始提报</a></p><section class="panel"><table><thead><tr><th>子目 / 版本</th><th>状态</th><th>操作</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.display_name }}<br><small>{{ row.price.input_key }} · V{{ row.price.revision }}</small></td><td>{{ row.status_label }}</td><td><a href="{% url 'workbench:price_review' price_id=row.price.id %}">核对与追溯</a></td></tr>{% empty %}<tr><td colspan="3">还没有提报的单价。真实资料未完成复核时，不会出现可用参考价。</td></tr>{% endfor %}</tbody></table></section>{% endblock %}

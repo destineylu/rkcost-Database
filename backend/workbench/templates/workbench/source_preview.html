@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}{% block title %}原表预览 · {{ filename }}{% endblock %}{% block breadcrumb %}原表预览{% endblock %}{% block content %}
+<a class="back-link" href="{% url 'workbench:unified_price_relations' kind record.pk %}">← 原始记录与证据</a>
+<div class="page-heading"><div><h1>原表预览</h1><p><strong>{{ filename }}</strong> · 工作表“{{ worksheet }}” · 第 <strong>{{ target }}</strong> 行（已高亮）</p><p class="small mono">{{ folder }} · SHA-256 {{ sha|slice:':16' }}…（已与入库指纹核对一致）</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:source_download' kind record.pk %}">下载原工作簿</a></div></div>
+<div class="notice info">以下为原工作表的表头与所引用行前后各8行，原样显示、只读。价格的工作内容请以“特征描述”等列的原文为准。</div>
+<section class="panel"><div class="table-scroll"><table class="sheet-preview"><thead><tr><th></th>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for row_id,cells in rows %}<tr class="{% if row_id == target %}target-row{% endif %}"><th class="num">{{ row_id }}</th>{% for c in cells %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

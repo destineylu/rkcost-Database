@@ -1,0 +1,12 @@
+{% extends 'workbench/base.html' %}
+{% block title %}确认需求{% endblock %}
+{% block breadcrumb %}需求结构化 / 确认{% endblock %}
+{% block content %}
+<section class="panel"><div class="panel-heading"><h1>结构化确认</h1><span class="badge">{{ revision.state|upper }} · 修订 {{ revision.revision }}</span></div><div class="panel-body">
+<p class="small muted">UNKNOWN 以空值保存；系统不会从历史价格或其他用户资料补全字段。</p>
+{% if handoff_gaps %}<section class="notice"><strong>待补充需求条件</strong><ul>{% for gap in handoff_gaps %}{% if gap.category == 'REQUEST_EDITABLE' %}<li>工作项 {{ gap.work_item_index|add:1 }} · {{ gap.condition }}：{{ gap.message }}</li>{% endif %}{% endfor %}</ul></section>{% endif %}
+<form method="post" action="{% url 'workbench:t12_save' request.id %}">{% csrf_token %}
+<label for="snapshot">结构化需求 JSON</label><textarea id="snapshot" name="snapshot" rows="26" spellcheck="false">{{ snapshot_json }}</textarea>
+<div class="form-actions"><button name="action" value="save" type="submit">保存草稿</button><button name="action" value="confirm" type="submit">确认需求</button>{% if revision.state == 'confirmed' %}<a class="button" href="{% url 'workbench:t13_matching' request.id %}">查找历史案例</a><a class="button" href="{% url 'workbench:t13_matching' request.id %}?reference=1">查看历史价格参考</a><a class="button" href="{% url 'workbench:t13_matching' request.id %}?revision={{ revision.revision }}&amp;comparability=1">查看可比性证据矩阵</a>{% endif %}</div>
+</form></div></section>
+{% endblock %}

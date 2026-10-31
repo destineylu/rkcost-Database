@@ -1,0 +1,25 @@
+{% extends 'workbench/base.html' %}
+{% block title %}材料单价与缺字段证据{% endblock %}
+{% block breadcrumb %}原生Excel不完整价格证据{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>原生Excel · 材料单价与缺字段证据</h1><p>按原文件、工作表与实际行号保存；不自动填补单位、工程量或合价。</p></div><a class="button secondary" href="{% url 'workbench:native_excel_prices' %}">返回完整清单候选 →</a></div>
+<div class="notice neutral"><strong>这些记录不是已批准合同价格。</strong> 包括仅单价、缺计量单位、数量金额口径未验证，以及不同供应商、审核轮次或税费价格列。缺失字段保持原状，不能直接用于合同结算或自动组价。</div>
+<section class="metrics"><div><span>不完整原始证据</span><strong>{{ total }}</strong></div><div><span>独立材料/服务单价</span><strong>{{ unit_only }}</strong></div><div><span>缺失计量单位</span><strong>{{ no_unit }}</strong></div></section>
+<section class="panel quote-panel"><h2>查询待补字段的价格证据</h2>
+<form method="get" class="filters">{% if source_id %}<input type="hidden" name="source" value="{{ source_id }}">{% endif %}
+<label>物料、项目名称或原文件名<input name="q" maxlength="100" value="{{ q }}" placeholder="例如：LED灯管、EPS或合同编号"></label>
+<label>证据类型<select name="kind"><option value="">全部类型</option>{% for k,v in types %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<button class="button primary" type="submit">查询</button></form>
+<p class="small muted">匹配{{ count }}条，每页40条。原始单价与价格性质只作为待核证据，供应商归属及合同有效性尚需业务确认。</p>
+<div class="table-scroll"><table><thead><tr><th>来源项目 / 原Excel</th><th>工作表·行号</th><th>物料或项目名称</th><th>单位</th><th>工程量</th><th>原单价</th><th>原合价</th><th>证据类型</th></tr></thead><tbody>
+{% for item in page %}<tr>
+<td><a href="{% url 'workbench:native_excel_source_detail' item.source_id %}">{{ item.source.project_group_candidate|truncatechars:50 }}</a><small>{{ item.source.relative_path|truncatechars:75 }}</small></td>
+<td>{{ item.worksheet|truncatechars:45 }} · {{ item.source_row }}</td>
+<td><a href="{% url 'workbench:native_excel_partial_detail' item.pk %}">{{ item.item_name|truncatechars:90 }}</a></td>
+<td>{{ item.unit_raw|default:"原表未提供" }}</td><td>{{ item.quantity_raw|default:"原表未提供" }}</td><td>{{ item.unit_price_raw }}</td><td>{{ item.amount_raw|default:"原表未提供" }}</td>
+<td>{% if item.evidence_kind == 'CURRENT_UNIT_PRICE_ONLY' %}单价证据·无数量/合价{% elif item.evidence_kind == 'MISSING_MEASUREMENT_UNIT' or item.evidence_kind == 'EXPLICIT_PRICE_MISSING_UNIT' %}缺计量单位{% elif item.evidence_kind == 'PREVIOUS_CONTRACT_PRICE_REFERENCE' %}上期合同参考价{% elif item.evidence_kind == 'UNVALIDATED_NUMERIC_PRICE_CONTEXT' %}数量与合价口径待核{% else %}独立价格列或缺字段待核{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8">当前条件下暂无匹配的待核证据。</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">第{{ page.number }}/{{ page.paginator.num_pages }}页。{% if page.has_previous %}<a href="?{{ request.GET.urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %} {% if page.has_next %}<a href="?{{ request.GET.urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>
+</section>
+{% endblock %}

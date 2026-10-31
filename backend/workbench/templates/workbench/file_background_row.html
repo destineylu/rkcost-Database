@@ -1,0 +1,13 @@
+{% if f.linked %}
+<tr data-linked-background="{{ f.key }}"><th>{{ f.label }}</th><td>
+<strong>{{ f.display }}</strong>
+{% if f.key == 'stage' %}<p class="small muted">按来源目录识别为合同清单附件；尚未认定最终合同价或结算价。</p>{% endif %}
+<input type="hidden" name="{{ f.key }}_value" value="{{ f.value }}">
+<input type="hidden" name="{{ f.key }}_state" value="{{ f.state }}">
+<input type="hidden" name="{{ f.key }}_proof" value="{{ f.evidence_id }}">
+<input type="hidden" name="{{ f.key }}_reason" value="{{ f.reason }}">
+</td><td><span class="small muted">{{ f.proof_filename }}</span><p class="background-excerpt">{{ f.proof.raw_text }}</p><a href="{% url 'workbench:evidence' f.proof.id %}" target="_blank" rel="noopener">查看对应原文 ↗</a><span class="small muted"> · 证据位置由程序关联，无需选择编号</span></td></tr>
+{% else %}
+<tr><td colspan="3"><p class="notice warning">{{ f.label }}：缺少可直接关联的唯一原文，需要单独核实。下方按文件名和原文内容选择依据。</p></td></tr>
+{% include 'workbench/file_shared_row.html' %}
+{% endif %}

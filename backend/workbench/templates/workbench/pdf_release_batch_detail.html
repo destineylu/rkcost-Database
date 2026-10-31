@@ -1,0 +1,52 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF合同批次发布{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>PDF价格批量发布 · 合同候选组</h1>
+<p><strong>{{ batch.group_key }}</strong></p>
+<p>本账号可以访问{{ visible_rows }}条；机器字段初筛通过{{ eligible_machine_preflight_only }}条。候选合同编号仅供核对，不是业务确权。</p>
+<p><a href="{% url 'workbench:pdf_release_batches' %}">← 返回合同批次</a> · <a href="{% url 'workbench:pdf_contract_groups' %}">合同归属候选</a></p>
+<div class="notice neutral">
+<h2>本批合同与价格的实际发布条件</h2>
+<p><strong>账号操作权限：</strong>{% if publisher_permission %}当前RK账号具备价格发布管理权限（并非自动批准合同或价格）。{% else %}当前账号没有价格发布角色权限。{% endif %}</p>
+{% if not matching_contract_versions %}
+<p><strong>阻断1：合同尚未进入正式合同版本库。</strong> 这组来源文件路径出现的编号仅构成候选分组；系统里还没有编号与 <strong>{{ batch.group_key }}</strong> 对应的合同版本，所以暂时无法执行正式发布。请先查看已收录的合同PDF及报价附件，取得真实签署、有效期和计价依据。</p>
+{% elif not confirmed_contracts %}
+<p><strong>阻断1：合同版本存在，但尚未确认有效性及价格适用范围。</strong> 必须核实合同原件，再由有权人员确认。</p>
+<p>已匹配的候选合同：{% for contract in matching_contract_versions %}<a href="{% url 'workbench:authority_detail' contract.pk %}">{{ contract.business_number }} · V{{ contract.version }}</a>{% endfor %}</p>
+{% else %}<p><strong>合同确权：</strong>已经找到有效且可访问的合同版本。仍须核对来源关联与独立业务审核。</p>{% endif %}
+<p><strong>阻断2：来源正式关联。</strong> 本批{{ controlled_source_count }}份受控PDF，目前{{ confirmed_source_count }}份存在已确认的合同关联；关联确认须依据真实原件。</p>
+<p><strong>阻断3：明细业务复核。</strong> 未完成独立审核及签署的机器候选不能直接发布为签约单价。</p>
+<p><a href="{% url 'workbench:pdf_contract_group_detail' batch.group_key %}"><strong>查看本批原合同及报价单（先做此步） →</strong></a> · <a href="{% url 'workbench:authorities' %}">查看已有合同版本及确认入口 →</a> · <a href="{% url 'workbench:pdf_release_readiness' %}">查看全局发布准备情况 →</a></p>
+</div>
+{% if can_publish %}<h2>由正式发布人执行整批发布（最多{{ batch_max }}条/次）</h2>
+<p>此操作不会自动批准任何条目。只有已完成两轮真实来源审核、两轮业务字段签署、具备原件来源授权且合同关联已确认的条目才允许提交。任何一条未满足条件，整批数据库事务回滚。</p>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+<p><label>已确认的合同版本 <select name="contract_id" required><option value="">请选择真实合同版本</option>{% for c in confirmed_contracts %}<option value="{{ c.pk }}">{{ c.business_number }} · {{ c.name|truncatechars:80 }} · V{{ c.version }}</option>{% endfor %}</select></label></p>
+<p><label>本批允许作为历史价格的使用范围 <textarea name="approved_use_scope" minlength="12" maxlength="2000" rows="3" required></textarea></label></p>
+<p><label>正式发布决定和依据 <textarea name="reason" minlength="16" maxlength="2000" rows="3" required></textarea></label></p>
+{% endif %}
+<h2>原清单顺序 · 按来源PDF与楼栋分组</h2>
+<p>依据原PDF机器记录的数字行号排列，不再按名称或字典顺序混排。合同PDF与报价单PDF分别显示，<strong>两份文件中的相同项目是重复来源证据，不等于两笔应发布的合同价</strong>。</p>
+{% if is_pilot %}<p><strong>本合同报价单原文包含 A座、C座两个楼栋分段。</strong> 当前按PDF行号分段：A座原记录行1–16；C座从原记录行17起。此分段是原单据结构的展示恢复，不代表已经完成合同金额和楼栋归属的业务批准。</p>{% endif %}
+{% if limit_message %}<p>当前为避免页面过长，仅展示前500条机器候选；需要更大批次应先按合同来源范围拆分。</p>{% endif %}
+{% for origin in display_sources %}
+<section class="panel"><div class="panel-body">
+<h3>来源文件：{{ origin.source_id }} · {{ origin.label }}</h3>
+<p>此来源内项目按原PDF页码和原始数字行号排序；不与其他PDF来源自动合并。</p>
+{% for block in origin.sections %}
+<h4>{{ block.label }} · PDF第{{ block.page }}页 · {{ block.items|length }}条已提取项目</h4>
+{% if block.possible_gaps %}<p><strong>原始行号存在跳缺：</strong>{% for num in block.possible_gaps %}{{ num }}{% if not forloop.last %}、{% endif %}{% endfor %}。这可能是表头、汇总或漏提，暂不能作为已完整恢复清单的证据。</p>{% endif %}
+<div class="table-scroll"><table><thead><tr>{% if can_publish %}<th>选择</th>{% endif %}<th>所在楼栋</th><th>楼栋内顺序</th><th>原机器行号</th><th>清单项目</th><th>单位</th><th>工程量</th><th>机器单价</th><th>机器合价</th><th>初筛状态</th><th>正式状态</th><th>原件</th></tr></thead><tbody>
+{% for r in block.items %}<tr>
+{% if can_publish %}<td>{% if r.preliminary_preflight == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' and r.is_dual_business_signed and not r.is_formally_published %}<input type="checkbox" name="intake_id" value="{{ r.id }}">{% endif %}</td>{% endif %}
+<td>{{ r.building_label|default:'待确认' }}</td><td>{{ r.section_line_no|default:'—' }}</td><td>{{ r.source_printed_row_no|default:'—' }}</td>
+<td>{{ r.item_name|default:'待核名称'|truncatechars:75 }}</td><td>{{ r.unit_raw|default:'待核' }}</td><td>{{ r.quantity_raw|default:'待核' }}</td><td>{{ r.unit_price_raw|default:'待核' }}</td><td>{{ r.amount_raw|default:'待核' }}</td>
+<td>{% if r.preliminary_preflight == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' %}初筛可复核{% else %}存在机器阻断{% endif %}</td>
+<td>{% if r.is_formally_published %}<strong>已正式发布</strong>{% elif r.is_dual_business_signed %}已完成双人字段签署，待发布{% else %}待真实双审/合同确认{% endif %}</td>
+<td><a href="{% url 'workbench:machine_source_page' r.source_sha256 r.page %}">原PDF页 ↗</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endfor %}
+</div></section>
+{% endfor %}
+{% if can_publish %}<p><label><input type="checkbox" name="explicit_approval" value="yes" required> 本人是获授权价格发布人，确认所选记录已具备真实双审、合同证据及全部发布条件，且使用范围正确。</label></p>
+<button type="submit">将已真实批准的选中价格正式批量发布</button></form>{% endif %}
+</div></section>{% endblock %}

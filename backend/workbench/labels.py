@@ -1,0 +1,35 @@
+STATES={'candidate':'待核归属','conflicted':'存在阻塞','unknown':'归属待定','confirmed':'已核归属','retracted':'已撤销'}
+ROLES={'archived_contract_package':'归档合同包','contract_text':'合同正文','quote_attachment':'报价附件',
+    'pricing_explanation':'报价说明','technical_requirement':'技术要求','boq_detail':'明细清单工作簿',
+    'summary_attachment':'汇总附件','unclassified':'未分类资料'}
+ISSUES={'document_version_binding_requires_human_review':'需要核对资料与合同版本的关系',
+    'title_granularity_requires_review':'单位工程名称与整合同范围需要核对',
+    'legacy_doc_body_not_parsed':'旧Word正文尚未完成受控解析',
+    'outside_current_case_scope':'尚不能归入当前合同案例',
+    'ambiguous_case_identity':'存在多个可能的合同案例',
+    'project_title_differs':'合同正文的项目名称不同',
+    'party_a_differs':'发包人/甲方名称不同','party_b_differs':'承包人/乙方名称不同',
+    'contract_number_differs':'合同编号不同','contract_number_multiple_values':'材料出现多个合同编号',
+    'directory_year_differs_from_explicit_signing_date':'目录年度与明确签约日期不同',
+    'demo_binding_pending':'请核对示例附件的合同归属','demo_scope_pending':'请核对示例资料的范围层级'}
+REASONS={'representative_source_of_case_candidate':'该资料是此候选案例的正文依据',
+    'same_business_package_directory_weak':'位于同一业务资料包（弱线索）',
+    'spreadsheet_title_is_unit_engineering_label':'清单名称属于单位工程层级',
+    'explicit_contract_number_agrees':'明确合同编号一致','explicit_party_a_agrees':'明确甲方一致',
+    'explicit_party_b_agrees':'明确乙方一致','explicit_project_title_agrees':'明确项目名称一致',
+    'no_supported_case_candidate':'尚未找到有依据的合同归属','multiple_possible_case_candidates':'有多个候选合同',
+    'demo_source_package':'合成资料中的示例合同包','user_relink':'操作者提交了新的关联候选'}
+OPERATIONS={'propose':'生成候选','relink':'更正关联','merge':'合并归属','split':'拆分归属',
+    'retract':'撤销关联','confirm':'确认归属','undo':'撤回操作'}
+FIELDS={'contract_number':'合同编号','path_contract_number':'文件名编号（弱线索）','project_title':'工程名称',
+    'party_a':'甲方/发包人','party_b':'乙方/承包人','party_form_line':'签章栏（不作主体事实）',
+    'date_mention':'日期观察','directory_year':'目录年度（非签约日期）','standard_reference_year':'引用标准年',
+    'amount_mention':'金额词元（用途待核）','approval_sheet_amount':'会签金额（非结算价）',
+    'listed_attachment':'会签附件名称','workday_hours':'工日小时'}
+ERRORS={'catalog_stale_revision':'资料已被另一项操作更新，请刷新后重新核对。',
+    'catalog_idempotency_conflict':'这次提交的编号已用于其他内容，请刷新页面重试。',
+    'catalog_existing_blockers_required':'原有待处理项不能直接删除。',
+    'catalog_change_already_undone':'该操作已撤回。',
+    'catalog_manual_revision_preserved':'已保留人工更正，不能由自动候选覆盖。'}
+def issue_label(code):return ISSUES.get(code,'待核实：'+code)
+

@@ -1,0 +1,5 @@
+{% if batch.payload.technical_summary %}
+<section class="panel quote-panel"><h2>本批冻结技术摘要</h2><p>选中{{ batch.payload.technical_summary.selected_count }}条，选中清单合价和{{ batch.payload.technical_summary.selected_amount_total }}元（非签署合同金额）；其中技术补正{{ batch.payload.technical_summary.normalized_count }}条。未纳入{{ batch.payload.technical_summary.excluded_count }}条，均不随本批审批。</p>
+<details><summary>本批排除事项及原因</summary>{% for item in batch.payload.technical_summary.excluded %}<p>{{ item.sheet }} / {{ item.row }}：{{ item.reason }}；原始指纹{{ item.row_fingerprint }}</p>{% empty %}<p>本批无排除事项。</p>{% endfor %}</details>
+<details><summary>选中记录的技术补正依据</summary>{% for item in batch.payload.rows %}{% if item.technical_normalization %}<p>{{ item.sheet }} / {{ item.row }} · {{ item.name }}：{% for change in item.technical_normalization.changes %}{{ change.field }}原值{{ change.raw }} → {{ change.effective }}（{{ change.rule }}）；{% endfor %}</p>{% endif %}{% endfor %}</details><p>以上仅是技术核验与准备材料，未自动批准。每条正式审核记录仍保留审核人、证据和材料指纹。</p></section>
+{% endif %}

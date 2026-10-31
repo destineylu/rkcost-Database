@@ -1,0 +1,110 @@
+import hashlib,uuid
+from pathlib import Path
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required,permission_required
+from django.http import HttpResponse
+from django.shortcuts import render,redirect
+from django.views.decorators.http import require_POST,require_GET,require_http_methods
+from django.core.exceptions import ValidationError
+from backend.ingestion.storage import IngestionError
+from backend.quotation import services as quotes
+from .quotation_views import message
+
+
+@login_required
+@require_POST
+def candidates(request,quote_id):
+    from .unified_price_views import READ_PERMS,pdf_scope
+    if not request.user.has_perms(READ_PERMS):return HttpResponse('没有价格来源查询权限',status=403)
+    from backend.ingestion.unified_prices import unified_queryset
+    try:
+        selections=[request.POST['single_selection']] if request.POST.get('single_selection') else request.POST.getlist('selection')
+        if not 1<=len(selections)<=100:quotes.fail('请选择1至100条价格。')
+        records=[]
+        for selection in dict.fromkeys(selections):
+            kind,rid=selection.split(':',1);uuid.UUID(rid)
+            record=unified_queryset({'kind':kind,'record':rid},allowed_pdf=pdf_scope(request)).first()
+            if not record:quotes.fail('所选价格不可访问、已折叠或不存在。')
+            records.append(record)
+        quotes.reference_candidates(request.user,quote_id,request.POST.get('version'),records,
+            request.POST.get('request_key'),request.POST.get('reference_ack')=='yes',replace_line=request.POST.get('replace') or None)
+        messages.success(request,'已按人工参考组价保存来源。请填写本次工程量；这不是已批准历史单价引用。')
+        return redirect('workbench:quote_detail',quote_id=quote_id)
+    except (IngestionError,ValidationError,ValueError,TypeError) as exc:
+        return render(request,'workbench/error.html',{'message':message(exc)},status=400)
+
+
+@login_required
+@require_http_methods(['GET','POST'])
+def options(request,quote_id):
+    try:
+        quote=quotes.owned(request.user,quote_id)
+        if request.method=='POST':
+            quotes.configure(request.user,quote_id,request.POST.get('version'),**{k:request.POST.get(k,'') for k in ['tax_basis','tax_rate','measures_amount','notes']})
+            return redirect('workbench:quote_detail',quote_id=quote_id)
+        return render(request,'workbench/quote_options.html',{'quote':quote,'options':quote.pricing_options,'nav':'quotations'})
+    except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
+
+
+@login_required
+@require_GET
+def export(request,quote_id):
+    from backend.quotation.export import export_quote
+    try:
+        quote=quotes.owned(request.user,quote_id);version=quote.version;content=export_quote(quote)
+        quote.refresh_from_db()
+        if quote.version!=version:quotes.fail('导出时草稿发生修改，请重新导出。')
+        response=HttpResponse(content,content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition']=f'attachment; filename="quotation-v{version}.xlsx"'
+        return response
+    except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
+
+
+@login_required
+@require_GET
+def history(request,quote_id):
+    from backend.core.models import AuditEvent
+    try:
+        quote=quotes.owned(request.user,quote_id)
+        events=AuditEvent.objects.filter(entity_id=quote.pk,entity_type='QuoteDraft',actor=request.user).order_by('-created_at')
+        from backend.quotation.history import describe
+        events=list(events)
+        for event in events:event.changes=describe((event.payload or {}).get('before'),(event.payload or {}).get('after'))
+        return render(request,'workbench/quote_history.html',{'quote':quote,'events':events,'nav':'quotations'})
+    except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=404)
+
+
+@login_required
+@require_http_methods(['GET','POST'])
+def import_boq(request,quote_id):
+    from backend.quotation.boq import rows_from_boq,import_rows
+    try:quote=quotes.owned(request.user,quote_id)
+    except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=404)
+    issues=[]
+    if request.method=='POST':
+        uploaded=request.FILES.get('file')
+        try:
+            if uploaded is None or uploaded.size>15*1024*1024 or Path(uploaded.name).suffix.lower() not in ('.xlsx','.xls','.xlsm'):
+                quotes.fail('请选择15MB以内的原生Excel清单。')
+            root=Path(settings.WORKBENCH_ROOT)/'quote-uploads';root.mkdir(exist_ok=True,parents=True)
+            temp=root/(uuid.uuid4().hex+'.upload');sha=hashlib.sha256()
+            try:
+                with temp.open('xb') as stream:
+                    for chunk in uploaded.chunks():sha.update(chunk);stream.write(chunk)
+                digest=sha.hexdigest();path=root/(digest+Path(uploaded.name).suffix.lower())
+                if path.exists():
+                    from scripts.ingest_native_reorganized_excel import sha_file
+                    if sha_file(path)!=digest:quotes.fail('已保存原件哈希异常，停止导入。')
+                else:temp.replace(path)
+                skipped=[];read_notes=[];rows,issues=rows_from_boq(path,skipped,read_notes)
+                if issues:
+                    # No silent partial success: user must resolve missing fields before importing.
+                    quotes.fail('清单存在待核字段：'+'；'.join(issues[:8]))
+                _,count=import_rows(request.user,quote_id,request.POST.get('version'),rows,sha256=digest,
+                    original_name=uploaded.name,storage_path=str(path))
+                messages.success(request,f'按原工作表和行顺序导入{count}条人工清单；缺单价保持未知。'+(f'已跳过{len(skipped)}个分类标题或汇总行（{"、".join(n for _,_,n in skipped[:4])}）。' if skipped else '')+''.join(read_notes[:2]))
+                return redirect('workbench:quote_detail',quote_id=quote_id)
+            finally:temp.unlink(missing_ok=True)
+        except (IngestionError,ValidationError,ValueError,RuntimeError) as exc:issues=[message(exc)]
+    return render(request,'workbench/quote_boq_upload.html',{'quote':quote,'issues':issues,'nav':'quotations'},status=400 if issues else 200)

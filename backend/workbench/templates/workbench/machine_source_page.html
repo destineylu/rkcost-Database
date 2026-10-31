@@ -1,0 +1,57 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF整页候选核验{% endblock %}
+{% block content %}<section class="panel"><div class="panel-body"><h1>{{ source_id }} · PDF第{{ page_no }}页</h1>
+<p><strong>机器候选，尚未批准正式历史价格。</strong> 本页共有 {{ rows|length }} 条候选，其中 {{ priority_count }} 条机器字段与金额复算初筛通过（仍需原图及价格类别核准）。文件SHA-256校验状态：{{ recheck.status|default:'未证实' }}。</p>
+<p><a href="{% url 'workbench:machine_source_pages' %}">← 返回来源页清单</a> · <a href="{% url 'workbench:machine_controlled_source_pdf' sha %}#page={{ page_no }}" target="_blank" rel="noopener">打开已校验的受控PDF对应页 ↗</a></p>
+<div class="table-scroll"><table><thead><tr><th>候选名称</th><th>单位</th><th>数量</th><th>机器单价</th><th>机器合价</th><th>来源类别</th><th>补正</th><th>初筛状态</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{% url 'workbench:machine_catalog_detail' r.kind r.record_id %}">{{ r.item_name|default:'名称待核'|truncatechars:80 }}</a></td><td>{{ r.unit }}</td><td>{{ r.quantity }}</td><td>{{ r.unit_price }}</td><td>{{ r.amount }}</td><td>{{ r.provenance }}</td><td>{% if r.has_repair %}有待核建议{% else %}—{% endif %}</td><td>{% if r.preflight_status == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' %}优先核对{% else %}需补证{% endif %}</td></tr>{% empty %}<tr><td colspan="8">无机器候选</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>来源PDF与正式合同的业务归属</h2>
+{% if association %}<p>本PDF当前登记归属状态：{{ association.state }}；业务关系：{{ association.relation_kind }}；合同版本ID：{{ association.contract_id|default:'未绑定' }}。候选归属不代表合同或单价获批。</p>{% else %}<p>本PDF尚未建立正式Registry合同归属关系，不能作为已批准的合同价格发布。</p>{% endif %}
+{% if can_propose_pdf_link %}
+<form method="post" action="{% url 'workbench:pdf_source_link_propose' sha %}">{% csrf_token %}
+<input type="hidden" name="idempotency_key" value="{{ association_request_key }}">
+<p><label>候选合同版本 <select name="contract_id" required><option value="">—核对原PDF后选择—</option>
+{% for v in contract_choices %}<option value="{{ v.pk }}">{{ v.name|truncatechars:90 }} · 版本{{ v.version }} · {{ v.authority_state }}</option>{% endfor %}
+</select></label></p>
+<p><label>资料角色 <select name="relation_kind" required><option value="boq_detail">合同工程量/造价明细</option><option value="quote_attachment">报价附件</option><option value="pricing_explanation">价格说明</option><option value="summary_attachment">汇总附件</option><option value="unclassified">待核类别</option></select></label></p>
+<p><label>合同归属依据和无法确定的范围 <textarea name="reason" rows="3" minlength="20" maxlength="2000" required></textarea></label></p>
+<p><label><input type="checkbox" name="inspected_source" value="yes" required> 我本人查看了受控原始PDF及相关合同材料，以上仅作为业务关联候选提交</label></p>
+<button type="submit">保存待确认的合同归属提议（不批准单价）</button></form>
+{% endif %}
+<h2>本页AI自动核验结论（供核对，不代替人工确认）</h2>
+<p><a href="{% url 'workbench:pdf_auto_review_critical' %}">查看718页分流和对应原图例外 →</a></p>
+<p>整页风险：{{ page_auto_review.page_recall_action }}；高风险来源页：{% if page_auto_review.p0_p1_source_recall %}是{% else %}否{% endif %}；未完成自动证明的候选：{{ page_auto_review.exceptions }} 条。</p>
+{% if detailed_gpu %}<p><strong>354页专项漏提核证：</strong>已有机器数值候选 {{ detailed_gpu.candidate_numeric_rows }} 条；项目名称/单位GPU一致 {{ detailed_gpu.strict_name_unit_original_ROI }} 条、加宽重读补充一致 {{ detailed_gpu.wider_crop_field_corroboration }} 条，仍分歧 {{ detailed_gpu.remaining_name_unit_crop_conflicts }} 条，尚未独立复读 {{ detailed_gpu.machine_rows_not_targeted_for_GPU_name_unit }} 条。注意：尚未证明整页不漏提。</p>{% endif %}
+{% if detailed_col %}<p><strong>81页多价格列专项：</strong>原PDF“送审”列 {{ detailed_col.submitted_rows }} 条，“审定”列 {{ detailed_col.audit_determined_rows }} 条，其他价格主体 {{ detailed_col.other_named_comparative_rows }} 条，列归属仍需复核 {{ detailed_col.still_ambiguous_column_rows }} 条。审定列不自动等于签约价。</p>{% endif %}
+<p><a href="{% url 'workbench:pdf_auto_review' %}">查看按合同组汇总的自动核验异常</a>。仅数值存在性检查不能证明准确绑定了价格列。</p>
+<h2>逐行证据复核：同页批量签署</h2>
+<p>只允许签署下方机器初筛通过且本人确实核对过的记录。首次审核必须先保存本页共同合同/价格背景；独立二审必须使用另一名真实审核人员账号。任何签署都<strong>不代表正式历史价格发布</strong>。</p>
+{% if can_first_sign or can_second_sign %}<form id="pdf-page-row-review" method="post" action="{% url 'workbench:machine_source_sign' sha page_no %}">{% csrf_token %}
+<div class="table-scroll"><table><thead><tr><th>选择</th><th>项目</th><th>单位</th><th>数量</th><th>单价</th><th>合价</th><th>机器前置校验</th><th>原件数字核对</th><th>自动异常类别</th><th>已签署阶段</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{% if row.can_select %}<input type="checkbox" name="selected" value="{{ row.review_token }}" aria-label="选择 {{ row.item_name|default:'机器候选' }}">{% else %}—{% endif %}</td>
+<td><a href="{% url 'workbench:machine_catalog_detail' row.kind row.record_id %}">{{ row.item_name|default:'未识别名称'|truncatechars:70 }}</a></td><td>{{ row.unit }}</td><td>{{ row.quantity }}</td><td>{{ row.unit_price }}</td><td>{{ row.amount }}</td>
+<td>{% if row.preflight_status == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' %}来源原图待核{% else %}机器数据待修复{% endif %}</td>
+<td>{{ row.auto_source_check }}</td><td><span title="{{ row.auto_risk_flags }}">{{ row.auto_disposition }}</span></td><td>{% if row.review_status %}{{ row.review_status }}{% else %}未签署{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p>{% if page_auto_review.page_recall_action == 'A_NEW_ROW_RECALL_GAP' or page_auto_review.page_recall_action == 'B_FIELD_NUMERIC_CONFLICT' or page_auto_review.page_recall_action == 'C_PRICE_COLUMN_OR_VENDOR_SCOPE' %}
+<strong>本页存在漏提、数值冲突或多价格列风险：不提供整页一键全选。请先核对并修复异常证据，再有针对性地选择真正核实的记录。</strong>
+{% else %}<button type="button" id="select-review-items">仅在本人核对全部记录后勾选本页可签项目</button>{% endif %}</p>
+<p><label>本次本人核验的具体范围、依据和疑问处理说明 <textarea name="reason" rows="3" required minlength="16" maxlength="2000"></textarea></label></p>
+<p><label><input type="checkbox" name="examined_pdf" value="yes" required> 本人已对照受控PDF原文核实所有已选记录的项目名称、单位、数量、单价、金额，不存在未决混合报价列</label></p>
+{% if can_first_sign %}<button type="submit" name="stage" value="first">保存所选行的来源核验签署</button>{% endif %}
+{% if can_second_sign %}<button type="submit" name="stage" value="second">保存所选行的独立二审签署</button>{% endif %}
+</form>
+<script>const p=document.getElementById('select-review-items');if(p){p.addEventListener('click',function(){document.querySelectorAll('#pdf-page-row-review input[name="selected"]').forEach(function(x){x.checked=true;});});}</script>
+{% endif %}
+<h2>同页共同合同背景核对（正式价格确认前置步骤）</h2>
+<p>请先打开原PDF核对本页是否属于同一合同及同一价格阶段。本操作仅保存人工背景核对记录，不会批准行级单价；多供应商/多阶段混合页面不要勾选同一口径。</p>
+{% for item in attestations %}<p>已核对：审核账号ID {{ item.reviewer_id }} · {{ item.contract_reference }} · {{ item.price_stage }} · {{ item.recorded_utc }}（尚非价格核准）</p>{% empty %}<p>本页尚无人工业务背景核对记录。</p>{% endfor %}
+{% if can_attest %}<form method="post" action="{% url 'workbench:machine_source_attest' sha page_no %}">{% csrf_token %}
+<p><label>合同/项目编号（必须来自原件） <input name="contract_reference" maxlength="160" required></label></p>
+<p><label>价格适用阶段 <select name="price_stage" required><option value="">—核对后选择—</option>{% for value,label in price_stages %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></p>
+<p><label>本页对应合同范围、价格阶段依据与任何限制 <textarea name="business_context" rows="3" required minlength="16" maxlength="2000"></textarea></label></p>
+<p><label><input type="checkbox" name="inspected_original_page" value="yes" required> 我已实际查看并核对本页原始PDF</label></p>
+<p><label><input type="checkbox" name="confirmed_same_scope" value="yes" required> 我确认本次核对的候选属于同一合同背景及价格阶段（仍非确认每条单价）</label></p>
+<button type="submit">保存整页业务背景核对记录（不发布价格）</button></form>{% endif %}
+<p>原PDF查看与机器字段对照并不自动表示人工确认。正式历史价格发布仍需要合同适用阶段、独立审核及发布权限。</p>
+</div></section>{% endblock %}

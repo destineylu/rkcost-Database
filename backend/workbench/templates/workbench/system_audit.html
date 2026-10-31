@@ -1,0 +1,7 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}操作审计{% endblock %}{% block breadcrumb %}操作审计{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>操作审计</h1><p>系统内每一次登记、核对、报价和设置变更都按时间留痕，可展开查看前后记录。</p></div></div>
+<section class="panel"><div class="table-scroll"><table><thead><tr><th>时间</th><th>操作人</th><th>操作</th><th>对象</th><th>记录</th></tr></thead><tbody>
+{% for event in page %}<tr><td class="nowrap">{{ event.created_at|date:'Y-m-d H:i:s' }}</td><td>{{ event.actor.username|default:'系统' }}</td><td><strong>{{ event.operation|audit_label }}</strong></td><td>{{ event.entity_type|entity_label }}{% if event.object_name %}<small>{{ event.object_name }}</small>{% endif %}</td><td><details class="source-more"><summary>技术详情</summary><p class="small mono">操作代码：{{ event.operation }}<br>对象：{{ event.entity_type }} · {{ event.entity_id }}</p><pre class="evidence-json">{{ event.payload }}</pre></details></td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty">暂无审计记录。</div></td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination"><span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span><div>{% if page.has_previous %}<a class="button secondary compact" href="{% page_query page.previous_page_number %}">上一页</a>{% endif %}{% if page.has_next %}<a class="button secondary compact" href="{% page_query page.next_page_number %}">下一页</a>{% endif %}</div></div></section>
+{% endblock %}

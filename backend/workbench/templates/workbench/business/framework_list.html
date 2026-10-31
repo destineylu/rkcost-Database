@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}{% block title %}框架协议结算{% endblock %}{% block breadcrumb %}协议与结算{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>框架协议结算</h1><p>协议单价 → 工单 → 完工计量 → 自动计价 → 独立复核 → 批准归档。协议单价中的组价基数不作为完工工程量。</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:framework_agreements' %}">协议资料台账</a>{% if perms.core.confirm_contract_authority %}<a class="button primary" href="{% url 'workbench:business_authority_new' %}">＋ 登记协议版本</a>{% endif %}</div></div>
+
+{% if next_step %}<div class="notice neutral next-step"><p><strong>下一步：</strong>{{ next_step.text }}</p>{% if next_step.url_name %}{% if next_step.arg %}<a class="button primary compact" href="{% url next_step.url_name next_step.arg %}">{{ next_step.button }}</a>{% else %}<a class="button primary compact" href="{% url next_step.url_name %}">{{ next_step.button }}</a>{% endif %}{% endif %}</div>{% endif %}
+<div class="stepper">
+<div class="{% if stages.agreements.total %}step-done{% else %}step-now{% endif %}"><span class="step-no">1</span><strong>协议资料</strong><span class="step-count">{{ stages.agreements.total }}</span><p>其中{{ stages.agreements.with_price }}份含价格清单</p></div>
+<div class="{% if stages.contracts %}step-done{% else %}step-now{% endif %}"><span class="step-no">2</span><strong>协议确权</strong><span class="step-count">{{ stages.contracts }}</span><p>已确认身份与适用口径</p></div>
+<div class="{% if stages.contracts %}step-now{% endif %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次双审发布</p></div>
+<div><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>实际完工量独立录入</p></div>
+<div><span class="step-no">5</span><strong>结算复核</strong><span class="step-count">{{ stages.drafts }}</span><p>自动计价、独立复核</p></div>
+<div class="{% if stages.approved %}step-done{% endif %}"><span class="step-no">6</span><strong>批准归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p></div>
+</div>
+
+<div class="grid-2">
+<section class="panel"><div class="panel-heading"><div><h2>已确权框架协议</h2><p>身份与适用口径已确认；确权不等于单价已批准，请看“单价状态”</p></div><span class="count-tag">{{ contracts|length }}</span></div>
+{% if contracts %}<div class="table-scroll"><table><thead><tr><th>协议</th><th>供应商</th><th>有效期</th><th>单价状态</th><th></th></tr></thead><tbody>{% for contract in contracts %}<tr data-href="{% url 'workbench:business_contract' contract.pk %}"><td><a href="{% url 'workbench:business_contract' contract.pk %}">{{ contract.name }}</a><small>{{ contract.business_number }} · 版本{{ contract.version }}</small></td><td>{{ contract.supplier_contract.supplier.name }}</td><td class="num">{{ contract.validity_from|default:'—' }} 至 {{ contract.validity_to|default:'—' }}</td><td><span class="tag {% if contract.price_status.1 == 'ok' %}tag-ok{% else %}tag-warn{% endif %}" title="{{ contract.price_status.2 }}">{{ contract.price_status.0 }}</span></td><td>{% if perms.core.submit_work_order %}<a class="button secondary compact" href="{% url 'workbench:business_repair_new' contract.pk %}">维修提报</a> <a class="button ghost compact" href="{% url 'workbench:business_work_new' contract.pk %}">Excel工单</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty"><h3>尚无已确权的框架协议</h3><p>协议资料已在台账中汇总；完成协议身份、税费口径和单价适用范围确认后即可在此创建工单。</p><div class="actions center"><a class="button primary" href="{% url 'workbench:framework_agreements' %}">查看协议资料台账</a>{% if perms.suppliers.review_business_master %}<a class="button secondary" href="{% url 'workbench:business_master_index' %}">合同主数据确权</a>{% endif %}</div></div>{% endif %}</section>
+
+<section class="panel"><div class="panel-heading"><div><h2>最近工单与结算</h2><p>模拟记录默认隐藏，不计入真实汇总</p></div>{% if hidden_sim %}<a class="button ghost compact" href="{% url 'workbench:simulation_records' %}">查看模拟记录（{{ hidden_sim }}）</a>{% endif %}</div><div class="panel-body">
+{% if recent_works or recent_drafts %}<ul class="list-rows">{% for work in recent_works %}<li><div class="row-main"><a href="{% url 'workbench:business_work' work.pk %}">{{ work.key }}</a><span class="row-meta">{{ work.agreement.supplier_contract.supplier.name }} · 版本{{ work.revision }}{% if work.source_snapshot.simulated_business %} · <span class="tag tag-warn">模拟业务流程验收</span>{% endif %}</span></div><span class="row-side">工单</span></li>{% endfor %}{% for draft in recent_drafts %}<li><div class="row-main"><a href="{% url 'workbench:business_settlement' draft.pk %}">{{ draft.work_order.key }} · 结算版本{{ draft.revision }}</a><span class="row-meta">{{ draft.current_state|business_state }}{% if draft.snapshot.simulated_business %} · 模拟{% endif %}</span></div><span class="row-side money">{{ draft.snapshot.total|default:'—' }}</span></li>{% endfor %}</ul>
+{% else %}<div class="empty"><p>暂无工单。协议确权后，从协议页“新建工单”上传或录入实际完工量。</p></div>{% endif %}</div></section>
+</div>
+
+<section class="panel"><div class="panel-heading"><div><h2>批准结算汇总</h2><p>仅统计真实且已批准的结算</p></div><span class="tag tag-primary">合计 {{ summary.total }} 元</span></div><div class="panel-body">
+{% if summary.rows %}<div class="grid-2"><div><h3>按供应商</h3><table><tbody>{% for supplier,amount in summary.suppliers.items %}<tr><td>{{ supplier }}</td><td class="money">{{ amount }}</td></tr>{% endfor %}</tbody></table></div><div><h3>按工程类别（清单金额）</h3><table><tbody>{% for category,amount in summary.categories.items %}<tr><td>{{ category }}</td><td class="money">{{ amount }}</td></tr>{% endfor %}</tbody></table></div></div>
+<h3 class="mt">按工单归档</h3><ul class="list-rows">{% for draft in summary.rows %}<li><div class="row-main"><a href="{% url 'workbench:business_settlement' draft.pk %}">{{ draft.work_order.key }}</a><span class="row-meta">{{ draft.work_order.agreement.supplier_contract.supplier.name }} · 结算版本{{ draft.revision }}</span></div><span class="row-side money">{{ draft.snapshot.total }}</span></li>{% endfor %}</ul>
+{% else %}<p class="muted">暂无真实批准结算。</p>{% endif %}</div></section>
+<p class="small muted"><a href="{% url 'workbench:demo_framework' %}">查看结算流程演示（合成数据，不得付款）</a></p>
+{% endblock %}

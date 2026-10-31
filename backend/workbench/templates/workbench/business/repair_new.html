@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}{% block title %}维修提报{% endblock %}{% block breadcrumb %}框架协议结算 / 维修提报{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>维修提报</h1><p>{{ contract.name }} · 不需要先准备 Excel：填写维修信息，系统推荐协议子目，由你逐项确认工程量；协议里没有的项目可作为“协议外补充”单独提报。</p></div><a class="button secondary" href="{% url 'workbench:business_contract' contract.pk %}">返回协议</a></div>
+{% if issue %}<div class="notice warning">{{ issue }}</div>{% endif %}
+{% if not rule %}<div class="notice warning">该协议尚无已独立确认的计价规则，暂不能保存工单。请先由授权人员确认规则。</div>{% endif %}
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="request_key" value="{{ request_key }}">
+<section class="panel quote-panel"><h2>1. 维修信息</h2><div class="quote-info-grid">
+<label>楼座<input name="building" value="{{ building }}" maxlength="45" placeholder="例如：A座"></label>
+<label>维修位置<input name="location" value="{{ location }}" maxlength="200" placeholder="例如：3层女卫生间"></label>
+<label>实际维修日期<input type="date" name="work_date" value="{{ work_date }}" required></label>
+<label>提报人<input value="{{ request.user.username }}" readonly></label>
+<label>结算单编号<input value="保存时自动分配" readonly></label></div>
+<label>维修描述（越具体，推荐越准，例如“给水管腐蚀，更换 PP-R 管 DN20，含阀门拆除”）<textarea name="description" maxlength="1200" rows="3">{{ description }}</textarea></label>
+<label>补充关键词（可选，例如规格“DN20”）<input name="q" value="{{ q }}" maxlength="200"></label>
+<button class="button primary" name="action" value="suggest">推荐协议子目</button> <button class="button secondary" name="all" value="1">显示全部协议子目</button></section>
+
+<section class="panel quote-panel"><h2>2. 选择协议子目并填写工程量</h2>
+{% if suggestions %}<p class="small muted">推荐仅按名称、规格与描述的相似度排序，<strong>不会自动采用</strong>；请核对单位和做法后填写工程量。{% if show_all %}当前显示全部（最多300条）。{% endif %}</p>
+<div class="table-scroll"><table><thead><tr><th>协议子目</th><th>单位</th><th class="num">协议单价（元）</th><th>匹配依据</th><th>工程量</th></tr></thead><tbody>{% for r in suggestions %}<tr><td>{{ r.publication.price.name_raw }}<small>{{ r.publication.price.specification_raw }}</small></td><td>{{ r.publication.price.unit_raw }}</td><td class="num">{{ r.publication.price.unit_price_raw }}</td><td><small>{% if r.matched %}命中：{{ r.matched|join:'、' }}{% else %}—{% endif %}</small></td><td><input name="qty_{{ r.publication.pk }}" value="{{ r.qty }}" inputmode="decimal" aria-label="{{ r.publication.price.name_raw }} 工程量" placeholder="不用填=不采用"></td></tr>{% endfor %}</tbody></table></div>
+{% elif description or q %}<p class="empty-line">没有找到相似的协议子目。可换关键词，或点“显示全部协议子目”，也可在下方作为协议外补充提报。</p>
+{% else %}<p class="empty-line">先填写维修描述并点“推荐协议子目”。</p>{% endif %}</section>
+
+<section class="panel quote-panel"><h2>3. 协议外补充（可选）</h2><div class="notice warning">协议子目里没有的项目才填在这里。补充行<strong>单价由人工报价，不是协议单价</strong>，会单独标记，且须先经“额外审核人”独立确认，才能进入工程量核定和结算。</div>
+{% for x in extras %}<div class="quote-info-grid"><label>项目名称 {{ x.slot }}<input name="x_name_{{ x.slot }}" value="{{ x.name }}" maxlength="200"></label><label>规格<input name="x_spec_{{ x.slot }}" value="{{ x.spec }}"></label><label>单位<input name="x_unit_{{ x.slot }}" value="{{ x.unit }}" maxlength="20"></label><label>工程量<input name="x_qty_{{ x.slot }}" value="{{ x.qty }}" inputmode="decimal"></label><label>单价（元）<input name="x_rate_{{ x.slot }}" value="{{ x.rate }}" inputmode="decimal"></label><label>补充理由及报价依据<input name="x_reason_{{ x.slot }}" value="{{ x.reason }}" maxlength="600" placeholder="至少8个字，如：协议无此项，参照XX报价单"></label></div>{% endfor %}</section>
+
+<section class="panel quote-panel"><h2>4. 授权核查并保存</h2>
+<p class="small muted">只有这里选择的人员才能查看本次提报原件。各岗位须由不同人员担任；列表只显示有相应权限、且能访问本协议的账号。</p><div class="quote-info-grid">{% for r in roles %}<label>{{ r.label }}{% if not r.required %}（含协议外补充时必选）{% endif %}<select name="grant_{{ r.field }}"><option value="">请选择</option>{% for u in r.people %}<option value="{{ u.pk }}"{% if r.chosen == u.pk|stringformat:"d" %} selected{% endif %}>{{ u.username }}</option>{% endfor %}</select>{% if not r.people %}<small class="amber">暂无可选人员</small>{% endif %}</label>{% endfor %}</div>
+<label><input type="checkbox" name="simulated_business" value="yes">本提报仅用于模拟业务流程验收</label>
+<label><input type="checkbox" name="checked" value="yes">本人已核对维修信息、协议子目、工程量与单位，保存后将生成提报原件并等待提交审核。</label>
+<button class="button primary" name="action" value="create"{% if not rule %} disabled{% endif %}>保存为工单草稿</button></section>
+</form>{% endblock %}

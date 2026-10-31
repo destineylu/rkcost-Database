@@ -1,0 +1,19 @@
+{% extends 'workbench/base.html' %}{% block title %}已收录PDF造价记录{% endblock %}
+{% block content %}<section class="panel"><div class="panel-body"><h1>PDF造价收录详情</h1>
+<p><strong>正式Registry结构化记录，来源机器提取，尚未经业务批准。</strong> 不能直接作为已确认合同价或结算单价。</p>
+<p><a href="{% url 'workbench:pdf_price_intake' %}">← 返回入库记录</a></p>
+<div class="table-scroll"><table><tbody>
+<tr><th>来源编号</th><td>{{ row.source_id }}</td></tr>
+<tr><th>原PDF页码</th><td>{{ row.page }}</td></tr>{% if row.source_placement %}<tr><th>原单据楼栋及顺序</th><td>{{ row.source_placement.building_label }} · 本栋第{{ row.source_placement.building_sequence_number }}条机器记录（原机器行号{{ row.source_placement.printed_machine_row_number }}）</td></tr><tr><th>结构归属状态</th><td>已按原始单据分段恢复，尚待业务确认，非已批准价格</td></tr>{% endif %}
+<tr><th>机器提取名称</th><td>{{ row.item_name|default:'待核' }}</td></tr>
+<tr><th>单位 / 数量</th><td>{{ row.unit_raw|default:'待核' }} / {{ row.quantity_raw|default:'待核' }}</td></tr>
+<tr><th>机器单价 / 合价</th><td>{{ row.unit_price_raw|default:'待核' }} / {{ row.amount_raw|default:'待核' }}</td></tr>
+<tr><th>合同候选组</th><td>{{ row.group_key }}</td></tr>
+<tr><th>初筛状态</th><td>{{ row.preliminary_preflight }}</td></tr>
+<tr><th>正式发布状态</th><td>未批准（UNAPPROVED_MACHINE_INTAKE）</td></tr>
+<tr><th>技术详情</th><td><details class="tech"><summary>展开</summary><span class="small mono wrap-any">受控PDF SHA256：{{ row.source_sha256 }}</span></details></td></tr>
+<tr><th>Registry证据ID</th><td>{{ row.evidence_id }}</td></tr>
+<tr><th>机器证据问题</th><td>{% for flag in row.machine_flags %}{{ flag }}；{% empty %}机器初筛未标记额外问题，仍需原件及业务真实性核验{% endfor %}</td></tr>
+</tbody></table></div>
+<p><a href="{% url 'workbench:machine_source_page' row.source_sha256 row.page %}">查看对应原PDF页和机器核验详情 →</a></p>
+</div></section>{% endblock %}

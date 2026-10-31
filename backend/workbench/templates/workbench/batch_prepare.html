@@ -1,0 +1,8 @@
+{% extends 'workbench/base.html' %}{% block title %}准备本批待核子目{% endblock %}{% block content %}
+<a href="{% url 'workbench:review_batch' %}">← 本批人工核对</a><h1>{{ candidate.name_candidate }}</h1>
+<p>{{ batch_navigation.package }} · 范围候选 {{ batch_navigation.scope }} · 组织分组 {{ batch_navigation.group }}</p>
+<p>{{ candidate.id }} · {{ candidate.filename }} · 本合同第{{ batch_navigation.index }}/{{ batch_navigation.package_total }}条</p>
+<div class="notice">本条尚未准备人工核对。点击后仅生成 AWAITING_HUMAN_REVIEW；不会确认价格或继承其他子目的判断。</div>
+{% if candidate.text_kind == 'visual_summary_not_verbatim' %}<div class="notice warning">扫描摘录缺逐字段证据。可以查看原页、保存待核问题或有理由排除，不能把辅助摘录直接签认为价格事实。</div>{% endif %}
+<div class="form-actions"><a class="button secondary" href="{% url 'workbench:price_detail' candidate.id %}" target="_blank" rel="noopener">查看原始候选与证据 ↗</a><form method="post">{% csrf_token %}<input type="hidden" name="action" value="prepare"><button class="button primary">准备这条并开始本人核对</button></form></div>
+{% endblock %}

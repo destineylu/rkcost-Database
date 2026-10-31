@@ -1,0 +1,6 @@
+{% extends 'workbench/base.html' %}{% block title %}框架协议结算与造价智能参考{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>框架协议结算与造价智能参考系统</h1><p>用历史案例支持业务判断，用框架工单沉淀未来指标。当前全部为 Demo 候选，不进入正式报价或支付。</p></div><span class="scope-tag">DEMO ONLY</span></div>
+<div class="notice warning"><strong>演示边界</strong> Excel/PDF 历史数据尚未全部人工审核；所有价格仅用于功能走查，不得直接作为合同价、付款价或正式造价结论。</div>
+<div class="grid-2"><section class="quote-panel"><h2>框架协议结算</h2><p>已签约框架协议 → 工单 → hypothesis 结算预览 → 未来可沉淀指标 candidate。</p><a class="button primary" href="{% url 'workbench:demo_framework' %}">打开框架协议</a></section><section class="quote-panel"><h2>造价智能参考</h2><p>历史维修/维保案例 → 相似项目匹配 → 候选价格区间 → 差异分析与报告。</p><a class="button primary" href="{% url 'workbench:demo_reference' %}">开始历史参考</a></section></div>
+<section class="quote-panel"><h2>数据闭环</h2><p>历史合同 / Excel / PDF　→　造价指标候选　→　历史案例参考　→　业务报价判断</p><p>框架协议工单　→　hypothesis 结算　→　结构化 candidate　→　回流指标候选库</p><div class="quote-info-grid"><div><strong>{{ stats.excel }}</strong><small>Excel candidates</small></div><div><strong>{{ stats.pdf }}</strong><small>PDF candidates</small></div><div><strong>{{ stats.framework_attachment }}</strong><small>Framework attachments</small></div><div><strong>{{ stats.pending }}</strong><small>待人工审核</small></div></div><a href="{% url 'workbench:demo_indicators' %}">查看 Demo 指标候选库 →</a></section>
+{% endblock %}

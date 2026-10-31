@@ -1,0 +1,20 @@
+{% extends 'workbench/base.html' %}
+{% block title %}原生Excel来源及解析状态{% endblock %}
+{% block breadcrumb %}文件来源明细{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>{{ origin.relative_path|truncatechars:100 }}</h1><p>工作簿源文件级追溯 · {{ origin.document_stage_candidate }} · {{ origin.project_group_candidate }}</p></div><a class="button secondary" href="{% url 'workbench:reorganized_excel_catalog' %}">返回文件索引 →</a></div>
+<div class="notice neutral"><strong>原始文件登记，不构成合同确权。</strong> V1登记状态：{{ origin.parsing_state }}。不同解析版本新增的安全候选均可在下表查看；未提取到明细不能作为原文没有价格的证明。</div>
+<section class="metrics"><div><span>此文件新增明细</span><strong>{{ candidate_count }}</strong></div><div><span>剔除的成本组成明细</span><strong>{{ excluded_count }}</strong></div><div><span>旧库原行跳过</span><strong>{{ origin.skipped_existing_rows }}</strong></div><div><span>单价及缺字段证据</span><strong>{{ partial_count }}</strong></div><div><span>扫描工作表</span><strong>{{ origin.parsed_sheet_count }}</strong></div></section>
+{% if perms.core.view_nativeexcelpartialpriceevidence %}<p><a class="button secondary" href="{% url 'workbench:native_excel_partial_prices' %}?source={{ origin.pk }}">查看此来源的单价及缺字段证据 →</a></p>{% endif %}
+<section class="panel quote-panel"><h2>来源信息</h2>
+{% if downloadable %}<p><a class="button secondary" href="?download=original">下载已核验原始Excel</a></p>{% endif %}
+<p>候选合同编号：{{ origin.contract_codes_candidate|default:'待核实' }}；楼栋提示：{{ origin.building_hint }}；同内容重复组：{{ origin.duplicated_content_group|default:'未发现' }}。</p>
+<p>源路径：{{ origin.original_root }}\{{ origin.relative_path }}</p><p>文件哈希：<code>{{ origin.source_sha256 }}</code></p>
+<p>第一轮检查提示：{{ origin.findings.issue_counts }}</p>
+{% if not_fully_parsed %}<p><strong>待扩充版式或人工指定真实清单工作表。</strong> 不能自动当作无报价数据。</p>{% endif %}
+<div class="table-scroll"><table><thead><tr><th>工作表</th><th>原行号</th><th>楼栋</th><th>项目名称</th><th>单价</th><th>状态</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.worksheet|truncatechars:50 }}</td><td>{{ r.source_row }}</td><td>{{ r.building }}</td><td><a href="{% url 'workbench:native_excel_price_detail' r.id %}">{{ r.item_name|truncatechars:75 }}</a></td><td>{% if r.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}{{ r.technical_resolution.verified_rate_raw }}（第11列核验）{% else %}{{ r.unit_price_raw }}{% endif %}</td><td>{% if r.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}最终单价列已修正{% else %}{{ r.amount_check }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">目前没有可以安全自动识别的完整价格行。</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small">第{{ rows.number }}/{{ rows.paginator.num_pages }}页 {% if rows.has_previous %}<a href="?page={{ rows.previous_page_number }}">上一页</a>{% endif %} {% if rows.has_next %}<a href="?page={{ rows.next_page_number }}">下一页</a>{% endif %}</p></section>
+{% endblock %}

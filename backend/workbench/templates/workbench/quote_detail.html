@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}
+{% block title %}{{ quote.name }} · 报价{% endblock %}{% block breadcrumb %}{{ quote.name }}{% endblock %}
+{% block content %}<div class="quotation">
+<a class="back-link" href="{% url 'workbench:quotations' %}">← 全部报价</a>
+<div class="page-heading"><div><h1>{{ quote.name }}</h1><p>{% if quote.building or quote.floor %}{{ quote.building }} {{ quote.floor }} · {% endif %}编制人 {{ quote.owner.username }} · 版本 <span id="quote-version">{{ quote.version }}</span>{% if quote.notes %} · {{ quote.notes|truncatechars:80 }}{% endif %}</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:quote_history' quote.pk %}">版本记录</a><a class="button secondary" href="{% url 'workbench:quote_options' quote.pk %}">费用参数</a><a class="button primary" href="{% url 'workbench:quote_export' quote.pk %}">导出Excel报价书</a></div></div>
+{% if issue %}<div class="notice warning" role="alert"><strong>本次未保存</strong>：{{ issue }} 整张报价未部分修改。<a href="{% url 'workbench:quote_detail' quote.id %}">重新打开已保存结果</a></div>{% endif %}
+
+<div class="quote-steps">
+<a class="quote-step" href="{% url 'workbench:quote_import_boq' quote.pk %}"><span class="step-no">1</span><span><strong>导入工程量清单</strong><small>上传无价Excel清单，逐行生成子目</small></span></a>
+<a class="quote-step" href="{% url 'workbench:quote_assist' quote.pk %}"><span class="step-no">2</span><span><strong>批量价格建议</strong><small>为每行匹配历史单价并说明差异</small></span></a>
+<a class="quote-step" href="{% url 'workbench:unified_prices' %}?quote={{ quote.pk }}"><span class="step-no">3</span><span><strong>价格库选价组价</strong><small>在历史价格库中勾选加入本报价</small></span></a>
+<a class="quote-step" href="{% url 'workbench:quote_manual_line' quote.id %}"><span class="step-no">＋</span><span><strong>手工添加子目</strong><small>录入本次清单项与单价</small></span></a>
+</div>
+
+<div id="quote-operation-feedback" class="notice neutral" role="status" aria-live="polite">当前已保存。填写工程量后自动更新金额与汇总。</div>
+<div class="quote-workspace">
+<section class="panel quote-panel"><div class="quote-heading"><h2>报价明细</h2><span class="small muted">金额＝本次工程量 × 单价，按分四舍五入</span></div>
+<div id="quote-lines">{% include "workbench/quote_lines.html" %}</div></section>
+<aside class="quote-side">
+<section class="panel quote-panel" id="quote-summary"><h2>专业汇总</h2><div id="quote-totals">{% include "workbench/quote_totals.html" %}</div>
+<p class="small muted mb0">未另计措施费、规费、税费时不改变历史单价原有费用口径；可在“费用参数”中明确。</p></section>
+</aside></div>
+
+<section class="panel quote-panel" id="quote-search"><div class="quote-heading"><div><h2>引用已批准历史单价</h2><p class="small muted mb0">{% if quotation_demo_only %}演示合成数据{% else %}仅含经双审发布或人工确认的价格{% endif %}；点击“引用”加入明细。待核候选请用“价格库选价组价”。</p></div></div>
+<form method="get" id="quote-search-form" class="quote-search"><label>关键词<input name="q" value="{{ q }}" maxlength="200" placeholder="例如：天棚、风机盘管、风管；多个词用空格分隔"></label><label>专业<select name="profession"><option value="">所有专业</option>{% for key,label in disciplines %}<option value="{{ key }}" {% if profession == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="button primary" type="submit">搜索</button></form>
+<div id="quote-search-feedback" class="small muted" role="status" aria-live="polite"></div><div id="quote-search-results">{% if search_executed %}{% include 'workbench/quote_inline_results.html' %}{% endif %}</div></section>
+</div>{% endblock %}
+
+{% block scripts %}<script src="{% url 'workbench:quotation_js' %}" defer></script>{% endblock %}

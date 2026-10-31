@@ -1,0 +1,13 @@
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+ <w:body>
+  <w:p><w:r><w:t>甲</w:t><w:tab/><w:t>乙</w:t><w:br/><w:t>丙</w:t></w:r><w:hyperlink><w:r><w:t>链接</w:t></w:r></w:hyperlink></w:p>
+  <w:tbl>
+   <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>单次金额</w:t></w:r></w:p></w:tc></w:tr>
+   <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge/></w:tcPr><w:p/></w:tc></w:tr>
+  </w:tbl>
+  <w:bookmarkEnd w:id="0"/>
+  <w:sdt><w:sdtContent><w:p><w:r><w:t>保留控件正文</w:t></w:r></w:p></w:sdtContent></w:sdt>
+  <w:p><w:del><w:r><w:delText>旧价</w:delText></w:r></w:del><w:ins><w:r><w:t>新价待审</w:t></w:r></w:ins><w:r><w:instrText> DOCPROPERTY amount </w:instrText><w:t>字段保存值</w:t></w:r></w:p>
+  <w:sectPr/>
+ </w:body>
+</w:document>

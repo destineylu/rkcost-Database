@@ -1,0 +1,8 @@
+<details class="authority-proof">
+  <summary><label><input type="checkbox" name="proof_{{ proof.id }}" {% if proof.selected %}checked{% endif %}> {{ proof.label }}</label></summary>
+  {% if proof.available %}
+  <p class="small muted">{{ proof.method }} · {{ proof.version }} · {{ proof.state }}</p>
+  <pre>{{ proof.text }}</pre><code>{{ proof.source_sha256 }}</code>
+  <a href="{% url 'workbench:evidence' proof.id %}" target="_blank" rel="noopener">打开原文依据（新标签页） →</a>
+  {% else %}<p class="notice warning">依据已变化，本页不展示变更后的正文，请从最新版本重新核对。</p>{% endif %}
+</details>

@@ -1,0 +1,11 @@
+{% extends 'workbench/base.html' %}{% block title %}Excel价格原始来源{% endblock %}{% block breadcrumb %}Excel来源详情{% endblock %}
+{% block content %}<div class="page-heading"><div><h1>Excel清单明细 · 原始来源</h1><p>{{ row.source_id }} · 原Excel工作簿，未经过PDF OCR。</p></div><a class="button secondary" href="{% url 'workbench:excel_price_intake' %}">返回Excel造价库 →</a></div>
+<div class="notice neutral"><strong>收录待核，不是已批准历史价格。</strong> 不修改原始单价或表格中的工程量；来源SHA256用来核对原始文件是否变化。</div>
+<section class="panel quote-panel"><h2>{{ row.item_name }}</h2><div class="table-scroll"><table><tbody>
+<tr><th>项目名称</th><td>{{ row.item_name }}</td></tr><tr><th>规格及工作内容</th><td class="pre-wrap">{{ row.specification }}</td></tr>
+<tr><th>计量单位</th><td>{{ row.unit }}</td></tr><tr><th>原表工程量</th><td>{{ row.quantity_raw }}</td></tr><tr><th>原表单价</th><td>{{ row.unit_price_raw }}</td></tr><tr><th>原表合价</th><td>{{ row.amount_raw }}</td></tr>
+<tr><th>金额核对状态</th><td>{{ row.amount_validation }}</td></tr><tr><th>原Excel来源编号</th><td>{{ row.source_id }}</td></tr>
+<tr><th>原工作表</th><td>{{ row.worksheet }}</td></tr><tr><th>原始行号 / 单元格范围</th><td>{{ row.original_row }} / {{ row.source_coordinate }}</td></tr>
+<tr><th>源Excel文件名</th><td>{{ row.source_path }}</td></tr><tr><th>技术详情</th><td><details class="tech"><summary>展开</summary><span class="small mono wrap-any">文件SHA256：{{ row.source_sha256 }}</span></details></td></tr>
+<tr><th>候选状态</th><td>待业务核准（{{ row.review_state }}），价格阶段待确认（{{ row.price_stage }}）</td></tr>
+</tbody></table></div></section>{% endblock %}

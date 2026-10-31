@@ -1,0 +1,6 @@
+<div class="field-grid">{% for row in rows %}<section class="panel">
+<label for="value-{{ row.key }}"><strong>{{ row.label }}</strong></label>
+{% if row.value_choices %}<select id="value-{{ row.key }}" name="{{ row.key }}"><option value="">尚未核对</option>{% for choice in row.value_choices %}<option value="{{ choice.value }}" {% if row.value == choice.value %}selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>{% else %}<input id="value-{{ row.key }}" name="{{ row.key }}" value="{{ row.value }}" maxlength="5000" autocomplete="off">{% endif %}
+<label for="proof-{{ row.key }}">{{ row.label }}依据</label>
+<select id="proof-{{ row.key }}" name="{{ row.key }}_proof"><option value="">选择原始段落或单元格</option>{% for choice in row.choices %}<option value="{{ choice.token }}" {% if row.selected == choice.token %}selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+</section>{% endfor %}</div>

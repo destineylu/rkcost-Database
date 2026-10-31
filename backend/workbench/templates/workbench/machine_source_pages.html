@@ -1,0 +1,10 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF来源页集中核验{% endblock %}
+{% block content %}<section class="panel"><div class="panel-body"><h1>按PDF来源页集中核验</h1>
+<p>按来源页查看机器候选并对照原PDF，避免逐条打开。此处尚未确认任何价格，也不包含图纸复核任务。</p>
+<form method="get"><label>来源编号 <input name="source" value="{{ source }}" maxlength="30"></label><button type="submit">筛选</button></form>
+<p>当前授权范围：{{ total_pages }} 个包含机器候选的来源页。</p>
+<div class="table-scroll"><table><thead><tr><th>来源</th><th>PDF页码</th><th>机器候选</th><th>有字段修复建议</th><th>优先来源核对候选</th><th>核验</th></tr></thead><tbody>
+{% for r in page %}<tr><td>{{ r.source_id }}</td><td>{{ r.page }}</td><td>{{ r.item_count }}</td><td>{{ r.repairs }}</td><td>{{ r.review_priority_count }}</td><td><a href="{% url 'workbench:machine_source_page' r.source_sha256 r.page %}">集中查看本页 →</a></td></tr>{% empty %}<tr><td colspan="6">无可访问来源页</td></tr>{% endfor %}
+</tbody></table></div><p>第 {{ page.number }}/{{ page.paginator.num_pages }} 页。
+{% if page.has_previous %}<a href="?source={{ source|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}
+{% if page.has_next %}<a href="?source={{ source|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p></div></section>{% endblock %}

@@ -1,0 +1,462 @@
+# YAML 1.2 using the JSON subset; no additional parser dependency.
+{
+  "version": "T03-draft-v1",
+  "date": "2026-10-04",
+  "technical_status": "draft; validation report separate",
+  "business_approved": false,
+  "reviewer": null,
+  "publication_enabled": false,
+  "business_categories": [
+    {
+      "id": "restoration",
+      "label": "装修恢复",
+      "scope": "pilot_reference"
+    },
+    {
+      "id": "repair",
+      "label": "维修",
+      "scope": "pilot_framework_draft"
+    },
+    {
+      "id": "alteration",
+      "label": "装修改造",
+      "scope": "later"
+    },
+    {
+      "id": "procurement",
+      "label": "采购供货",
+      "scope": "later"
+    },
+    {
+      "id": "maintenance",
+      "label": "周期维保",
+      "scope": "later"
+    }
+  ],
+  "professions": [
+    {
+      "id": "demolition",
+      "label": "拆除"
+    },
+    {
+      "id": "decoration",
+      "label": "装饰"
+    },
+    {
+      "id": "electrical",
+      "label": "强电"
+    },
+    {
+      "id": "low_voltage",
+      "label": "弱电"
+    },
+    {
+      "id": "hvac",
+      "label": "暖通"
+    },
+    {
+      "id": "water",
+      "label": "给排水/空调水维修"
+    },
+    {
+      "id": "fire",
+      "label": "消防（当前隔离）"
+    },
+    {
+      "id": "unclassified",
+      "label": "待分类"
+    }
+  ],
+  "work_families": [
+    {
+      "id": "decoration_demolition",
+      "label": "原有装饰拆除",
+      "default_profession_for_suggestions_only": "demolition",
+      "required_for_compatible_match": [
+        "area_basis",
+        "scope_boundary",
+        "pricing_mode"
+      ]
+    },
+    {
+      "id": "mep_demolition",
+      "label": "机电拆除",
+      "default_profession_for_suggestions_only": "demolition",
+      "required_for_compatible_match": [
+        "scope_boundary",
+        "pricing_mode",
+        "protection_requirement"
+      ]
+    },
+    {
+      "id": "conduit",
+      "label": "电气配管",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "material",
+        "size_spec",
+        "installation_method",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "lighting",
+      "label": "灯具安装",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "fixture_type",
+        "supply_mode",
+        "installation_method",
+        "model_reference"
+      ]
+    },
+    {
+      "id": "ceiling_new",
+      "label": "新做吊顶",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "material",
+        "brand_series",
+        "size_spec",
+        "thickness_mm",
+        "location_type",
+        "measurement_basis",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "partition",
+      "label": "隔墙",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "material",
+        "size_spec",
+        "board_layers",
+        "thickness_mm",
+        "location_type",
+        "measurement_basis",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "air_outlet",
+      "label": "送回风口",
+      "default_profession_for_suggestions_only": "hvac",
+      "required_for_compatible_match": [
+        "size_spec",
+        "filter_requirement",
+        "measurement_basis",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "system_test",
+      "label": "系统检测调试",
+      "default_profession_for_suggestions_only": "hvac",
+      "required_for_compatible_match": [
+        "system_scope",
+        "test_scope"
+      ]
+    },
+    {
+      "id": "pipe_install",
+      "label": "管道安装",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "material",
+        "nominal_diameter",
+        "system",
+        "connection_method",
+        "supply_mode",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "pipe_demolition",
+      "label": "管道拆除",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "material",
+        "nominal_diameter",
+        "system",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "ceiling_restore",
+      "label": "吊顶恢复利旧",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "material",
+        "reuse_mode",
+        "scope_boundary",
+        "measurement_basis"
+      ]
+    },
+    {
+      "id": "valve",
+      "label": "阀门更换",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "valve_type",
+        "nominal_diameter",
+        "connection_method",
+        "supply_mode",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "fitting",
+      "label": "管件更换",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "material",
+        "fitting_type",
+        "nominal_diameter",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "penetration",
+      "label": "开孔",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "wall_material",
+        "wall_thickness_mm",
+        "hole_diameter_mm",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "insulation",
+      "label": "橡塑保温",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "nominal_diameter",
+        "grade",
+        "insulation_thickness_mm",
+        "measurement_basis",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "pressure_test",
+      "label": "管道打压",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "test_length_m",
+        "test_scope",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "daywork",
+      "label": "计日工",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "day_definition",
+        "labor_scope",
+        "no_double_count"
+      ]
+    },
+    {
+      "id": "junction_box",
+      "label": "接线盒",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "device_type",
+        "installation_method",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "electronic_device",
+      "label": "弱电终端/控制设备",
+      "default_profession_for_suggestions_only": "low_voltage",
+      "required_for_compatible_match": [
+        "device_type",
+        "model_reference",
+        "system_scope",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "cable",
+      "label": "电线/信号线敷设",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "cable_type",
+        "size_spec",
+        "installation_method",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "distribution_box",
+      "label": "配电箱",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "model_reference",
+        "installation_method",
+        "supply_mode",
+        "system_scope"
+      ]
+    },
+    {
+      "id": "cable_tray",
+      "label": "电缆桥架",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "material",
+        "size_spec",
+        "supply_mode",
+        "scope_boundary"
+      ]
+    },
+    {
+      "id": "switch_socket",
+      "label": "开关/插座",
+      "default_profession_for_suggestions_only": "electrical",
+      "required_for_compatible_match": [
+        "device_type",
+        "size_spec",
+        "installation_method",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "surface_finish",
+      "label": "天棚/墙/柱涂饰",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "location_type",
+        "material",
+        "coat_spec",
+        "measurement_basis",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "window_sill_finish",
+      "label": "窗台铝板修复",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "material",
+        "coat_spec",
+        "scope_boundary",
+        "measurement_basis"
+      ]
+    },
+    {
+      "id": "door",
+      "label": "门供货安装",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "door_type",
+        "size_spec",
+        "material",
+        "hardware_scope",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "floor_repair",
+      "label": "地面修补",
+      "default_profession_for_suggestions_only": "decoration",
+      "required_for_compatible_match": [
+        "material",
+        "scope_boundary",
+        "measurement_basis",
+        "location_type"
+      ]
+    },
+    {
+      "id": "flexible_duct",
+      "label": "柔性软风管",
+      "default_profession_for_suggestions_only": "hvac",
+      "required_for_compatible_match": [
+        "size_spec",
+        "material",
+        "scope_boundary",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "plenum",
+      "label": "静压箱",
+      "default_profession_for_suggestions_only": "hvac",
+      "required_for_compatible_match": [
+        "size_spec",
+        "scope_boundary",
+        "supply_mode"
+      ]
+    },
+    {
+      "id": "flange",
+      "label": "法兰供货安装",
+      "default_profession_for_suggestions_only": "water",
+      "required_for_compatible_match": [
+        "nominal_diameter",
+        "connection_method",
+        "material",
+        "supply_mode",
+        "scope_boundary"
+      ]
+    }
+  ],
+  "synonyms": [
+    {
+      "terms": [
+        "PP-R",
+        "PPR"
+      ],
+      "canonical": "PP-R",
+      "purpose": "recall_only; material confirmation required"
+    },
+    {
+      "terms": [
+        "灯盘",
+        "荧光灯安装"
+      ],
+      "canonical": "lighting",
+      "purpose": "recall_only; does not infer supply/model"
+    },
+    {
+      "terms": [
+        "打压",
+        "压力试验"
+      ],
+      "canonical": "pressure_test",
+      "purpose": "recall_only; test scope must match"
+    }
+  ],
+  "never_equivalent_by_name_only": [
+    [
+      "新做吊顶",
+      "利旧恢复"
+    ],
+    [
+      "矿棉板",
+      "铝扣板"
+    ],
+    [
+      "手柄蝶阀",
+      "蜗轮蝶阀"
+    ],
+    [
+      "耐水",
+      "防水"
+    ],
+    [
+      "钢管",
+      "PP-R管"
+    ]
+  ],
+  "excluded_from_pilot": [
+    "annual_service_price_as_single_repair",
+    "equipment_procurement_as_installation",
+    "fire_in_A9_or_framework",
+    "whole_tenant_hvac_replacement"
+  ],
+  "classification_is_not_price_authority": true
+}

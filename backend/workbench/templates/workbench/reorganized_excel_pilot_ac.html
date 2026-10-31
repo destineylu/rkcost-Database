@@ -1,0 +1,15 @@
+{% extends 'workbench/base.html' %}
+{% block title %}原生Excel楼栋分段核对{% endblock %}
+{% block breadcrumb %}新Excel结构验证{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>{{ pilot_code }} · AC座清单</h1><p>从电子Excel的原始单元格顺序读取；只读验证，未发布合同价。</p></div><a class="button secondary" href="{% url 'workbench:reorganized_excel_catalog' %}?q=RK-F-GC-2025-077">返回文件索引 →</a></div>
+<div class="notice neutral">来源电子Excel：<strong>{{ pilot.source_excel }}</strong>，工作表：{{ pilot.sheet }}。小计/总计与项目明细分开保存，不作为工程量清单重复累计。</div>
+<section class="metrics"><div><span>A座明细（{{ pilot.buildings.A座.detail_rows }}条）</span><strong>¥{{ pilot.buildings.A座.sum_of_details }}</strong></div><div><span>C座明细（{{ pilot.buildings.C座.detail_rows }}条）</span><strong>¥{{ pilot.buildings.C座.sum_of_details }}</strong></div><div><span>AC座复核合计</span><strong>¥{{ pilot.detail_sum }}</strong></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>逐楼栋原始清单行序</h2><span class="muted">明细仅包含有名称、单位、工程量、单价的原电子行；其他行保留记录类型。</span></div></div>
+{% for building,rows in grouped.items %}
+<div class="panel-body"><h3>{{ building }} · 原电子Excel顺序</h3><div class="table-scroll"><table><thead><tr><th>原行号</th><th>表内序号</th><th>记录类型</th><th>项目名称</th><th>单位</th><th>工程量</th><th>原单价</th><th>原合价</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.row }}</td><td>{{ row.sequence }}</td><td>{% if row.record_type == 'detail' %}计价明细{% elif row.record_type == 'subtotal' %}小计/楼栋合计（排除）{% elif row.record_type == 'grand_total' %}AC总计（排除）{% else %}标题/备注{% endif %}</td><td>{{ row.name }}</td><td>{{ row.unit }}</td><td>{{ row.quantity_literal }}</td><td>{{ row.unit_price_literal }}</td><td>{{ row.amount_literal }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endfor %}
+</section>
+{% endblock %}

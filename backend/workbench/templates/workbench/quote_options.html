@@ -1,0 +1,7 @@
+{% extends 'workbench/base.html' %}{% block title %}费用参数 · {{ quote.name }}{% endblock %}{% block breadcrumb %}{{ quote.name }} / 费用参数{% endblock %}{% block content %}<a class="back-link" href="{% url 'workbench:quote_detail' quote.pk %}">← 返回报价：{{ quote.name }}</a><div class="page-heading"><div><h1>费用参数与报价说明</h1><p>版本 {{ quote.version }} · 明确税费口径与措施费后，报价书将给出含费用总价。</p></div></div>
+<div class="notice neutral">不预设税率或措施费规则。若不另计措施费请明确填0；未设置的项目保持未知，导出不会把未知税费写成0。</div>
+<section class="panel quote-panel"><form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}">
+<label>税费口径<select name="tax_basis"><option value="unset">尚未确定</option><option value="included" {% if options.tax_basis == 'included' %}selected{% endif %}>清单单价已含税，不再另计</option><option value="add" {% if options.tax_basis == 'add' %}selected{% endif %}>清单及另计措施费之和另计税费</option></select></label>
+<label>另计税率（百分数，例如6；不另计时可留空）<input name="tax_rate" value="{{ options.tax_rate }}" inputmode="decimal"></label>
+<label>另计措施费金额（元；无需另计请填0）<input name="measures_amount" value="{{ options.measures_amount }}" inputmode="decimal"></label>
+<label>报价说明<textarea name="notes" maxlength="3000">{{ options.notes }}</textarea></label><button class="button primary">保存费用参数</button></form></section>{% endblock %}

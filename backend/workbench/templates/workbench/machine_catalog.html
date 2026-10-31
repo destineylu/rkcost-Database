@@ -1,0 +1,21 @@
+{% extends 'workbench/base.html' %}
+{% block title %}工程造价机器候选库{% endblock %}
+{% block content %}
+<section class="panel"><div class="panel-body"><h1>工程造价机器候选库（待核准）</h1>
+<p><a href="{% url 'workbench:pdf_release_batches' %}"><strong>查看已经建立的合同分组正式发布批次 →</strong></a></p>
+<p><strong>内部机器数据，不等于正式历史价格，严禁直接作为结算或投标报价的已核准依据。</strong></p>
+<p><a href="{% url 'workbench:pdf_price_intake' %}"><strong>查看正式Registry已收录的11,601条结构化PDF造价 →</strong></a></p>
+<p><a href="{% url 'workbench:machine_source_pages' %}">按PDF来源页集中核对 →</a> · <a href="{% url 'workbench:pdf_release_readiness' %}">查看正式发布准备状态 →</a> · <a href="{% url 'workbench:pdf_auto_review' %}">AI自动核验与按组异常审核 →</a> · <a href="{% url 'workbench:pdf_contract_groups' %}">合同编号候选分组 →</a></p>
+{% if missing %}<p>机器候选库暂不可用。</p>{% else %}
+<p>原始草稿 {{ counts.original }} 条；潜在漏提 {{ counts.supplemental }} 条；隔离假设 {{ counts.quarantine }} 条；已保存字段修复建议 {{ counts.repairs }} 条。</p>
+<form method="get"><label>名称或规格 <input name="q" maxlength="100" value="{{ q }}"></label>
+<label>来源编号 <input name="source" maxlength="30" value="{{ source }}"></label>
+<label>数据类别 <select name="kind"><option value="all" {% if kind == 'all' %}selected{% endif %}>机器候选（不含隔离）</option><option value="draft" {% if kind == 'draft' %}selected{% endif %}>原始机器草稿</option><option value="supplement" {% if kind == 'supplement' %}selected{% endif %}>潜在漏提</option><option value="preflight" {% if kind == 'preflight' %}selected{% endif %}>机器字段与复算初筛通过（优先核原图）</option><option value="repair" {% if kind == 'repair' %}selected{% endif %}>有字段修复建议</option><option value="quarantine" {% if kind == 'quarantine' %}selected{% endif %}>隔离的重复/其他价格列</option></select></label>
+<button type="submit">查询</button></form>
+<p>当前条件匹配 {{ total }} 条（每页30条）</p>
+<div class="table-scroll"><table><thead><tr><th>来源</th><th>页</th><th>项目名称</th><th>单位</th><th>数量</th><th>机器单价</th><th>机器合价</th><th>类别</th><th>修复</th><th>机器初筛</th><th>来源整页</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.source_id }}</td><td>{{ r.page }}</td><td><a href="{% url 'workbench:machine_catalog_detail' r.kind r.record_id %}">{{ r.item_name|default:"原文未识别"|truncatechars:65 }}</a></td><td>{{ r.unit }}</td><td>{{ r.quantity }}</td><td>{{ r.unit_price }}</td><td>{{ r.amount }}</td><td>{{ r.provenance }}</td><td>{% if r.has_repair %}有机器建议，待确认{% else %}—{% endif %}</td><td>{% if r.preflight_status == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' %}优先核对原图{% else %}机器待修复/分类{% endif %}</td><td><a href="{% url 'workbench:machine_source_page' r.source_sha256 r.page %}">查看整页</a></td></tr>
+{% empty %}<tr><td colspan="11">未找到记录</td></tr>{% endfor %}</tbody></table></div>
+<p>第 {{ page.number }}/{{ page.paginator.num_pages }} 页。{% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;kind={{ kind|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %} {% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;kind={{ kind|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>
+{% endif %}</div></section>
+{% endblock %}

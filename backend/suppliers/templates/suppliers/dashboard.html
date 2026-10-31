@@ -1,0 +1,26 @@
+{% extends 'workbench/base.html' %}{% block title %}供应商看板{% endblock %}{% block breadcrumb %}供应商看板{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>供应商看板</h1><p>按已核实、未作废的主合同统计合作规模；补充协议以有效净调整计入，不重复计算合同份数。</p></div>
+<div class="actions">{% if perms.suppliers.add_suppliercontract %}<a class="button secondary" href="{% url 'workbench:supplier_import' %}">台账导入</a>{% endif %}{% if perms.suppliers.add_supplier %}<a class="button primary" href="{% url 'workbench:supplier_new' 'supplier' %}">＋ 新增供应商</a>{% endif %}</div></div>
+{% if not supplier_total and candidate_counts.supplier %}<div class="notice info">已从历史资料中提取 <strong>{{ candidate_counts.supplier }}</strong> 个供应商名称候选、<strong>{{ candidate_counts.contract }}</strong> 个合同资料包候选，确权后自动进入本看板。{% if perms.suppliers.review_business_master %} <a href="{% url 'workbench:business_master_index' %}">前往主数据确权 →</a>{% endif %}</div>{% endif %}
+<section class="panel">{% include 'suppliers/filters.html' %}</section>
+<section class="metrics" aria-label="合同经营核心指标">
+<div><span>已核实主合同</span><strong><a href="{% url 'workbench:supplier_contracts' %}?show=verified&amp;{{ request.GET.urlencode }}">{{ metrics.contract_count }}</a></strong>{% if pending_contracts %}<small>另有 {{ pending_contracts }} 份待核实，未计入</small>{% endif %}</div>
+<div><span>有效合同净金额</span><strong>{% if has_verified_data %}¥{{ metrics.total_amount|floatformat:2 }}{% else %}—{% endif %}</strong><small>主合同＋已确认变更净额</small></div>
+<div><span>执行中 / 已完成</span><strong><a href="{% url 'workbench:supplier_contracts' %}?lifecycle=executing&amp;{{ request.GET.urlencode }}">{{ metrics.executing }}</a> / <a href="{% url 'workbench:supplier_contracts' %}?lifecycle=completed&amp;{{ request.GET.urlencode }}">{{ metrics.completed }}</a></strong><small>合同台账管理状态</small></div>
+<div><span>合作项目</span><strong>{{ metrics.project_count }}</strong></div>
+<div><span>关联报价来源</span><strong>{{ quote_sources_count }}</strong><small>可追溯的Excel报价</small></div>
+</section>
+<div class="grid-2 supplier-layout">
+<section class="panel"><div class="panel-heading"><div><h2>供应商合作规模</h2><p>点击进入供应商档案、合同构成与关联报价</p></div><span class="count-tag">{{ suppliers|length }} 家</span></div>
+<div class="table-scroll"><table><thead><tr><th>供应商</th><th>业务类别</th><th class="num">已核实合同</th><th class="num">有效合同金额</th><th class="num">合作项目</th></tr></thead><tbody>
+{% for s in suppliers %}<tr data-href="{% url 'workbench:supplier_detail' s.pk %}"><td><a href="{% url 'workbench:supplier_detail' s.pk %}"><strong>{{ s.name }}</strong></a><small>{{ s.region|default:'地区待补充' }}</small></td><td>{{ s.get_business_category_display }}</td><td class="num">{% if s.metrics %}{{ s.metrics.contract_count }}{% else %}—{% endif %}</td><td class="num">{% if s.metrics %}¥{{ s.metrics.total_amount|floatformat:2 }}{% else %}<span class="muted">暂无</span>{% endif %}</td><td class="num">{% if s.metrics %}{{ s.metrics.project_count }}{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty"><h3>暂无已确权供应商</h3><p>可新增供应商、批量导入台账，或在主数据确权中确认历史资料中的供应商。</p></div></td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>合同净金额趋势</h2><p>按签约{% if period == 'quarter' %}季度{% else %}年度{% endif %}归集</p></div></div><div class="panel-body">
+{% if metrics.trend %}<ul class="bars trend-bars">{% for p in metrics.trend %}<li><span class="bar-label">{{ p.year }}</span><span class="bar"><i class="w{{ p.w }}"></i></span><span class="bar-num">¥{{ p.amount|floatformat:0 }}</span></li>{% endfor %}</ul>
+{% else %}<div class="empty"><p>尚无满足条件的已核实合同，不展示虚构趋势。</p></div>{% endif %}
+<div class="actions mt">{% if perms.suppliers.add_supplierproject %}<a class="button secondary compact" href="{% url 'workbench:supplier_new' 'project' %}">＋ 合作项目</a>{% endif %}{% if perms.suppliers.add_suppliercontract %}<a class="button secondary compact" href="{% url 'workbench:supplier_new' 'contract' %}">＋ 主合同</a>{% endif %}<a class="button ghost compact" href="{% url 'workbench:supplier_contracts' %}">合同台账 →</a></div></div></section>
+</div>
+<p class="small muted">看板不采集履约、验收或评价数据；Excel待核价格不作为已成交价计算。</p>
+{% endblock %}

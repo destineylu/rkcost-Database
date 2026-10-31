@@ -1,0 +1,23 @@
+{% extends 'workbench/base.html' %}
+{% block title %}原生Excel价格原行凭证{% endblock %}
+{% block breadcrumb %}新Excel原行凭证{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>{{ row.item_name }}</h1><p>原生Excel物理行号{{ row.source_row }}；{{ row.worksheet }} · {{ row.building }}</p></div><a class="button secondary" href="{% url 'workbench:native_excel_prices' %}">返回Excel造价查询 →</a></div>
+<div class="notice neutral">{% if row.technical_resolution.disposition == "COST_ANALYSIS_NOT_BOQ" %}<strong>这是综合单价组成明细，已从工程量清单查询中隔离。</strong>{% elif row.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}<strong>已核对正确的原Excel最终单价列，数量×修正单价与原合价一致。</strong> 原机器单价保留为审计证据。{% elif row.amount_check == "MONEY_MATCH" %}数量×原单价与原合价按分核对一致，但合同真实性、供应商和适用价格尚待核准。{% else %}<strong>原Excel金额核对不一致，待进一步业务确认。</strong>{% endif %} 无任何历史成交价自动批准或报价自动引用。</div>
+<section class="panel quote-panel"><h2>原始Excel清单明细</h2><div class="table-scroll"><table><tbody>
+<tr><th>原项目名称</th><td>{{ row.item_name }}</td></tr><tr><th>规格 / 项目特征</th><td>{{ row.specification|default:'原表未提供' }}</td></tr>
+<tr><th>楼栋</th><td>{{ row.building }}</td></tr><tr><th>计量单位</th><td>{{ row.unit }}</td></tr>
+<tr><th>原工程量</th><td>{{ row.quantity_raw }}</td></tr><tr><th>首次机器提取单价（保留原样）</th><td>{{ row.unit_price_raw }}</td></tr>{% if row.technical_resolution.disposition == "COLUMN_ALIGNED_ARITHMETIC" %}<tr><th>核验后的原表综合单价</th><td><strong>{{ row.technical_resolution.verified_rate_raw }}</strong>，第{{ row.technical_resolution.verified_rate_column }}列（{{ row.technical_resolution.source_sheet_heading }}）</td></tr><tr><th>技术校验依据</th><td>{{ row.technical_resolution.reason }}</td></tr>{% endif %}
+<tr><th>原合价</th><td>{{ row.amount_raw }}</td></tr><tr><th>复算金额</th><td>{{ row.recomputed_amount }}</td></tr>
+<tr><th>金额核对状态</th><td>{{ row.amount_check }}</td></tr>
+<tr><th>价格阶段</th><td>{{ row.source.document_stage_candidate }} · 尚未业务确认</td></tr>
+<tr><th>合同编号候选</th><td>{{ row.source.contract_codes_candidate|default:'待核' }}</td></tr>
+<tr><th>项目文件夹</th><td>{{ row.source.project_group_candidate }}</td></tr>
+<tr><th>来源文件完整相对路径</th><td class="wrap-any">{{ row.source.relative_path }}</td></tr>
+<tr><th>原工作表 / 行号</th><td>{{ row.worksheet }}!{{ row.source_row }}</td></tr>
+<tr><th>原表字段所在列序号（从1开始）</th><td>{{ row.source_columns }}</td></tr>
+<tr><th>技术详情</th><td><details class="tech"><summary>展开</summary><span class="small mono wrap-any">文件SHA256：{{ row.source.source_sha256 }}</span></details></td></tr>
+<tr><th>业务核准状态</th><td>{{ row.review_state }} · 仍待业务复核</td></tr>{% if row.technical_resolution.disposition == "COST_ANALYSIS_NOT_BOQ" %}<tr><th>工程量清单排除原因</th><td>{{ row.technical_resolution.reason }}</td></tr>{% endif %}
+</tbody></table></div>
+<p><a href="{% url 'workbench:native_excel_source_detail' row.source_id %}">查看同一电子来源的全部清单行 →</a></p>
+</section>{% endblock %}

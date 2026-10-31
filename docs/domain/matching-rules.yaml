@@ -1,0 +1,140 @@
+# YAML 1.2 using the JSON subset; no additional parser dependency.
+{
+  "version": "T03-draft-v1",
+  "date": "2026-10-04",
+  "technical_status": "draft; validation report separate",
+  "business_approved": false,
+  "reviewer": null,
+  "publication_enabled": false,
+  "decision_precedence": [
+    "reject",
+    "needs_information",
+    "source_pending_review",
+    "compatible_candidate"
+  ],
+  "compatibility_is_separate_from_readiness": true,
+  "candidate_rank_cannot_override_hard_filters": true,
+  "rules": [
+    {
+      "id": "M01",
+      "topic": "permission",
+      "outcome": "reject",
+      "description": "无资料权限不返回该候选或其元数据"
+    },
+    {
+      "id": "M02",
+      "topic": "scope_category",
+      "outcome": "reject",
+      "description": "维修/恢复/采购/维保不能因名称类似跨类套价"
+    },
+    {
+      "id": "M03",
+      "topic": "stage",
+      "outcome": "reject",
+      "description": "投标/测算/送审不冒充合同/审定/支付；按允许阶段筛选"
+    },
+    {
+      "id": "M04",
+      "topic": "unit",
+      "outcome": "reject",
+      "description": "维度或语义族不同不直接换算；m2别名不代表面积口径相同"
+    },
+    {
+      "id": "M05",
+      "topic": "required_attributes",
+      "outcome": "needs_information",
+      "description": "必需属性缺失时展示待补，不推断规格和供材"
+    },
+    {
+      "id": "M06",
+      "topic": "attributes_conflict",
+      "outcome": "reject",
+      "description": "已知材质/规格/供材/做法/范围不兼容时明确排除"
+    },
+    {
+      "id": "M07",
+      "topic": "agreement_version",
+      "outcome": "reject",
+      "description": "框架核算必须单一协议/价格版本、明确有效期及工单归属"
+    },
+    {
+      "id": "M08",
+      "topic": "evidence_review",
+      "outcome": "source_pending_review",
+      "description": "未批准字段可复核展示，不能给可用参考价或计价"
+    },
+    {
+      "id": "M09",
+      "topic": "unknown_quantity_or_price",
+      "outcome": "needs_information",
+      "description": "量或价未知保持NULL；不计算合价/最低额"
+    },
+    {
+      "id": "M10",
+      "topic": "fixed_total_and_area",
+      "outcome": "scope_limited",
+      "description": "包干报价单价只用于原口径观察，不对新面积线性推总价"
+    },
+    {
+      "id": "M11",
+      "topic": "included_costs",
+      "outcome": "needs_information",
+      "description": "已含人工/拆除/辅材/20%加成不重复拆算；核包含关系"
+    },
+    {
+      "id": "M12",
+      "topic": "ambiguous_interval",
+      "outcome": "needs_information",
+      "description": "≤DN范围/10m边界/100与101开孔规格有歧义时不自动选择"
+    },
+    {
+      "id": "M13",
+      "topic": "single_price_reference",
+      "outcome": "reject",
+      "description": "一行只引用一个价格事实版本；多项拆成有单位的子行"
+    },
+    {
+      "id": "M14",
+      "topic": "case_independence",
+      "outcome": "scope_limited",
+      "description": "同项目版本、重复副本及投标人不增加独立成交案例"
+    },
+    {
+      "id": "M15",
+      "topic": "rule_approval",
+      "outcome": "rule_pending_review",
+      "description": "费用公式和金额舍入未批准时，不形成可批准的结算总额"
+    }
+  ],
+  "reference_report_states": [
+    "needs_information",
+    "no_comparable_case",
+    "source_pending_review",
+    "single_case_observation",
+    "comparable_references_ready"
+  ],
+  "settlement_states": [
+    "draft",
+    "measures_confirmed",
+    "pricing_pending",
+    "ready_for_review",
+    "submitted",
+    "returned",
+    "approved_frozen",
+    "superseded"
+  ],
+  "fact_states": [
+    "extracted_candidate",
+    "review_1",
+    "review_2",
+    "approved_version",
+    "published",
+    "withdrawn",
+    "superseded"
+  ],
+  "gates": {
+    "reference_numbers": "price/unit/scope/tax/stage/version evidence and required approvals; access check",
+    "settlement_approval": "all lines ready + approved quantities + approved fee/rounding rule + no unresolved total-blocking items",
+    "business_scope_freeze": "product/engineering/cost responsible reviewers not yet designated"
+  }
+}

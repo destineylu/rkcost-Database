@@ -1,0 +1,9 @@
+{% if pdf_notice %}<div class="notice warning">{{ pdf_notice }}</div>{% endif %}
+{% if pdf_rows %}
+<h3>已正式发布的PDF及原生Excel历史价格（独立双审与合同权威校验）</h3>
+<p class="small muted">仅引用正式Registry PricePublication和当前有权访问的受控原件。原始机器候选和未核准条目不会在此显示；引用时再次验证审批与权限。</p>
+<div class="table-scroll quote-results-scroll"><table class="quote-inline-table"><thead><tr><th>名称</th><th>范围 / 工艺</th><th>单位</th><th>正式历史单价</th><th>专业</th><th>来源及使用限制</th><th>操作</th></tr></thead><tbody>
+{% for r in pdf_rows %}<tr class="quote-search-row" data-reference="{{ r.revision_id }}" data-candidate="{{ r.candidate_id }}"><td><strong>{{ r.name }}</strong></td><td>{{ r.specification }}</td><td>{{ r.unit }}</td><td class="money">{{ r.unit_price }} {{ r.currency }}</td><td>{{ r.discipline_label }}</td><td>{{ r.project_name }}<br>价格阶段：{{ r.stage }} · 税口径：{{ r.tax_basis }} · 供料：{{ r.supply_mode }}<details><summary>批准使用范围</summary>{{ r.approved_use_scope }}</details></td><td><a href="{% url 'workbench:evidence' r.row_evidence_id %}" target="_blank" rel="noopener">原文核对证据 ↗</a><form method="post" class="quote-reference-form">{% csrf_token %}<input type="hidden" name="action" value="reference"><input type="hidden" name="version" value="{{ quote.version }}"><input type="hidden" name="revision_id" value="{{ r.revision_id }}"><button type="submit" class="button primary compact">引用正式历史单价</button></form></td></tr>
+{% endfor %}</tbody></table></div>
+{% endif %}
+

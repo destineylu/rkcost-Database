@@ -1,0 +1,8 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF合同编号候选分组{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>PDF合同归属候选分组</h1>
+<p><strong>仅依据原始文件路径可明示的合同编号进行分组；不是合同身份确认、合同关联或价格发布。</strong> 没有唯一合同编号的PDF保持独立分组。</p>
+<p>本账号可查看 {{ scope_sources }} 份PDF，{{ total_groups }} 个候选分组。</p>
+<div class="table-scroll"><table><thead><tr><th>候选合同编号 / 组</th><th>当前分组PDF数</th><th>与现有合同编号精确匹配的来源数</th><th>状态</th></tr></thead><tbody>
+{% for g in groups %}<tr><td><a href="{% url 'workbench:pdf_contract_group_detail' g.group_key %}">{{ g.contract_code|default:g.group_key }}</a></td><td>{{ g.pdf_count }}</td><td>{{ g.exact_matches }}</td><td>仅机器分组，需人工核对</td></tr>{% empty %}<tr><td colspan="4">没有授权的候选来源</td></tr>{% endfor %}
+</tbody></table></div>
+<p>第 {{ groups.number }}/{{ groups.paginator.num_pages }} 页。{% if groups.has_previous %}<a href="?page={{ groups.previous_page_number }}">上一页</a>{% endif %} {% if groups.has_next %}<a href="?page={{ groups.next_page_number }}">下一页</a>{% endif %}</p></div></section>{% endblock %}

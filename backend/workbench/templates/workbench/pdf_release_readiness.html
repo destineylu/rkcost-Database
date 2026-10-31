@@ -1,0 +1,18 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF造价正式发布准备{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body"><h1>PDF造价正式发布准备</h1>
+<p><strong>这里只统计真实来源、真实业务核对及真实权限。</strong> 机器字段初筛不等于历史价格发布批准。权限由正式授权人员管理，本页不自动赋权。</p>
+<h2>已完成真实数据库收录</h2>
+<p>正式Registry已收录的PDF结构化机器记录 <strong>{{ structured_PDF_rows_registered }}</strong> 条；冻结并可集中处理的合同候选发布批次 <strong>{{ release_batches_registered }}</strong> 个；真实业务已批准历史价格 <strong>{{ formal_price_publications }}</strong> 条。</p>
+<p><a href="{% url 'workbench:pdf_release_batches' %}"><strong>打开批量正式发布工作台 →</strong></a> · <a href="{% url 'workbench:pdf_price_intake' %}">查看已收录明细 →</a></p>
+<h2>第一关：合同权威与适用性</h2>
+<p>正式Registry合同版本 {{ contract_total }} 个；其中确认身份且确认适用性 {{ confirmed_contracts }} 个。已具备合同确认权限的活跃账号 {{ authority_signers }} 个。目前新登记PDF的业务合同关联 {{ pdf_contract_links }} 条（不应自动推断合同归属）。</p>
+<p>未验证合同身份、业务编号、价格阶段、合同来源证明及适用范围前，不得将机器报价定为签约价或审定价。</p>
+<h2>第二关：相互独立的审核与发布账号</h2>
+<p>有来源预审权限的活跃账号 {{ first_reviewers }} 个；有独立二审权限的活跃账号 {{ second_reviewers }} 个；有正式发布权限的活跃账号 {{ price_publishers }} 个。</p>
+<p>需由实际不同的业务审核人员承担原图核对、独立复核、发布授权，不得将自动任务账号当作真实签署人。</p>
+<h2>第三关：PDF来源与正式历史价格通道</h2>
+<p>已登记并核对的PDF受控来源 {{ all_sources }} 份，正式Registry中关联的机器行级候选证据 {{ machine_evidence_linked }} 条，机器字段与金额初筛通过 {{ all_preflight }} 条。</p>
+<p>当前账号能访问其中 {{ scope_source_count }} 份PDF、{{ scope_candidate_count }} 条机器候选，其中 {{ scope_preflight }} 条值得优先核对。该账号当前已完成 {{ page_attestations }} 条整页合同背景人工留痕，拥有正式Registry中新PDF的直接来源审核授权 {{ registry_source_grants }} 份。</p>
+<p><strong>尚须办理的业务动作：</strong>指定合同权威确认人并依原文确认适用范围；由具备管理员授权的人员建立独立二审与发布人员的实名账号、来源权限；使用整页核验和行级证明完成正式价格审核。已完成PDF行级人工首次签署 {{ signed_first }} 条、独立二审 {{ signed_second }} 条；已建立双人复核PDF行级证据 {{ human_reviewed_pdf_evidence }} 条；正式历史价格发布 {{ formal_price_publications }} 条。PDF专用正式发布入口和批量执行路径已接入；它们不会跳过合同确权、独立审核和实名发布权限。</p>
+<p><a href="{% url 'workbench:pdf_contract_groups' %}">查看按合同编号归组的504份PDF →</a> · <a href="{% url 'workbench:pdf_auto_review' %}">AI核验及异常批次 →</a> · <a href="{% url 'workbench:machine_source_pages' %}">按PDF原件开始集中核对 →</a> · <a href="{% url 'workbench:machine_catalog' %}?kind=preflight">查看优先原图核对候选 →</a></p>
+</div></section>{% endblock %}

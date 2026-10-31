@@ -1,0 +1,1 @@
+{% extends 'workbench/base.html' %}{% block title %}{{ title }}{% endblock %}{% block content %}<section class="error-panel"><h1>{{ title }}</h1><p role="alert">{{ message }}</p><div class="form-actions"><a class="button primary" href="{% url 'workbench:home' %}">返回工作台</a></div></section>{% endblock %}

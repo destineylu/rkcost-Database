@@ -1,0 +1,19 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}
+{% block content %}
+<h1>{% if unit_mode %}框架协议复杂单位价核算与提交{% else %}合同级价格技术校核与提交{% endif %}</h1>
+<p>{{ contract.name }} · {{ source.relative_path }} · <a href="{% url 'workbench:business_contract' contract.pk %}">返回合同</a> · <a href="{% url 'workbench:native_excel_source_detail' source.pk %}">查看原始资料及来源证据</a></p>
+{% if contract.snapshot.simulation_only %}<div class="notice warning">模拟业务流程验收：本环境审核、发布和结算不构成真实合同业务批准。</div>{% endif %}
+<div class="notice neutral">{% if unit_mode %}核对未税ABCDE组成、综合费率及保存单价。数量和合价不适用，保持空缺；原单位组价基数不是实际完工量。{% else %}自动核对数量、单位、单价、合价及来源。技术一致项可集中选择，异常项单列并阻止提交。{% endif %}技术核验不能替代本人业务核对及独立审批。</div>
+{% if progress %}<p class="notice neutral">本人核对进度保存于{{ progress.created_at }}，尚未提交审批；本次提交前须重新勾选核对声明。</p>{% endif %}
+{% if progress_stale %}<p class="notice warning">来源或核验结果已变化，旧选择已清除，请按当前材料重新选择。</p>{% endif %}
+{% if issue %}<div class="notice warning">{{ issue }}</div>{% endif %}
+{% if technical_summary %}<section class="panel quote-panel"><h2>合同级技术审核摘要</h2><p>合同{{ contract.business_number }} / V{{ contract.version }} · {{ contract.supplier_contract.supplier.name }} · {{ contract.supplier_contract.project.name }}<br>税费：{{ contract.snapshot.tax_basis|business_state }} · 供料：{{ contract.snapshot.supply_mode|business_state }} · 计量：{{ contract.snapshot.measurement_basis }}<br>技术可用{{ technical_summary.clean }}条，技术异常{{ technical_summary.exceptions }}条；可用清单合价和{{ technical_summary.technical_total }}元（非签署合同总额）。</p><p>技术补正规则次数：{{ technical_summary.normalization_text|default:'无' }}。原单位及原始小数始终保留；取消勾选可将条目留待下批，异常不能强行加入。提交包冻结选中明细、排除原因、补正规则和原件指纹。</p></section>{% endif %}
+<section class="panel quote-panel"><form method="post">{% csrf_token %}<input type="hidden" name="source_kind" value="{{ source_kind }}"><input type="hidden" name="expected_progress" value="{{ progress.pk|default:'' }}">{{ form.as_p }}
+<button class="button secondary" type="button" id="select-clean-price-lines">选择全部技术一致清单</button><p id="price-selection-feedback" role="status">共{{ rows|length }}行：技术一致{{ clean_rows|length }}行，异常或已发布{{ exception_rows|length }}行。每批最多500条。</p>
+<h2>技术一致项 · {{ clean_rows|length }}条</h2>
+<div class="table-scroll"><table id="clean-price-lines"><thead><tr><th>选择</th><th>表 / 行</th><th>名称及规格</th><th>单位</th><th>工程量</th><th>采用单价</th><th>合价</th><th>核验依据</th></tr></thead><tbody>
+{% for r in clean_rows %}{% include 'workbench/business/_submission_row.html' %}{% empty %}<tr><td colspan="8">没有可集中提交的技术一致项。</td></tr>{% endfor %}
+</tbody></table></div>
+<details {% if exception_rows %}open{% endif %}><summary>异常及已发布项 · {{ exception_rows|length }}条，不能随技术一致项提交</summary><div class="table-scroll"><table id="exception-price-lines"><thead><tr><th>不可选</th><th>表 / 行</th><th>名称及规格</th><th>单位</th><th>工程量</th><th>单价</th><th>合价</th><th>需处理事项</th></tr></thead><tbody>{% for r in exception_rows %}{% include 'workbench/business/_submission_row.html' %}{% empty %}<tr><td colspan="8">无异常项。</td></tr>{% endfor %}</tbody></table></div></details>
+<div class="form-actions"><button class="button secondary" type="submit" name="action" value="save_progress" formnovalidate>保存核对进度，稍后继续</button><button class="button primary" type="submit" name="action" value="submit">{% if unit_mode %}集中提交选中协议单价审核{% else %}集中提交选中清单审核{% endif %}</button></div></form></section>{% endblock %}
+{% block scripts %}<script src="{% url 'workbench:business_selection_js' %}" defer></script>{% endblock %}

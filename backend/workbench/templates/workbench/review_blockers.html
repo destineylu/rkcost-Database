@@ -1,0 +1,9 @@
+<section class="review-blockers {% if actionable %}has-blockers{% endif %}" id="review-blockers" aria-label="待处理问题" data-failed="{% if issue %}yes{% else %}no{% endif %}">
+<strong id="blocking-status">{% if saved_review %}已保存 · {% if gap_reviewed %}人工核对已完成，原表缺项{% elif current.status == 'HUMAN_CONFIRMED' %}已人工确认价格{% elif current.status == 'EXCLUDED' %}已排除{% else %}尚有资料待核{% endif %}{% elif actionable %}还有 {{ actionable|length }} 项待处理{% elif limitations %}可保存核对结果，保留原资料缺项{% else %}可以确认{% endif %}</strong>
+<p id="blocking-heading" aria-live="polite">{% if saved_review %}本次核对记录已保存，可以继续下一条，无需重复填写结论或声明。{% elif actionable %}以下字段尚未完成核对；如资料不足，可保留待核并保存为需进一步核实。{% elif limitations %}已有值的字段核对已完成。原资料缺项无需选择，不阻塞保存为需进一步核实。{% else %}核心条件已完成，可以保存为人工确认。{% endif %}</p>
+<ul id="blocking-list">{% for b in actionable %}<li>{{ b.label }}：{{ b.reason }} <a href="#field-{{ b.key }}">去处理</a></li>{% endfor %}</ul>
+<div id="source-limitations" {% if not limitations %}hidden{% endif %}><strong class="small">原资料缺项 · 无需操作</strong><ul id="source-limitations-list">{% for f in limitations %}<li>{{ f.label }}：原资料未提供，保持未知；无需选择或补填。</li>{% endfor %}</ul><p class="small">这些缺项不阻塞保存为“需进一步核实”，但本条不能作为已确认历史价格。只有获得真实补充依据后才可能改变这一限制。</p></div>
+<p class="small" id="blocking-help">税、供材、计量、日期未知不阻塞价格事实确认。</p>
+<p class="small" id="save-prerequisites" {% if saved_review %}hidden{% endif %}>保存前请填写本次核对结论并勾选本人核对声明。<a href="#review-conclusion">去填写结论与保存</a></p>
+{% if saved_review and batch_navigation %}<div class="saved-continue"><a class="button primary" href="{% if batch_navigation.next %}{% url 'workbench:real_review' batch_navigation.next %}{% else %}{% url 'workbench:review_batch' %}{% endif %}">{% if batch_navigation.next %}已保存，继续下一条 →{% else %}已保存，返回批次汇总 →{% endif %}</a><span class="small muted">直接继续，不会重复保存本条。</span></div>{% endif %}
+</section>

@@ -1,0 +1,11 @@
+{% extends 'workbench/base.html' %}{% block title %}PDF历史价格批量发布准备{% endblock %}{% block content %}
+<section class="panel"><div class="panel-body">
+<h1>PDF历史价格：按合同集中发布</h1>
+<p><strong>现有数据均已经结构化收录；机器候选不等于正式批准价格。</strong> 本页面用于将需要核准的价格按合同集中管理，正式发布必须有合同确权和真实人员的独立审核，不执行自动审批。</p>
+<p>本账号可查看 <strong>{{ visible_price_rows }}</strong> 条结构化记录、<strong>{{ visible_groups }}</strong> 个批次。</p>
+<p><a href="{% url 'workbench:pdf_price_intake' %}">查看已收录价格</a> · <a href="{% url 'workbench:pdf_release_readiness' %}">查看发布阻断</a> · <a href="{% url 'workbench:historical_cases' %}">查询正式已批准价格</a></p>
+<div class="table-scroll"><table><thead><tr><th>合同候选批次</th><th>来源PDF数</th><th>本账号可访问候选</th><th>机器初筛通过（不是审批）</th><th>批量操作</th></tr></thead><tbody>
+{% for p in packages %}<tr><td class="wrap-any">{{ p.group_key }}</td><td>{{ p.source_count }}</td><td>{{ p.candidate_count }}</td><td>{{ p.priority_count }}</td><td><a href="{% url 'workbench:pdf_release_batch_detail' p.batch_id %}">查看批次、审批条件 →</a></td></tr>{% empty %}<tr><td colspan="5">无本账号有权访问的批次</td></tr>{% endfor %}
+</tbody></table></div>
+<p>第{{ packages.number }}/{{ packages.paginator.num_pages }}页。{% if packages.has_previous %}<a href="?page={{ packages.previous_page_number }}">上一页</a>{% endif %} {% if packages.has_next %}<a href="?page={{ packages.next_page_number }}">下一页</a>{% endif %}</p>
+</div></section>{% endblock %}

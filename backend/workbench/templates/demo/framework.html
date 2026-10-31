@@ -1,0 +1,3 @@
+{% extends 'workbench/base.html' %}{% block title %}框架协议 Demo{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>{{ agreement.project_name }}</h1><p>协议编号：RK-F-GC-2026-086</p></div><span class="scope-tag">DEVELOPMENT / HYPOTHESIS</span></div><div class="notice warning">正式计价规则未批准，结果不得用于付款。</div><section class="quote-panel"><p>该演示路径会调用 T18-A0 → T18-A1 → T18-A2。</p><a class="button primary" href="{% url 'workbench:demo_work_order' %}">新建 Demo 工单</a></section>
+<section class="panel quote-panel"><h2>本次登录保存的演示工单</h2>{% for key,packet in saved.items %}<p><a href="{% url 'workbench:demo_preview' %}?key={{ key }}">{{ packet.work_order_key }} · 版本{{ packet.revision }} · 重开演示预览</a></p>{% empty %}<p>尚无已保存的演示工单。</p>{% endfor %}</section>{% endblock %}

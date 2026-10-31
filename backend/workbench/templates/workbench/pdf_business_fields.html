@@ -1,0 +1,14 @@
+<p><label>PDF合同范围（两轮审核必须一致） <textarea name="scope_text" minlength="8" maxlength="2000" required>{{ business_defaults.scope_text }}</textarea></label></p>
+<p><label>已核对的规范计量单位 <select name="unit_id" required><option value="">选择</option>
+{% for value,label in unit_choices %}<option value="{{ value }}" {% if business_defaults.unit_id == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label></p>
+<p><label>币种 <select name="currency" required><option value="">选择</option><option value="CNY" {% if business_defaults.currency == 'CNY' %}selected{% endif %}>CNY 人民币</option></select></label></p>
+<p><label>税口径 <select name="tax_basis" required><option value="">选择</option><option value="included" {% if business_defaults.tax_basis == 'included' %}selected{% endif %}>含税</option><option value="excluded" {% if business_defaults.tax_basis == 'excluded' %}selected{% endif %}>不含税</option></select></label></p>
+<p><label>供料方式 <select name="supply_mode" required><option value="">选择</option><option value="contractor_supplied" {% if business_defaults.supply_mode == 'contractor_supplied' %}selected{% endif %}>施工方供料</option><option value="owner_supplied" {% if business_defaults.supply_mode == 'owner_supplied' %}selected{% endif %}>甲供</option><option value="mixed" {% if business_defaults.supply_mode == 'mixed' %}selected{% endif %}>混合供料</option></select></label></p>
+<p><label>计量依据 <input type="text" name="measurement_basis" minlength="6" maxlength="100" value="{{ business_defaults.measurement_basis }}" required></label></p>
+<p><label>业务日期 <input type="date" name="business_date" value="{{ business_defaults.business_date }}" required></label>
+<label>业务日期类型 <select name="business_date_kind" required><option value="">选择</option>
+<option value="quotation" {% if business_defaults.business_date_kind == 'quotation' %}selected{% endif %}>报价</option>
+<option value="contract" {% if business_defaults.business_date_kind == 'contract' %}selected{% endif %}>合同</option>
+<option value="actual_work" {% if business_defaults.business_date_kind == 'actual_work' %}selected{% endif %}>施工</option>
+<option value="audit" {% if business_defaults.business_date_kind == 'audit' %}selected{% endif %}>审计</option>
+<option value="payment" {% if business_defaults.business_date_kind == 'payment' %}selected{% endif %}>付款</option></select></label></p>

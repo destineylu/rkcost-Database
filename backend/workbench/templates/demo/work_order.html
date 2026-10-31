@@ -1,0 +1,3 @@
+{% extends 'workbench/base.html' %}{% block title %}新建 Demo 工单{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>新建 Demo 工单</h1><p>输入会经过现有 T18-A0/A1/A2 hypothesis 链路。</p></div><span class="scope-tag">NO PAYMENT</span></div>{% if error %}<div class="notice warning">{{ error }}</div>{% endif %}<form class="quote-panel" method="post">{% csrf_token %}<label>工作日期<input type="date" name="work_date" value="2026-10-01"></label><label>price_code<input name="price_code" value="1.1"></label><label>数量<input name="quantity_raw" value="2.5"></label><label>单位<input name="unit_raw" value="m²"></label><button class="button primary" type="submit">生成 hypothesis 预览</button></form>
+{% endblock %}

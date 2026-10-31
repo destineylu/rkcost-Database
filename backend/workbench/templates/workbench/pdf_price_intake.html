@@ -1,0 +1,22 @@
+{% extends 'workbench/base.html' %}{% block title %}已收录PDF造价数据{% endblock %}
+{% block content %}
+<section class="panel"><div class="panel-body">
+<h1>PDF工程造价明细 · 已收录数据</h1>
+<p><a href="{% url 'workbench:pdf_release_batches' %}"><strong>查看已经建立的合同分组正式发布批次 →</strong></a></p>
+<p><strong>本页读取正式Registry数据库中的结构化造价记录，不是OCR报告。</strong> 所有记录均为“机器待核收录”；不代表已确认合同价，不能直接作为已批准报价引用。</p>
+<p>当前账号授权范围及筛选条件下，共 <strong>{{ total }} 条</strong>。<a href="{% url 'workbench:prices' %}">旧版Excel/历史候选</a> · <a href="{% url 'workbench:pdf_release_readiness' %}">正式发布准备情况</a></p>
+<form method="get" class="filters">
+ <label>项目、名称或来源 <input name="q" value="{{ q }}" maxlength="100" placeholder="搜索项目名称"></label>
+ <label>来源编号 <input name="source" value="{{ source }}" maxlength="30" placeholder="例如 F3057"></label>
+ <label>合同候选组 <input name="group" value="{{ group }}" maxlength="120" placeholder="可留空"></label>
+ <label>机器核验状态 <select name="status"><option value="all" {% if status == 'all' %}selected{% endif %}>所有待核收录记录</option><option value="priority" {% if status == 'priority' %}selected{% endif %}>机器初筛优先</option><option value="hold" {% if status == 'hold' %}selected{% endif %}>其他待核/存在问题</option></select></label>
+ <button type="submit">查询已入库数据</button>
+</form>
+<div class="table-scroll"><table><thead><tr><th>来源</th><th>楼栋</th><th>楼栋内顺序</th><th>PDF页</th><th>已收录名称</th><th>单位</th><th>工程量</th><th>机器单价</th><th>机器合价</th><th>状态</th><th>原件证据</th></tr></thead><tbody>
+{% for x in page %}
+<tr><td>{{ x.source_id }}</td><td>{{ x.source_placement.building_label|default:"待核" }}</td><td>{{ x.source_placement.building_sequence_number|default:"—" }}</td><td>{{ x.page }}</td><td><a href="{% url 'workbench:pdf_price_intake_detail' x.id %}">{{ x.item_name|default:'原文名称未准确识别'|truncatechars:65 }}</a></td><td>{{ x.unit_raw|default:'待核' }}</td><td>{{ x.quantity_raw|default:'待核' }}</td><td>{{ x.unit_price_raw|default:'待核' }}</td><td>{{ x.amount_raw|default:'待核' }}</td><td>{% if x.preliminary_preflight == 'MACHINE_PREFLIGHT_SOURCE_REVIEW_NEXT' %}初筛通过，仍待核准{% else %}机器证据不足{% endif %}</td><td><a href="{% url 'workbench:machine_source_page' x.source_sha256 x.page %}">对应PDF页 →</a></td></tr>
+{% empty %}<tr><td colspan="11">当前条件下没有可访问的结构化收录数据。</td></tr>{% endfor %}
+</tbody></table></div>
+<p>第 {{ page.number }}/{{ page.paginator.num_pages }} 页。{% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;group={{ group|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %} {% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;source={{ source|urlencode }}&amp;group={{ group|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</p>
+</div></section>
+{% endblock %}

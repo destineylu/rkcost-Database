@@ -1,0 +1,31 @@
+{% extends 'workbench/base.html' %}
+{% block title %}V12 · {{ source_id }} 第{{ page_number }}页待补证{% endblock %}
+{% block breadcrumb %}V12 / 未入队来源原图核查{% endblock %}
+{% block content %}
+<div class="page-heading"><div>
+<h1>{{ source_id }} · 原PDF第{{ page_number }}页</h1>
+<p>当前尚未入V9的OCR量价候选<strong>{{ rows|length }}条</strong>；同页V9已入队{{ currently_staged_V9 }}条。该页完整来源条数未独立清点。</p></div>
+<a class="button secondary" href="{% url 'workbench:v12_held' %}">返回237条待补证清单</a></div>
+<div class="notice warning">这些字段不能通过推测自动补全。原PDF图像、文本OCR和量价算术各自只能提供有限证据；
+正式来源审核、合同口径和价格批准均未完成。</div>
+<section class="panel"><div class="panel-heading"><h2>原PDF整页图像（SHA256来源校验）</h2></div>
+<div class="panel-body"><a target="_blank" rel="noopener" href="{{ source_photo_url }}">打开原图单独放大 ↗</a>
+<div class="scroll-box">
+<img src="{{ source_photo_url }}" alt="经来源PDF哈希校验的原始页面" class="w-full"></div></div></section>
+<section class="panel"><div class="panel-heading"><h2>该页待补证的OCR行</h2></div>
+<div class="table-scroll"><table><thead><tr>
+<th>清单编码/OCR行</th><th>项目名称（未经确认）</th><th>单位（未经确认）</th><th>数量</th><th>综合单价</th><th>合价</th><th>尚未入队的原因</th>
+</tr></thead><tbody>
+{% for r in rows %}
+<tr><td>{{ r.printed_item_code }}<span class="subtext">OCR坐标 Y={{ r.printed_row_baseline_y }}</span></td>
+<td>{{ r.source_bound_item_name|default:"项目名称待补证" }}</td>
+<td>{{ r.source_bound_unit|default:"单位待核" }}</td>
+<td>{{ r.quantity }}</td><td>{{ r.comprehensive_rate }}</td><td>{{ r.amount }}</td>
+<td>{{ r.V12_HOLD_REASONS }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<div class="panel-body">
+{% if matching_V9_group_url %}<p><a href="{{ matching_V9_group_url }}">打开同一原PDF页的已入V9候选 →</a></p>{% endif %}
+<p class="muted">这份待补证清单为只读来源检查，不产生审核决定。需要形成新候选时，应先补齐OCR证据、原图字段与版本归属，再由隔离导入程序追加。</p>
+</div></section>
+{% endblock %}
