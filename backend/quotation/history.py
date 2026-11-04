@@ -3,7 +3,7 @@ from .models import DISCIPLINES
 
 DISCIPLINE_LABELS = dict(DISCIPLINES)
 TAX_BASIS = {'unset': '未设置', 'included': '已含税，不另计', 'add': '另计税费'}
-SOURCE_LABELS = {'MANUAL_BOQ': '导入清单（未定价）', 'MANUAL_REFERENCE': '人工参考组价（未批准）', 'MANUAL': '本次手工录入', 'MANUAL_DRAFT': '本次手工录入'}
+SOURCE_LABELS = {'MANUAL_BOQ': '导入清单（未定价）', 'MANUAL_REFERENCE': '人工参考，未批准', 'MANUAL': '本次手工录入', 'MANUAL_DRAFT': '本次手工录入'}
 
 
 def _line_label(line):
@@ -21,6 +21,13 @@ def _qty(line):
 
 def _source(line):
     return SOURCE_LABELS.get((line.get('reference_snapshot') or {}).get('source_type'), '历史价格')
+
+
+def removed_lines(before, after, current_ids):
+    """Lines a removal took out, and whether each can still be put back."""
+    kept = {line['id'] for line in (after or {}).get('lines', [])}
+    return [{'id': line['id'], 'name': _line_label(line), 'quantity': _qty(line), 'restorable': line['id'] not in current_ids}
+            for line in (before or {}).get('lines', []) if line['id'] not in kept]
 
 
 def describe(before, after):

@@ -1,0 +1,14 @@
+{% extends 'workbench/base.html' %}{% load business_labels %}
+{% block title %}数据与业务进度{% endblock %}{% block breadcrumb %}数据与业务进度{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>数据与业务进度</h1><p>来自当前数据库，按当前账号权限展示；个人报价草稿不计入数据建设，模拟工单、结算和发布不计入真实业务进度。</p></div><a class="button secondary" href="{% url 'workbench:data_completion' %}">查询与导出资料台账</a></div>
+<section class="panel"><div class="panel-heading"><div><h2>数据建设情况</h2><p>文件按规范化路径与指纹登记；Excel路径数、SHA256内容数和原生来源记录数口径不同，重复内容与旧路径别名不代表新增资料。价格按现有入库记录行统计；完整候选＝技术通过＋待处理异常，独立单价及不完整证据另列。</p></div></div>
+<div class="panel-body"><div class="metrics">{% for label,value in data_stats.items %}<div><span>{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}</div>
+<p class="small muted">原始资料与提取候选保留原始口径；技术通过仅代表现有技术规则校验合格。人工选用参考价格属于本次报价草稿，不代表正式批准；正式价格需完成既有独立审核与发布。历史PDF仅归档追溯，本页不触发OCR。</p>
+<div class="actions"><a class="button secondary compact" href="{% url 'workbench:unified_prices' %}">查询价格明细与导出</a><a class="button secondary compact" href="{% url 'workbench:data_completion' %}?kind=excel">原生Excel覆盖台账</a><a class="button secondary compact" href="{% url 'workbench:unified_prices' %}?kind=PDF">历史PDF归档明细</a></div></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>业务确认与结算进度</h2><p>合同台账按合同份数，协议按版本数；发布价格按当前授权下证据有效的原生价格行计数，不与候选行混算。无相应权限的统计不展示。</p></div></div><div class="panel-body">
+<div class="metrics">{% for label,value in business_stats.items %}<div><span>{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}</div>
+{% if perms.core.view_business_settlement %}<div class="grid-2"><div><h3>工单状态</h3><div class="chips">{% for state,count in workstates.items %}<span class="tag">{{ state|business_state }} · {{ count }}</span>{% empty %}<span class="muted">暂无可见真实工单</span>{% endfor %}</div></div><div><h3>结算状态</h3><div class="chips">{% for state,count in settlementstates.items %}<span class="tag">{{ state|business_state }} · {{ count }}</span>{% empty %}<span class="muted">暂无可见真实结算</span>{% endfor %}</div></div></div>{% endif %}
+</div></section>
+<section class="panel"><div class="panel-heading"><div><h2>当前待处理事项</h2><p>按业务状态及当前账号权限提供入口；实际审核、确认和发布由原业务页面执行。</p></div></div><div class="panel-body"><ul class="link-list">{% for todo in todos %}<li><a href="{{ todo.url }}">{{ todo.title }}</a><small>{{ todo.what }}</small></li>{% empty %}<li>当前账号暂无可处理事项。</li>{% endfor %}</ul></div></section>
+{% endblock %}

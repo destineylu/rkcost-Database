@@ -1,9 +1,11 @@
 """Evidence-backed staging and authorized promotion into the existing supplier ledger."""
-import json,uuid
+import json,re,uuid
+from pathlib import Path
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from django.db import transaction
-from django.core.exceptions import PermissionDenied,ValidationError
+from django.core.exceptions import ObjectDoesNotExist,PermissionDenied,ValidationError
 from backend.core.models import AuditEvent
 from backend.core.validation import canonical_digest
 from backend.core.publication_policy import fresh_actor
@@ -88,3 +90,153 @@ def decide(actor,candidate_id,*,outcome,data,reason,expected_decision,idempotenc
     result=BusinessMasterDecision.objects.create(candidate=candidate,actor=actor,outcome=outcome,data=data,reason=reason,supplier=supplier,contract=contract,idempotency_key=token)
     AuditEvent.objects.create(actor=actor,operation='business.master.'+outcome,entity_type='BusinessMasterCandidate',entity_id=candidate.pk,idempotency_key=token,payload={'decision':str(result.pk),'snapshot_sha256':candidate.snapshot_sha256,'request_sha256':digest,'price_approval':False})
     return result
+
+AUTO_RULE='AUTO-MASTER-1'
+# The owner's own companies appear in every contract; they are never the supplier.
+OWNER=re.compile('融科|联想')
+FRAGMENT=re.compile('鉴于|拟邀请|你方|我方|发包人|承包人|甲方|乙方|致：|致:')
+MIN_AMOUNT=Decimal('1000')
+
+def from_sheet(observation):
+    return isinstance(observation,dict) and str(observation.get('method','')).startswith('NATIVE_')
+
+def values(payload,key):
+    found={}
+    for item in payload.get(key) or []:
+        value=str(item.get('value') if isinstance(item,dict) else item).strip()
+        if value:found.setdefault(value,item if isinstance(item,dict) else {})
+    return found
+
+def parse_date(text):
+    match=re.fullmatch(r'(\d{4})\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?',text.strip())
+    if not match:return None
+    try:return date(int(match[1]),int(match[2]),int(match[3]))
+    except ValueError:return None
+
+def auto_plan(candidate):
+    """(decision data, None) when every fact has one value and nothing in the ledger disagrees; else (None, the problem)."""
+    payload=candidate.payload;paths={s.get('path') for s in payload.get('sources') or []}
+    if candidate.kind=='supplier':
+        name=payload.get('name','').strip();supplier=Supplier.objects.filter(name=name).first()
+        if not supplier:return None,'供应商身份需人工确认：资料里的名称可能是业主、租户或句子片段'
+        source=next((o.get('source_path') for o in payload.get('observations') or [] if o.get('source_path') in paths),None)
+        if not source:return None,'找不到名称所在的原文件'
+        return {'supplier_name':name,'supplier_id':str(supplier.pk),'evidence_path':source,'evidence_reference':Path(source).name+' 中的供应商名称'},None
+    names={k:v for k,v in values(payload,'supplier_names').items() if not OWNER.search(k)}
+    codes,dates=values(payload,'contract_codes'),values(payload,'dates')
+    # A total in a quote sheet is often one part of the contract; only the contract text can give its amount.
+    amounts=values({'amounts':[o for o in payload.get('amounts') or [] if not from_sheet(o)]},'amounts')
+    if len(names)!=1:return None,'供应商名称有%d个，需人工选定'%len(names) if names else '资料中没有识别到供应商'
+    name=next(iter(names))
+    if FRAGMENT.search(name) or not 4<=len(name)<=60:return None,'供应商名称像句子片段：'+name[:30]
+    if not amounts and payload.get('amounts'):return None,'合同正文中没有识别到金额（报价表合计不能直接当合同金额）'
+    for label,found in (('合同编号',codes),('合同金额',amounts),('签订日期',dates)):
+        if len(found)!=1:return None,'%s有%d个，需人工选定'%(label,len(found)) if found else '资料中没有识别到'+label
+    number=next(iter(codes));signed=parse_date(next(iter(dates)))
+    try:amount=Decimal(next(iter(amounts)).replace(',',''))
+    except ArithmeticError:return None,'合同金额无法识别'
+    if signed is None:return None,'签订日期格式无法识别'
+    if amount<MIN_AMOUNT:return None,'合同金额只有%s元，疑似识别错误'%amount
+    observation=amounts[next(iter(amounts))];source=observation.get('source_path')
+    if source not in paths:return None,'找不到金额所在的原文件'
+    locator=observation.get('locator') or {}
+    data={'supplier_name':name,'contract_number':number,'title':candidate.title[:250],'project_name':(payload.get('package','').split('::')[-1] or candidate.title)[:250],
+          'signed_date':signed.isoformat(),'amount':str(amount),'evidence_path':source,'evidence_reference':(Path(source).name+' '+str(locator.get('block') or locator.get('kind') or '')).strip()}
+    supplier=Supplier.objects.filter(name=name).first()
+    if supplier:data['supplier_id']=str(supplier.pk)
+    existing=SupplierContract.objects.filter(contract_number=number).first()
+    if existing:
+        if existing.supplier_id!=(supplier.pk if supplier else None) or existing.signed_date!=signed or existing.base_amount!=amount or existing.record_state!='verified':
+            return None,'合同编号%s已登记，但供应商、日期或金额不一致'%number
+        data.update(record_kind='existing',existing_contract_id=str(existing.pk),same_contract_confirmed='yes',project_name='')
+    else:
+        project=SupplierProject.objects.filter(name=data['project_name']).first()
+        if project:data['project_id']=str(project.pk)
+    return data,None
+
+def pending_candidates():
+    return BusinessMasterCandidate.objects.filter(decisions__isnull=True).order_by('kind','title')
+
+def auto_confirm(actor):
+    """Confirms every pending candidate whose facts are unambiguous; returns (confirmed, problems by candidate id)."""
+    actor=require(actor);confirmed=0;problems={}
+    # Contracts first: a supplier named by a confirmed contract can then be matched by its exact name.
+    for candidate in sorted(pending_candidates(),key=lambda c:c.kind!='contract'):
+        data,problem=auto_plan(candidate)
+        if problem:problems[candidate.pk]=problem;continue
+        data['auto_rule']=AUTO_RULE
+        try:
+            decide(actor,candidate.pk,outcome='confirmed',data=data,expected_decision='',idempotency_key=uuid.uuid4(),
+                   reason='自动确认：供应商、合同编号、金额、日期各只有一个值，与现有台账无冲突（'+AUTO_RULE+'）')
+            confirmed+=1
+        except (ValidationError,ObjectDoesNotExist) as exc:
+            problems[candidate.pk]='自动确认未通过：'+'；'.join(getattr(exc,'messages',[str(exc)]))[:120]
+    return confirmed,problems
+
+def scaled_amount(observation):
+    try:value=Decimal(str(observation.get('value','')).replace(',','').replace('，','').replace('．','.'))
+    except ArithmeticError:return None
+    return value*10000 if observation.get('scale')=='万元' else value
+
+def propose(candidate):
+    """The most likely value of each contract fact from the saved observations, for a person to check."""
+    payload=candidate.payload
+    def ranked(key,keep):
+        counts=Counter()
+        for o in payload.get(key) or []:
+            value=str(o.get('value') if isinstance(o,dict) else o).strip()
+            if value and keep(value):
+                # Text read from a saved document counts more than a file-name or binary hint.
+                counts[value]+=1 if isinstance(o,dict) and 'UNVERIFIED' in str(o.get('method','')) else 2
+        return [v for v,_ in counts.most_common()]
+    names=ranked('supplier_names',lambda v:not OWNER.search(v) and not FRAGMENT.search(v) and 4<=len(v)<=60)
+    codes=ranked('contract_codes',lambda v:True)
+    codes=[c for c in codes if c in candidate.title]+[c for c in codes if c not in candidate.title]
+    if not codes:
+        found=re.search(r'RK[-－—][A-Z]{1,3}[-－—][A-Z]{1,4}[-－—]\d{4}[-－—]\d{2,4}(?:[-－—]\d{1,2})?',candidate.title)
+        codes=[found[0]] if found else []
+    amounts=Counter();amount_source={};sheet_only=set()
+    for o in payload.get('amounts') or []:
+        value=scaled_amount(o) if isinstance(o,dict) else None
+        if value is not None and value>=MIN_AMOUNT:
+            # Contract text outranks any number of quote-sheet totals.
+            amounts[value]+=1 if from_sheet(o) else 1000;amount_source.setdefault(value,o.get('source_path'))
+            if from_sheet(o):sheet_only.add(value)
+    sheet_only-={v for v in amounts if amounts[v]>=1000}
+    dates=[d for d in (parse_date(v) for v in ranked('dates',lambda v:True)) if d]
+    amount=amounts.most_common(1)[0][0] if amounts else None
+    paths=[s.get('path') for s in payload.get('sources') or [] if s.get('path')]
+    evidence=amount_source.get(amount) if amount is not None else None
+    evidence=evidence if evidence in paths else (paths[0] if paths else '')
+    result={'supplier_name':names[0] if names else '','contract_number':codes[0] if codes else '','amount':format(amount.normalize(),'f') if amount is not None else '',
+            'signed_date':dates[0].isoformat() if dates else '','title':candidate.title[:250],
+            'project_name':(payload.get('package','').split('::')[-1] or candidate.title)[:250],'evidence_path':evidence,
+            'amount_basis':'' if amount is None else ('报价表合计，需核对是否为合同总价' if amount in sheet_only else '合同正文'),
+            'other_suppliers':names[1:4],'other_amounts':[format(a.normalize(),'f') for a,_ in amounts.most_common(4)[1:]],'files':paths[:6]}
+    result['complete']=all(result[k] for k in ('supplier_name','contract_number','amount','signed_date','evidence_path'))
+    return result
+
+def confirm_checked(actor,candidate_id,values,note):
+    """A person's confirmation of one candidate after checking the originals, with their corrections."""
+    candidate=BusinessMasterCandidate.objects.get(pk=candidate_id)
+    if latest(candidate):raise ValidationError('该候选已有处理记录，请打开逐条处理')
+    name=values.get('supplier_name','').strip();number=values.get('contract_number','').strip()
+    data={k:str(values.get(k,'')).strip() for k in ('supplier_name','contract_number','title','project_name','signed_date','amount','evidence_path')}
+    supplier=Supplier.objects.filter(name=name).first()
+    if supplier:data['supplier_id']=str(supplier.pk)
+    existing=SupplierContract.objects.filter(contract_number=number).first()
+    if existing:
+        data.update(record_kind='existing',existing_contract_id=str(existing.pk),same_contract_confirmed='yes',project_name='')
+    else:
+        project=SupplierProject.objects.filter(name=data['project_name']).first()
+        if project:data['project_id']=str(project.pk)
+    data['evidence_reference']=Path(data['evidence_path']).name+'（待处理列表人工核对）'
+    data['confirmed_from']='pending_list'
+    return decide(actor,candidate.pk,outcome='confirmed',data=data,expected_decision='',idempotency_key=uuid.uuid4(),
+                  reason=('已核对原件后确认：'+note.strip())[:500] if note.strip() else '已核对原件后在待处理列表中确认')
+
+def return_checked(actor,candidate_id,note):
+    candidate=BusinessMasterCandidate.objects.get(pk=candidate_id)
+    head=latest(candidate)
+    return decide(actor,candidate.pk,outcome='returned',data={},expected_decision=str(head.pk) if head else '',idempotency_key=uuid.uuid4(),
+                  reason=('暂不入台账：'+(note.strip() or '资料不足或不是合同资料，待补充原件'))[:500])

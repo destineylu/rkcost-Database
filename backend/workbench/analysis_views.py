@@ -1,10 +1,16 @@
 import uuid
+from django.views.decorators.http import require_POST
+from backend.analysis.model_analysis import full_data
+from pathlib import PureWindowsPath
+from urllib.parse import urlencode
 from collections import Counter
 from decimal import Decimal
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_http_methods, require_GET
 from django.core.exceptions import ValidationError, PermissionDenied, ObjectDoesNotExist
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import Http404
+from django.urls import reverse
 from django.http import HttpResponse
 from backend.core.models import CostAnalysisReport, SettlementIndicatorCandidate, NativeExcelSource, PricePublication, BusinessAction
 from backend.ingestion.storage import IngestionError
@@ -44,8 +50,29 @@ def report(request,report_id):
         response['Content-Disposition']='attachment; filename="grounded-cost-analysis.xlsx"';return response
     from urllib.parse import urlencode
     change_url='/analysis/?'+urlencode({'requirement':value.requirement,**{k:v for k,v in value.payload['filters'].items() if isinstance(v,str)},'override_filters':'yes'})
-    return render(request,'workbench/analysis/report.html',{'report':value,'p':value.payload,'change_url':change_url,'nav':'analysis',
-        'facts':describe_requirement(value.requirement),'sections':case_sections(value.payload.get('rows',[]))})
+    return render(request,'workbench/analysis/report.html',{'report':value,'p':value.payload,'change_url':change_url,'nav':'analysis','outdated':services.outdated_reason(value.payload),
+        'facts':describe_requirement(value.requirement),'sections':case_sections(value.payload.get('rows',[])),
+        'qa_list':request.session.get(QA_KEY+str(value.pk),[]),'qa_error':request.session.pop(QA_KEY+'error',''),'qa_enabled':full_data()})
+
+QA_KEY='analysis-qa-'
+QA_KEEP=10
+
+@login_required
+@require_POST
+def report_ask(request,report_id):
+    """A question about one report; the answers stay with the browser session, newest first."""
+    from backend.analysis import model_qa
+    from backend.pricing.contract_release import audit
+    value=get_object_or_404(CostAnalysisReport,pk=report_id,owner=request.user)
+    try:
+        services.checked_report(request.user,value,pdf_scope(request))
+        answer=model_qa.ask(value,request.POST.get('question',''))
+    except EXPECTED as exc:
+        request.session[QA_KEY+'error']=issue(exc)
+    else:
+        request.session[QA_KEY+str(value.pk)]=([answer]+request.session.get(QA_KEY+str(value.pk),[]))[:QA_KEEP]
+        audit(request.user,'analysis.question',value,{'question_chars':len(answer['question']),'remote_called':True,'unverified':len(answer['unverified'])})
+    return redirect(reverse('workbench:analysis_report',args=[value.pk])+'#qa')
 
 @login_required
 @require_http_methods(['GET','POST'])
@@ -65,15 +92,108 @@ def quote_assist(request,quote_id):
         data=[]
         for i,r in enumerate(rows,1):
             for m in r['matches'] or [{}]:data.append([i,r['data'].get('name'),r['data'].get('specification'),r['line'].quantity,
-                r['data'].get('unit'),r['data'].get('unit_price'),'；'.join(r['flags']),m.get('item'),m.get('rate'),m.get('difference'),m.get('match_reason'),m.get('comparison_warning'),m.get('path'),m.get('sha')])
-        response=HttpResponse(workbook_bytes(data,['原顺序','本次项目','特征','工程量','单位','本次单价','缺项','候选','参考单价','数值差','匹配依据','口径限制','原始路径','SHA256']),content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                r['data'].get('unit'),r['data'].get('unit_price'),'；'.join(r['flags']),m.get('item'),m.get('rate'),m.get('difference'),m.get('match_reason'),m.get('comparison_warning'),m.get('path'),m.get('sheet'),m.get('row'),m.get('approval'),m.get('sha')])
+        response=HttpResponse(workbook_bytes(data,['原顺序','本次项目','特征','工程量','单位','本次单价','缺项','候选','参考单价','数值差','匹配依据','口径限制','原始路径','工作表','原行','价格状态','SHA256']),content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition']='attachment; filename="quotation-reference-explanations.xlsx"';return response
     return render(request,'workbench/analysis/quote_assist.html',{'quote':quote,'rows':rows,'issue':error,'token':uuid.uuid4(),'nav':'quotations'},status=400 if error else 200)
+
+INDICATOR_FILTERS = ('q', 'project', 'building', 'year_from', 'year_to',
+                     'unit', 'stage', 'category', 'supplier', 'contract')
+
+
+def indicator_filters(request):
+    # The same limited source filters must be used by the summary and detail.
+    return {key: request.GET.get(key, '')[:150] for key in INDICATOR_FILTERS}
+
+
+def indicator_group_link(request, group_id):
+    values = {key: value for key, value in indicator_filters(request).items() if value}
+    target = reverse('workbench:cost_indicator_group', args=[group_id])
+    return target + ('?' + urlencode(values) if values else '')
+
+
+def source_summary(group, by_key, request):
+    members = [by_key[key] for key in group['members']]
+    original = members[0]
+    source_files = {str(row.get('path') or '') for row in members}
+    return {
+        **group,
+        'source_file': PureWindowsPath(original.get('path') or '').name or '来源文件未标明',
+        'source_project': original.get('project') or '项目未明确',
+        'source_total': len(source_files),
+        'detail_url': indicator_group_link(request, group['group_id']),
+    }
+
+
+@login_required
+@require_GET
+def indicator_group(request, group_id):
+    """Read-only, actor-scoped proof for every price in one analytic group."""
+    import re
+    from django.core.paginator import Paginator
+    from django.urls import reverse
+    if not re.fullmatch(r'[0-9a-f]{64}', group_id):
+        raise Http404('无效的指标组标识')
+    services.authorize(request.user)
+    filters = indicator_filters(request)
+    rows = services.pool(request.user, {k: filters[k] for k in INDICATOR_FILTERS if k != 'q'}, pdf_scope(request))
+    if filters['q']:
+        term = filters['q'].casefold()
+        rows = [r for r in rows if term in (r['item'] + ' ' + r['spec']).casefold()]
+    group = next((g for g in services.group_prices(rows) if g['group_id'] == group_id), None)
+    if group is None:
+        raise Http404('当前授权范围或筛选条件下找不到此价格指标组')
+    by_key = {r['key']: r for r in rows}
+    entries = []
+    for key in group['members']:
+        row = by_key[key]
+        entries.append({**row, 'filename': PureWindowsPath(row.get('path') or '').name,
+                        'verification': services.technical_checks(row)})
+    entries.sort(key=lambda r: (str(r.get('path','')).casefold(), str(r.get('sheet','')),
+                                str(r.get('row','')), r['key']))
+    page = Paginator(entries, 30).get_page(request.GET.get('page'))
+    def page_url(page_number):
+        query = request.GET.copy()
+        query['page'] = str(page_number)
+        return '?' + query.urlencode()
+    source_files = {str(r.get('path') or '') for r in entries}
+    backlink = reverse('workbench:cost_analytics')
+    query = {key: value for key, value in filters.items() if value}
+    if query:
+        backlink += '?' + urlencode(query)
+    return render(request, 'workbench/analysis/indicator_group.html', {
+        'group': group, 'page': page, 'source_count': len(source_files),
+        'backlink': backlink,
+        'previous_url': page_url(page.previous_page_number()) if page.has_previous() else None,
+        'next_url': page_url(page.next_page_number()) if page.has_next() else None,
+    })
+
 
 @login_required
 @require_GET
 def analytics(request):
-    services.authorize(request.user);rows=[];groups=[];error=None;facets=[];dimensions=[]
+    actor=services.authorize(request.user);rows=[];groups=[];error=None;facets=[];dimensions=[]
+    filter_names=('q','project','building','year_from','year_to','unit','stage','category','supplier','contract')
+    filtered=any(request.GET.get(k) for k in filter_names)
+    cache_key=None
+    if not filtered and actor.is_superuser:
+        # The default analytics overview costs a full price grouping over many
+        # thousands of originals. Reuse it briefly when switching menus; never
+        # cache scoped users, and invalidate after SQLite/preview DB writes.
+        import hashlib
+        from pathlib import Path
+        from django.conf import settings
+        from django.core.cache import cache
+        db=Path(settings.DATABASES['default']['NAME'])
+        def stamp(path):
+            try:
+                st=path.stat();return (st.st_mtime_ns,st.st_size)
+            except OSError:return (0,0)
+        signature=(str(db.resolve()),stamp(db),stamp(Path(str(db)+'-wal')),actor.pk)
+        cache_key='rk-default-analytics-v1:'+hashlib.sha256(repr(signature).encode()).hexdigest()
+        previous=cache.get(cache_key)
+        if previous is not None:
+            return render(request,'workbench/analysis/analytics.html',{**previous,'filters':request.GET})
     try:
         filters={k:request.GET.get(k,'') for k in ('project','building','year_from','year_to','unit','stage','category','supplier','contract')}
         rows=services.pool(request.user,filters,pdf_scope(request))
@@ -83,6 +203,8 @@ def analytics(request):
         counts=Counter((r['year'] or '年份未知',r['building_value'] or '楼栋未知',r['stage'],r['unit_value'],r['data_type']) for r in rows)
         facets=[{'year':k[0],'building':k[1],'stage':k[2],'unit':k[3],'type':k[4],'count':v} for k,v in sorted(counts.items(),key=lambda kv:tuple(str(x) for x in kv[0]))]
         groups=sorted(services.group_prices(rows),key=lambda g:(-g['count'],str(g['item'] or '')))
+        by_key = {r['key']: r for r in rows}
+        display_groups = [source_summary(g, by_key, request) for g in groups[:100]]
         for label,key,default in (('按年份','year','年份未知'),('按楼栋','building_value','楼栋未知'),('按价格阶段','stage','阶段未知'),('按计量单位','unit_value','未载单位')):
             norm=canonical_unit if key=='unit_value' else (lambda v:v)
             top=Counter((norm(r[key]) if r[key] not in (None,'','UNKNOWN','unknown') else default) for r in rows).most_common(8)
@@ -90,10 +212,12 @@ def analytics(request):
             dimensions.append({'label':label,'items':[{'name':n,'count':c,'w':round(c*10/peak)} for n,c in top]})
     except EXPECTED as exc:error=issue(exc)
     confirmed=indicators.accessible(request.user,confirmed_only=True) if request.user.has_perm('core.view_business_settlement') else []
-    filtered=any(request.GET.get(k) for k in ('q','project','building','year_from','year_to','unit','stage','category','supplier','contract'))
-    return render(request,'workbench/analysis/analytics.html',{'rows':rows[:100],'count':len(rows),'groups':groups[:100],'group_count':len(groups),
+    context={'rows':rows[:100],'count':len(rows),'groups':display_groups if not error else [],'group_count':len(groups),
         'comparable':sum(1 for g in groups if g['count']>=3),'dimensions':dimensions,'filtered':filtered,
-        'facets':facets[:100],'trends':services.price_trends(rows),'confirmed':confirmed,'filters':request.GET,'issue':error,'nav':'indicators'})
+        'facets':facets[:100],'trends':services.price_trends(rows),'confirmed':confirmed,'issue':error,'nav':'indicators'}
+    if cache_key and error is None:
+        cache.set(cache_key, context, timeout=30)
+    return render(request,'workbench/analysis/analytics.html',{**context,'filters':request.GET})
 
 @login_required
 @require_http_methods(['GET','POST'])

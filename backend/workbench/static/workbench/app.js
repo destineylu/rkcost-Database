@@ -41,3 +41,15 @@
         window.location.href=link.getAttribute('href')+'?q='+encodeURIComponent(text.slice(0,200));}}
   });
 })();
+/* Long-running forms (AI questions) say they are working and cannot be sent twice. */
+(function(){
+  document.addEventListener('submit',function(e){
+    var form=e.target.closest('form[data-busy]');if(!form)return;
+    if(form.getAttribute('data-sent')){e.preventDefault();return;}
+    form.setAttribute('data-sent','1');
+    var button=form.querySelector('button:not([type=button])');
+    if(button){button.disabled=true;button.textContent='处理中…';}
+    var note=document.createElement('p');note.className='small muted busy-note';note.setAttribute('role','status');
+    note.textContent=form.getAttribute('data-busy');form.appendChild(note);
+  });
+})();

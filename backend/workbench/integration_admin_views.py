@@ -80,17 +80,23 @@ def settings_page(request):
                 values={'upload_batch_limit':count,'upload_file_mb':size,'ai_endpoint':endpoint,
                     'ai_model':request.POST.get('ai_model','').strip()[:150],'ai_key_env':env,
                     'quote_template_title':request.POST.get('quote_template_title','工程报价书').strip()[:100],
-                    'ai_inference_enabled':False}
+                    'ai_inference_enabled':False,
+                    'assistant_enabled':request.POST.get('assistant_enabled')=='yes',
+                    'assistant_data_scope':request.POST.get('assistant_data_scope') if request.POST.get('assistant_data_scope') in ('full','desensitized') else 'full',
+                    'assistant_max_steps':min(max(int(request.POST.get('assistant_max_steps') or 8),2),12),
+                    'assistant_log_payloads':request.POST.get('assistant_log_payloads')=='yes'}
+                if endpoint and not endpoint.startswith('https://'):raise ValueError('模型地址必须使用 HTTPS')
                 with transaction.atomic():
                     config,created=SystemConfiguration.objects.get_or_create(key='workbench')
                     if int(request.POST.get('version','1'))!=config.version:raise ValueError('设置已变化，请重新打开')
                     before=dict(config.values);config.values=values;config.version+=1;config.save()
                     AuditEvent.objects.create(actor=request.user,operation='system.configure',entity_type='SystemConfiguration',
                         entity_id=config.pk,idempotency_key=uuid.uuid4(),payload={'before':before,'after':values,'version':config.version})
-                messages.success(request,'设置已保存；模型连接参数不会自动启用远程推理。')
+                messages.success(request,'设置已保存。')
             else:raise ValueError('操作无效')
         except (ValueError,ValidationError,sqlite3.Error) as exc:issue=str(exc)
-    return render(request,'workbench/system_settings.html',{'config':config,'values':config.values if config else {},
+    from backend.assistant.config import current as assistant_settings
+    return render(request,'workbench/system_settings.html',{'config':config,'values':config.values if config else {},'assistant':assistant_settings(),
         'issue':issue,'backup_result':backup_result,'nav':'system_settings','database':str(settings.DATABASES['default']['NAME'])},status=400 if issue else 200)
 
 

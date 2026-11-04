@@ -2,6 +2,7 @@
 (() => {
   const root = document.querySelector('.quotation');
   const searchForm = document.querySelector('#quote-search-form');
+  const allSearchForm = document.querySelector('#quote-all-search-form');
   if (!root || !searchForm) return;
   const feedback = document.querySelector('#quote-operation-feedback');
   const searchFeedback = document.querySelector('#quote-search-feedback');
@@ -107,6 +108,7 @@
       const data = new FormData();
       data.set('csrfmiddlewaretoken', document.querySelector('#quote-lines-form input[name=csrfmiddlewaretoken]').value);
       data.set('action', action);
+      if (action.startsWith('remove:')) data.set('confirm_remove', 'yes');
       if (revision) data.set('revision_id', revision);
       const result = await post(data);
       if (result.lines_html) document.querySelector('#quote-lines').innerHTML = result.lines_html;
@@ -127,11 +129,28 @@
     } else if (form.id === 'quote-lines-form') {
       event.preventDefault();
       if (locked) return;
-      const action = event.submitter?.value || 'save';
-      if (action.startsWith('remove:')) enqueue(() => mutate(action)).catch(failure);
-      else { dirty = true; enqueue(saveDirty).catch(failure); }
+      dirty = true;
+      enqueue(saveDirty).catch(failure);
     }
   });
+  // Enter saves the quantity and moves down the bill; it never reaches a row action.
+  root.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.matches('#quote-lines-form .quote-quantity')) return;
+    event.preventDefault();
+    if (locked || event.isComposing) return;
+    enqueue(saveDirty).catch(failure);
+    const inputs = Array.from(document.querySelectorAll('#quote-lines-form .quote-quantity'));
+    const next = inputs[inputs.indexOf(event.target) + 1];
+    if (next) { next.focus(); next.select(); }
+  });
+  function askRemoval(button, asking) {
+    const actions = button.closest('.row-actions');
+    const ask = actions.querySelector('.quote-delete');
+    const confirmation = actions.querySelector('.quote-delete-confirm');
+    ask.hidden = asking;
+    confirmation.hidden = !asking;
+    (asking ? confirmation.querySelector('.quote-delete-no') : ask).focus();
+  }
   root.addEventListener('dblclick', event => {
     if (locked || event.target.closest('a,button,summary,details,input,select')) return;
     const row = event.target.closest('.quote-search-row');
@@ -144,7 +163,13 @@
       loadSearch(new URL(page.href).searchParams);
       return;
     }
-    const link = event.target.closest('a[href*="?replace="]');
+    if (event.target.matches('.quote-delete')) { if (!locked) askRemoval(event.target, true); return; }
+    if (event.target.matches('.quote-delete-no')) { askRemoval(event.target, false); return; }
+    if (event.target.matches('.quote-delete-yes')) {
+      if (!locked) enqueue(() => mutate('remove:' + event.target.dataset.line)).catch(failure);
+      return;
+    }
+    const link = event.target.closest('a[href*="replace="]');
     if (!link) return;
     event.preventDefault();
     if (!locked) enqueue(async () => { await saveDirty(); window.location.assign(link.href); }).catch(failure);
@@ -168,6 +193,19 @@
       if (error.name !== 'AbortError') searchFeedback.textContent = error instanceof TypeError ? '连接中断，搜索未完成，请恢复连接后重试。' : error.message;
     }
   }
+  // The main search uses the full Excel index inside this quotation page.
+  // Save pending quantity edits before rendering inline choices.
+  if (allSearchForm) allSearchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (locked) return;
+    enqueue(async () => {
+      await saveDirty();
+      const destination = new URL(allSearchForm.action, window.location.href);
+      destination.search = new URLSearchParams(new FormData(allSearchForm)).toString();
+      destination.hash = 'quote-excel-results';
+      window.location.assign(destination.toString());
+    }).catch(failure);
+  });
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
     loadSearch(new URLSearchParams(new FormData(searchForm)));

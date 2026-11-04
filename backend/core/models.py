@@ -278,7 +278,8 @@ class ReviewDecision(SnapshotModel):
 class PricePublication(SnapshotModel):
     price = models.OneToOneField(PriceRevision, on_delete=models.PROTECT, related_name='publication')
     review_1 = models.ForeignKey(ReviewDecision, on_delete=models.PROTECT, related_name='first_publications')
-    review_2 = models.ForeignKey(ReviewDecision, on_delete=models.PROTECT, related_name='second_publications')
+    # Empty for a single confirmation: one person other than the submitter confirms and publishes.
+    review_2 = models.ForeignKey(ReviewDecision, on_delete=models.PROTECT, related_name='second_publications', null=True, blank=True)
     arbitration = models.ForeignKey(ReviewDecision, on_delete=models.PROTECT, null=True, blank=True)
     approver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     approved_scope = models.JSONField(validators=[json_object])
@@ -290,11 +291,16 @@ class PricePublication(SnapshotModel):
         constraints = [models.CheckConstraint(condition=~Q(review_1=F('review_2')), name='publication_distinct_reviews')]
 
     def clean(self):
-        if not all([self.price_id, self.approver_id, self.review_1_id, self.review_2_id, self.authority_evidence_id]):
+        if not all([self.price_id, self.approver_id, self.review_1_id, self.authority_evidence_id]):
             return  # Required field validation reports missing references.
         blockers = publication_blockers(self.price, self.approver)
         if self.approved_snapshot_sha256 != self.price.snapshot_sha256:
             blockers.append('snapshot_changed')
+        if not self.review_2_id:
+            blockers.extend(single_confirmation_blockers(self))
+            if blockers:
+                raise ValidationError(blockers)
+            return
         reviews = [self.review_1, self.review_2]
         if any(r.price_id != self.price_id or r.outcome != 'accept' for r in reviews):
             blockers.append('reviews_not_accepted_for_this_revision')
@@ -315,6 +321,30 @@ class PricePublication(SnapshotModel):
             actor, prefix='authority_evidence', source_prefix='authority_source'))
         if blockers:
             raise ValidationError(blockers)
+
+
+def single_confirmation_blockers(publication):
+    """One confirmation: the approver made the accepting decision, and is not the submitter."""
+    blockers = []
+    scope = publication.approved_scope or {}
+    review = publication.review_1
+    if scope.get('confirmation') != 'single':
+        blockers.append('second_review_required')
+    if review.price_id != publication.price_id or review.outcome != 'accept' or review.slot != 'review_1':
+        blockers.append('confirmation_not_accepted_for_this_revision')
+    if review.reviewer_id != publication.approver_id:
+        blockers.append('confirmer_must_publish')
+    if not scope.get('submitted_by') or scope.get('submitted_by') == str(publication.approver_id):
+        blockers.append('confirmer_must_not_be_submitter')
+    if not scope.get('description'):
+        blockers.append('approved_use_scope_required')
+    from .publication_policy import evidence_use_blockers, fresh_actor
+    actor = fresh_actor(publication.approver)
+    if not can_view_evidence(actor, publication.authority_evidence):
+        blockers.append('authority_source_permission_required')
+    blockers.extend(evidence_use_blockers(publication.authority_evidence_id, publication.price.line.contract_id,
+        actor, prefix='authority_evidence', source_prefix='authority_source'))
+    return blockers
 
 
 def publication_blockers(price, actor=None):
@@ -1127,3 +1157,28 @@ class BusinessAction(SnapshotModel):
     def clean(self):
         if self.payload_sha256!=canonical_digest(self.payload):raise ValidationError('业务操作快照不一致')
         if len(self.reason.strip())<8:raise ValidationError('需填写可追溯业务说明')
+
+
+class AssistantTurn(models.Model):
+    """One question to the AI assistant and the call log of how it was answered."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    conversation = models.UUIDField(db_index=True)
+    question = models.TextField()
+    answer = models.TextField(blank=True)
+    # records, choices, files, calculations, unverified numbers, follow-up questions
+    result = models.JSONField(default=dict, blank=True)
+    # each model step and tool call: name, arguments, result size, and the result when logging is on
+    steps = models.JSONField(default=list, blank=True)
+    model = models.CharField(max_length=150, blank=True)
+    endpoint = models.CharField(max_length=500, blank=True)
+    data_scope = models.CharField(max_length=20, blank=True)
+    sent_chars = models.PositiveIntegerField(default=0)
+    usage = models.JSONField(default=dict, blank=True)
+    elapsed_seconds = models.FloatField(default=0)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['owner', '-created_at'])]

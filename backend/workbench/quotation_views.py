@@ -63,7 +63,7 @@ def detail(request,quote_id):
         try:
             action=request.POST.get('action')
             lines=list(quote.lines.all())
-            allowed(request.POST,['action','version','revision_id',*[name+str(l.id) for l in lines for name in ['qty_','discipline_']]])
+            allowed(request.POST,['action','version','revision_id','confirm_remove',*[name+str(l.id) for l in lines for name in ['qty_','discipline_']]])
             if action=='save':
                 allowed(request.POST,['action','version',*[name+str(l.id) for l in lines for name in ['qty_','discipline_']]])
                 edits={str(l.id):{'quantity':request.POST.get('qty_'+str(l.id),''),
@@ -76,8 +76,10 @@ def detail(request,quote_id):
                 focus_id=str(line.id);reference_action=True
                 notice='该历史子目已经加入当前报价单，已定位已有行。' if getattr(line,'quote_duplicate',False) else f'已追加第{quote.lines.count()}行，原有报价行保留。请输入本次工程量。'
             elif action and action.startswith('remove:'):
+                # An old open page may still submit this action from the Enter key.
+                if request.POST.get('confirm_remove')!='yes':quotes.fail('删除子目需要点击“删除”并确认，本次未删除。')
                 quotes.remove(request.user,quote_id,request.POST.get('version'),action.split(':',1)[1])
-                notice='子目已移除，汇总已更新；历史价格和证据未修改。'
+                notice='子目已移除，汇总已更新；可在“版本记录”中恢复，历史价格和证据未修改。'
             else:quotes.fail('请选择保存或移除子目。')
             if not ajax:
                 messages.success(request,notice)
@@ -99,7 +101,49 @@ def detail(request,quote_id):
             row['attempted_quantity']=request.POST.get('qty_'+str(row['line'].id),row['quantity_input'])
     context={'nav':'quotations','quote':quote,'result':result,'disciplines':DISCIPLINES,'issue':issue,'pricing':quotes.pricing_summary(quote,result)}
     if request.GET.get('q','').strip() or request.GET.get('profession'):context.update(search_context(request,quote))
+    if request.method=='GET' and request.GET.get('excel_search')=='1':
+        context.update(excel_search_context(request,quote))
     return render(request,'workbench/quote_detail.html',context,status=400 if issue else 200)
+
+
+def excel_search_context(request, quote):
+    """Render the existing Excel price index inside this quote, not a separate library.
+
+    Each visible price can be intentionally referenced using the existing
+    reference_candidates POST endpoint. No OCR, publication or source writes.
+    """
+    import uuid
+    from django.core.paginator import Paginator
+    from backend.ingestion.unified_prices import unified_queryset
+    from .unified_price_views import READ_PERMS, pricing_block
+
+    params = {
+        'q': request.GET.get('excel_q', '').strip()[:200],
+        'spec': request.GET.get('excel_spec', '').strip()[:200],
+        'project': request.GET.get('excel_project', '').strip()[:200],
+        'unit': request.GET.get('excel_unit', '').strip()[:80],
+    }
+    if not request.user.has_perms(READ_PERMS):
+        return {'excel_search_executed': True, 'excel_issue': '当前账号没有历史价格来源查询权限。',
+                'excel_filters': params}
+    # Default query excludes legacy PDF candidates; no user-controlled kind or
+    # include_pdf input is read from this route.
+    qs = unified_queryset(params, allowed_pdf=[])
+    page = Paginator(qs, 20).get_page(request.GET.get('excel_page'))
+    rows = []
+    for row in page.object_list:
+        row = {**row, 'item_id': str(uuid.UUID(row['item_id']))}
+        row['blocked'] = pricing_block(row)
+        rows.append(row)
+    page.object_list = rows
+    query = request.GET.copy()
+    def page_url(number):
+        query['excel_page'] = str(number)
+        return request.path + '?' + query.urlencode() + '#quote-excel-results'
+    return {'excel_search_executed': True, 'excel_filters': params, 'excel_page': page,
+            'excel_request_key': str(uuid.uuid4()),
+            'excel_previous_url': page_url(page.previous_page_number()) if page.has_previous() else None,
+            'excel_next_url': page_url(page.next_page_number()) if page.has_next() else None}
 
 
 def search_context(request,quote):
@@ -113,19 +157,25 @@ def search_context(request,quote):
     except IngestionError as exc:issue=message(exc)
     pdf_rows=[]
     pdf_notice=''
+    formal={'has_next':False}
+    formal_offset=0
     try:
         # Separate formal PDF publications from the legacy Excel index.
         # No Machine Catalog candidates are imported into this search.
-        pdf_data=quotes.published_pdf_search(request.user,query,profession,limit=50,offset=0) if query.strip() else {'rows':[]}
-        pdf_rows=pdf_data['rows']
+        formal_offset=max(int(request.GET.get('formal_offset','0')),0)
+        if query.strip():formal=quotes.published_pdf_search(request.user,query,profession,limit=50,offset=formal_offset)
+        pdf_rows=formal.get('rows',[])
     except (IngestionError,ValueError):
         pdf_notice='正式PDF发布价格暂不可查询；未使用机器候选替代。'
     urls={}
-    for key,enabled in [('next',page['has_next']),('previous',page['offset']>0)]: 
-        if enabled:
-            params={'q':query,'profession':profession,'offset':page[key+'_offset']}
-            if request.GET.get('replace'):params['replace']=request.GET['replace']
-            urls[key+'_url']=request.path+'?'+urlencode(params)+'#quote-search'
+    def page_url(offset,formal_position):
+        params={'q':query,'profession':profession,'offset':offset,'formal_offset':formal_position}
+        if request.GET.get('replace'):params['replace']=request.GET['replace']
+        return request.path+'?'+urlencode(params)+'#quote-search'
+    for key,enabled in [('next',page['has_next']),('previous',page['offset']>0)]:
+        if enabled:urls[key+'_url']=page_url(page[key+'_offset'],formal_offset)
+    if formal['has_next']:urls['formal_next_url']=page_url(page['offset'],formal_offset+50)
+    if formal_offset:urls['formal_previous_url']=page_url(page['offset'],max(formal_offset-50,0))
     return {'quote':quote,**page,**urls,'search_issue':issue,'q':query,
             'pdf_rows':pdf_rows,'pdf_notice':pdf_notice,
             'profession':profession,'search_executed':True}

@@ -1,0 +1,35 @@
+{% extends 'workbench/base.html' %}{% load assistant_text %}{% block title %}AI 助手{% endblock %}{% block breadcrumb %}AI 助手{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>AI 造价助手</h1><p>直接用业务语言提问。AI 会自己查历史价格、统计、原件、合同、供应商和审核状态，给出结论、数据和出处；推荐的价格可以勾选后直接生成报价。</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:assistant' %}">新对话</a></div></div>
+<div class="assistant-layout">
+<aside class="assistant-history panel"><div class="panel-body"><h2 class="small">最近对话</h2><ul class="link-list">{% for c in conversations %}<li><a href="{% url 'workbench:assistant_conversation' c.id %}" {% if c.id == conversation %}aria-current="page" class="active"{% endif %}>{{ c.title|default:'（无标题）' }}</a><span class="small muted"> {{ c.last|date:'m-d H:i' }}</span></li>{% empty %}<li class="muted small">还没有对话</li>{% endfor %}</ul></div></aside>
+<div class="assistant-main">
+{% for t in turns %}<section class="panel assistant-turn" id="turn-{{ t.pk }}"><div class="panel-body">
+<p class="qa-question"><strong>问：</strong>{{ t.question }}</p>
+{% if t.error %}<div class="notice warning" role="alert">本次没有得到回答：{{ t.error }}</div>{% else %}
+<div class="assistant-answer">{{ t.answer|answer_html }}</div>
+{% if t.result.unverified %}<p class="small amber">以下数字在查到的数据和复算结果中找不到，请核实后使用：{{ t.result.unverified|join:'、' }}</p>{% endif %}
+{% if t.result.invented_ids %}<p class="small amber">回答提到了查询结果中不存在的记录编号，已忽略：{{ t.result.invented_ids|join:'、' }}</p>{% endif %}
+{% if t.result.calculations %}<p class="small">算式复核：{% for c in t.result.calculations %}<span class="mono">{{ c.expression }} = {{ c.result }}</span>{% if c.ok %} ✓{% elif c.ok is None %}（{{ c.note }}）{% else %} <span class="amber">✗ {{ c.note }}</span>{% endif %}{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
+{% if t.result.choices or t.result.rows %}<form method="post" action="{% url 'workbench:assistant_to_quote' t.pk %}" class="assistant-quote">{% csrf_token %}
+<h3>{% if t.result.choices %}推荐价格（每项已勾选首选，其余为备选；可改选后生成报价）{% else %}引用的价格记录{% endif %}</h3>
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>选用</th><th>清单项</th><th>历史项目 / 规格</th><th>单价</th><th>工程量</th><th>来源</th><th>说明</th></tr></thead><tbody>
+{% for c in t.result.choices %}<tr><td><input type="checkbox" name="selection" value="{{ c.id }}" {% if c.first %}checked{% endif %} aria-label="选用 {{ c.row.item }}"></td><td>{{ c.work_item }}</td><td><strong>{{ c.row.item }}</strong><span class="row-meta">{{ c.row.spec|truncatechars:60 }}</span></td>
+<td class="num">{{ c.row.rate }} 元/{{ c.row.unit }}</td><td><input name="qty-{{ c.id }}" value="{{ c.quantity }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td>
+<td><a href="{% url 'workbench:assistant_record' c.id %}">{{ c.row.file|truncatechars:28 }}</a><span class="row-meta">{{ c.row.year }} · {{ c.row.approval }}</span></td><td class="small">{{ c.reason }}</td></tr>{% endfor %}
+{% if not t.result.choices %}{% for r in t.result.rows %}<tr><td>{% if r.source != 'PDF识别' %}<input type="checkbox" name="selection" value="{{ r.id }}" aria-label="选用 {{ r.item }}">{% endif %}</td><td></td><td><strong>{{ r.item }}</strong><span class="row-meta">{{ r.spec|truncatechars:60 }}</span></td>
+<td class="num">{{ r.rate }} 元/{{ r.unit }}</td><td><input name="qty-{{ r.id }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td><td><a href="{% url 'workbench:assistant_record' r.id %}">{{ r.file|truncatechars:28 }}</a><span class="row-meta">{{ r.year }} · {{ r.approval }}</span></td><td class="small">{{ r.project|truncatechars:30 }}</td></tr>{% endfor %}{% endif %}
+</tbody></table></div>
+<div class="filters"><label>加入<select name="quote"><option value="new">新建报价</option>{% for q in quotes %}<option value="{{ q.pk }}">{{ q.name|truncatechars:40 }}</option>{% endfor %}</select></label><label>新报价名称<input name="name" maxlength="200" value="{{ t.question|truncatechars:50 }}"></label>
+<button class="button primary">生成报价</button></div><p class="small muted">加入报价的价格标注“人工参考，未批准”，工程量可在报价中继续修改，之后可导出报价书。</p></form>{% endif %}
+{% if t.result.files or t.result.files_read %}<p class="small">读取的原件：{% for f in t.result.files_read %}<span class="mono">{{ f }}</span>{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
+{% if t.result.follow_ups %}<div class="chips">{% for f in t.result.follow_ups %}<button type="button" class="chip" data-fill="question" data-text="{{ f }}">{{ f }}</button>{% endfor %}</div>{% endif %}
+{% endif %}
+<details class="assistant-steps"><summary class="small muted">AI 查了什么（{{ t.steps|length }} 次调用 · {{ t.elapsed_seconds }} 秒 · {{ t.model }}）</summary><ol class="small">{% for s in t.steps %}<li><span class="mono">{{ s.tool }}</span> {{ s.args }}{% if s.note %} — {{ s.note }}{% endif %}{% if not s.ok %} <span class="amber">未成功</span>{% endif %} <span class="muted">{{ s.chars }} 字 · {{ s.seconds }} 秒</span></li>{% empty %}<li>没有调用工具</li>{% endfor %}</ol><p class="small muted">发送给模型约 {{ t.sent_chars }} 字符（{{ t.data_scope }}）。</p></details>
+</div></section>{% endfor %}
+<section class="panel"><div class="panel-body">{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
+<form method="post" data-busy="AI 正在查资料和分析，通常需要 30–120 秒…">{% csrf_token %}<label for="question" class="sr-only">问题</label>
+<textarea id="question" name="question" rows="3" minlength="2" maxlength="2000" required placeholder="例如：石膏板吊顶近三年的历史单价是多少？不同项目差别大吗？">{{ question }}</textarea>
+<div class="ask-row"><span class="small muted">问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button primary">{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
+{% if not turns %}<div class="chips">{% for e in examples %}<button type="button" class="chip" data-fill="question" data-text="{{ e }}">{{ e|truncatechars:34 }}</button>{% endfor %}</div>{% endif %}
+</div></section></div></div>{% endblock %}

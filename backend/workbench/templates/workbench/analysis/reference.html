@@ -1,4 +1,4 @@
-{% extends 'workbench/base.html' %}{% block title %}智能造价参考{% endblock %}{% block breadcrumb %}智能分析{% endblock %}{% block content %}
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}智能造价参考{% endblock %}{% block breadcrumb %}智能分析{% endblock %}{% block content %}
 <div class="page-heading"><div><h1>智能造价参考</h1><p>描述工程内容，系统识别工程类型、施工内容、面积与位置，检索相似历史工程并给出有原件依据的价格参考。样本不足时会明确说明，不生成无依据单价。</p></div></div>
 {% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
 <div class="grid-2 analysis-layout">
@@ -9,11 +9,11 @@
 <details class="option-panel"{% if values.override_filters == 'yes' or values.project or values.building or values.unit or values.stage or values.category or values.year_from %} open{% endif %}><summary>限定检索条件（可选）</summary>
 <div class="form-grid"><label class="wide">核心工程关键词<input name="query" value="{{ values.query }}" placeholder="留空则使用完整需求做语义检索"></label><label>项目<input name="project" value="{{ values.project }}"></label><label>楼栋<input name="building" value="{{ values.building }}" placeholder="如 A座"></label><label>年份起<input name="year_from" value="{{ values.year_from }}" pattern="20[0-9]{2}" placeholder="2024"></label><label>年份止<input name="year_to" value="{{ values.year_to }}" pattern="20[0-9]{2}" placeholder="2026"></label><label>计量单位<input name="unit" value="{{ values.unit }}" placeholder="如 m²"></label><label>价格阶段<input name="stage" value="{{ values.stage }}" placeholder="如 结算"></label><label>材料/工程类别<input name="category" value="{{ values.category }}"></label></div>
 <label class="mt"><input type="checkbox" name="override_filters" value="yes" {% if values.override_filters == 'yes' %}checked{% endif %}>仅按上述条件检索（空白表示不限，覆盖系统识别的条件）</label></details>
-<details class="option-panel"><summary>远程大模型辅助（需授权）</summary><p class="small muted">默认在本机完成需求解析与语义检索，不外发任何数据。勾选后，本次需求文本及最多12条候选的名称、规格、单位、阶段将发送至 deepseek-v4.1-flash 用于理解与排序；不发送合同原件、供应商、单价、合价或文件路径。价格与计算始终来自原始记录。</p><label><input type="checkbox" name="remote_authorized" value="yes">本人有权授权本次远程调用</label></details>
+<details class="option-panel" open><summary>大模型深度分析</summary><p class="small muted">默认使用大模型：工程需求和相关历史价格资料（单价、项目、供应商、原表位置）将发送至 deepseek-v4.1-flash，由它拆解需求、判断可比性、建议取价并撰写报告。金额由系统计算，模型写出的数字会与原始价格核对。取消勾选则只在本机分析。</p><label><input type="checkbox" name="remote_authorized" value="yes" checked>使用大模型深度分析</label></details>
 <div class="ask-row"><span class="small muted">首次分析需建立本机语义缓存，可能需要稍长时间。</span><button class="button primary large">生成造价参考分析</button></div>
 </form></section>
 <section class="panel"><div class="panel-heading"><div><h2>我的分析报告</h2><p>已保存，可重开与导出</p></div><span class="count-tag">{{ reports|length }}</span></div><div class="panel-body">
-{% if reports %}<ul class="list-rows">{% for report in reports %}<li><div class="row-main"><a href="{% url 'workbench:analysis_report' report.pk %}">{{ report.requirement|truncatechars:70 }}</a><span class="row-meta">{{ report.created_at|date:'Y-m-d H:i' }}</span></div></li>{% endfor %}</ul>
+{% if reports %}<ul class="list-rows">{% for report in reports %}<li><div class="row-main"><a href="{% url 'workbench:analysis_report' report.pk %}">{{ report.requirement|truncatechars:70 }}</a>{% if report|report_outdated %} <span class="tag tag-warn">已过期</span>{% endif %}<span class="row-meta">{{ report.created_at|date:'Y-m-d H:i' }}</span></div></li>{% endfor %}</ul>
 {% else %}<div class="empty"><h3>尚无分析报告</h3><p>在左侧描述工程后生成，报告包含历史案例、规格与工艺差异、参考价格、风险与原件依据。</p></div>{% endif %}
 </div></section></div>
 <section class="panel"><div class="panel-body"><div class="grid-3 howto"><div><h3>1 · 识别需求</h3><p class="small muted">提取工程类型、施工内容、面积、楼栋与年份；缺失信息会列出待补充。</p></div><div><h3>2 · 检索可比案例</h3><p class="small muted">本地BGE语义匹配与关键词结合，按单位、规格、阶段、税费口径分组比较。</p></div><div><h3>3 · 有据的参考价格</h3><p class="small muted">只有同口径样本足够时给出区间与中位数；每条价格可追溯到合同文件、工作表与行号。</p></div></div></div></section>

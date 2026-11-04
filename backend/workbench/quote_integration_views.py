@@ -29,8 +29,20 @@ def candidates(request,quote_id):
             records.append(record)
         quotes.reference_candidates(request.user,quote_id,request.POST.get('version'),records,
             request.POST.get('request_key'),request.POST.get('reference_ack')=='yes',replace_line=request.POST.get('replace') or None)
-        messages.success(request,'已按人工参考组价保存来源。请填写本次工程量；这不是已批准历史单价引用。')
-        return redirect('workbench:quote_detail',quote_id=quote_id)
+        messages.success(request,'已保存来源并标记为“人工参考，未批准”。请核对本次工程量；这不是已批准历史单价引用。')
+        response=redirect('workbench:quote_detail',quote_id=quote_id)
+        replaced=request.POST.get('replace')
+        focused = replaced
+        if not focused and request.POST.get('single_selection'):
+            # Per-row quote selection should return to the adopted line just
+            # like the narrow approved-price '引用' workflow.
+            identity = 'REFERENCE:' + selections[0]
+            line = next((line for line in quotes.owned(request.user, quote_id).lines.all()
+                         if line.reference_snapshot.get('candidate_id') == identity), None)
+            if line:
+                focused = str(line.id)
+        if focused:response['Location']+='?focus='+focused+'#quote-line-'+focused
+        return response
     except (IngestionError,ValidationError,ValueError,TypeError) as exc:
         return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
@@ -68,11 +80,26 @@ def history(request,quote_id):
     try:
         quote=quotes.owned(request.user,quote_id)
         events=AuditEvent.objects.filter(entity_id=quote.pk,entity_type='QuoteDraft',actor=request.user).order_by('-created_at')
-        from backend.quotation.history import describe
+        from backend.quotation.history import describe,removed_lines
         events=list(events)
-        for event in events:event.changes=describe((event.payload or {}).get('before'),(event.payload or {}).get('after'))
+        current={str(line_id) for line_id in quote.lines.values_list('id',flat=True)}
+        for event in events:
+            event.changes=describe((event.payload or {}).get('before'),(event.payload or {}).get('after'))
+            event.removed=removed_lines(event.payload.get('before'),event.payload.get('after'),current) if event.operation=='quotation.remove' else []
         return render(request,'workbench/quote_history.html',{'quote':quote,'events':events,'nav':'quotations'})
     except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=404)
+
+
+@login_required
+@require_POST
+def restore_line(request,quote_id):
+    try:
+        line=quotes.restore_line(request.user,quote_id,request.POST.get('version'),request.POST.get('event'),request.POST.get('line'))
+        messages.success(request,'子目已恢复到原位置，工程量、单价和来源与删除前一致。')
+        response=redirect('workbench:quote_detail',quote_id=quote_id)
+        response['Location']+='?focus='+str(line.pk)+'#quote-line-'+str(line.pk)
+        return response
+    except (IngestionError,ValidationError,ValueError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
 
 @login_required

@@ -47,6 +47,7 @@ def confirmed_pdf_prices(actor,query='',limit=100,revision_ids=None,offset=0):
         link=current_link(price.primary_evidence.occurrence_id)
         if not link or link.state!='confirmed' or link.contract_id!=contract.pk:continue
         if price.snapshot_sha256!=canonical_digest(price.source_snapshot) or price.snapshot_sha256!=publication.approved_snapshot_sha256:continue
+        if publication.review_2_id is None:continue  # PDF prices keep two independent reviews.
         if not (publication.review_1.outcome=='accept' and publication.review_2.outcome=='accept'
             and publication.review_1.reviewer_id!=publication.review_2.reviewer_id
             and publication.approver_id not in (publication.review_1.reviewer_id,publication.review_2.reviewer_id)):

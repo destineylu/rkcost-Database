@@ -1,6 +1,7 @@
 """Direct historical unit-price references. All monetary arithmetic stays here."""
 import copy
 import uuid
+from datetime import timedelta
 from decimal import Decimal, localcontext, ROUND_HALF_UP
 from django.conf import settings
 from django.db import transaction
@@ -8,6 +9,7 @@ from django.db.models import F
 from django.utils import timezone
 from backend.catalog.policy import fresh_actor
 from backend.ingestion.storage import IngestionError
+from backend.ingestion.unified_prices import canonical_unit
 from backend.pricing.history_query import confirmed_records, query_terms
 from backend.pricing.mapping import decimal_capacity
 from backend.core.models import AuditEvent
@@ -17,6 +19,7 @@ LABELS = dict(DISCIPLINES)
 STAGES = {'contract_attachment_candidate': '合同清单附件原始价格（候选归属）',
     'contract': '合同价', 'settlement': '结算价', 'submitted': '送审价', 'approved': '认定价'}
 EMPTY = '暂无可直接引用的已确认历史价格'
+REFERENCE_LABEL = '人工参考，未批准'
 
 
 def fail(message):
@@ -111,9 +114,10 @@ def pdf_reference_data(record):
 def published_pdf_search(actor,query='',profession='',limit=50,offset=0):
     from backend.workbench.pdf_confirmed_history import confirmed_pdf_prices
     from backend.pricing.contract_release import confirmed_native_prices
-    rows=confirmed_pdf_prices(actor,query,limit=limit,offset=offset)
+    # Two stores and a profession derived per record: page only after all are merged and filtered.
+    rows=confirmed_pdf_prices(actor,query,limit=1000)
     out=[]
-    native=confirmed_native_prices(actor,query,limit=limit,offset=offset)
+    native=confirmed_native_prices(actor,query,limit=1000)
     for record in rows['records']+native['records']:
         data=pdf_reference_data(record)
         classification=discipline_pdf(data)
@@ -121,8 +125,7 @@ def published_pdf_search(actor,query='',profession='',limit=50,offset=0):
         out.append({**data,'discipline':classification,
                     'discipline_label':LABELS[classification],
                     'revision_id':('FORMAL:' if record.get('source_kind')=='NATIVE' else 'PDF:')+record['price_revision_id']})
-    return {'rows':out,'matched_count':rows.get('matched_count',0)+native.get('matched_count',0),
-            'has_next':rows.get('matched_count',0)+native.get('matched_count',0)>offset+limit}
+    return {'rows':out[offset:offset+limit],'matched_count':len(out),'has_next':len(out)>offset+limit}
 
 
 def discipline_pdf(record):
@@ -315,12 +318,13 @@ def reference(actor, quote_id, revision_id, version, replace_line=None, preserve
         fail('本版单张草稿最多150条，请拆分报价。')
     if replace_line:
         # A changed measurement unit invalidates the old quantity.
+        same_unit=canonical_unit(line.reference_snapshot['unit'])==canonical_unit(data['unit'])
         if preserve_bill:
-            if line.reference_snapshot['unit']!=data['unit']:fail('正式价格单位与本次清单不符，不自动换算。')
+            if not same_unit:fail('正式价格单位与本次清单不符，不自动换算。')
             data['adopted_historical_description']={'name':data['name'],'specification':data['specification']}
             for key in ('name','specification','boq_evidence'):
                 if key in line.reference_snapshot:data[key]=copy.deepcopy(line.reference_snapshot[key])
-        if line.reference_snapshot['unit']!=data['unit']: line.quantity=None
+        if not same_unit: line.quantity=None
         line.reference_id=None if is_pdf else record['revision_id']
         line.pdf_reference_id=record['revision_id'] if is_pdf else None
         line.reference_snapshot=data
@@ -362,6 +366,37 @@ def remove(actor, quote_id, version, line_id):
     if not count: fail('子目不属于本报价或已经移除。')
     audit_quote(quote,'remove',before)
     return quote
+
+
+@transaction.atomic
+def restore_line(actor, quote_id, version, event_id, line_id):
+    """Put a removed line back, unchanged and in place, from the receipt of its removal."""
+    quote=lock_quote(actor,quote_id,version)
+    before=quote_state(quote,version=quote.version-1)
+    line_id=str(uuid.UUID(str(line_id)))
+    event=AuditEvent.objects.filter(pk=event_id,entity_type='QuoteDraft',entity_id=quote.id,
+        operation='quotation.remove').first()
+    saved=(event.payload.get('before') or {}).get('lines',[]) if event else []
+    position=next((i for i,item in enumerate(saved) if item['id']==line_id),None)
+    if position is None:fail('版本记录中没有这条已删除子目。')
+    if quote.lines.filter(pk=line_id).exists():fail('该子目已在报价中，无需恢复。')
+    if quote.lines.count()>=150:fail('一份报价最多150条，请拆分工程。')
+    item=saved[position]
+    candidate=item['reference_snapshot'].get('candidate_id')
+    if candidate and any(row.reference_snapshot.get('candidate_id')==candidate for row in quote.lines.all()):
+        fail('相同的历史子目已在报价中，请使用已有报价行。')
+    line=QuoteLine.objects.create(id=line_id,quote=quote,
+        origin='history' if item['reference_id'] or item['pdf_reference_id'] else 'manual',
+        reference_id=item['reference_id'],pdf_reference_id=item['pdf_reference_id'],
+        reference_snapshot=item['reference_snapshot'],quantity=item['quantity'],discipline=item['discipline'])
+    # Lines are shown in creation order, so the restored one takes a time next to its old neighbour.
+    others=quote.lines.exclude(pk=line.pk)
+    earlier=others.filter(pk__in=[row['id'] for row in saved[:position]]).order_by('-created_at','-id').first()
+    tick=timedelta(microseconds=1)
+    if earlier:QuoteLine.objects.filter(pk=line.pk).update(created_at=earlier.created_at+tick)
+    elif others.exists():QuoteLine.objects.filter(pk=line.pk).update(created_at=others.order_by('created_at','id').first().created_at-tick)
+    audit_quote(quote,'restore',before,restored_from_event=str(event.pk),restored_line=line_id)
+    return line
 
 
 def decimal_text(value):
@@ -443,14 +478,15 @@ def reference_candidates(actor,quote_id,version,records,request_key,acknowledged
     for identity,row,record in prepared:
         snapshot={'candidate_id':identity,'source_type':'MANUAL_REFERENCE','status':'USER_SELECTED_REFERENCE_UNAPPROVED',
             'name':row['name'],'specification':row['specification'],'unit':row['unit'],'unit_price':row['unit_price'],
-            'project_name':record['project'],'stage_label':'人工参考组价；不是已批准历史引用',
+            'project_name':record['project'],'stage_label':REFERENCE_LABEL,
             'source_file':record['path'],'reference_evidence':copy.deepcopy(record),'quote_notes':''}
         if target:
-            if target.reference_snapshot['unit']!=row['unit']:fail('单位与当前清单不同，请先人工核对并编辑清单，系统不自动换算。')
+            # m2, ㎡ and 平方米 are one unit; anything else is a conversion the system never makes.
+            if canonical_unit(target.reference_snapshot['unit'])!=canonical_unit(row['unit']):fail('单位与当前清单不同，请先人工核对并编辑清单，系统不自动换算。')
             prior_snapshot=copy.deepcopy(target.reference_snapshot)
             prior_snapshot.update(unit_price=row['unit_price'],reference_evidence=copy.deepcopy(record),
                 status='USER_SELECTED_REFERENCE_UNAPPROVED',source_type='MANUAL_REFERENCE',
-                stage_label='人工参考组价；不是已批准历史引用')
+                stage_label=REFERENCE_LABEL)
             target.reference_snapshot=prior_snapshot;target.save(update_fields=['reference_snapshot'])
         else:
             QuoteLine.objects.create(quote=quote,origin='manual',reference_snapshot=snapshot,quantity=None,discipline='other')

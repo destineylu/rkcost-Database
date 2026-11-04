@@ -6,7 +6,7 @@
 <div class="stepper">
 <div class="{% if stages.agreements.total %}step-done{% else %}step-now{% endif %}"><span class="step-no">1</span><strong>协议资料</strong><span class="step-count">{{ stages.agreements.total }}</span><p>其中{{ stages.agreements.with_price }}份含价格清单</p></div>
 <div class="{% if stages.contracts %}step-done{% else %}step-now{% endif %}"><span class="step-no">2</span><strong>协议确权</strong><span class="step-count">{{ stages.contracts }}</span><p>已确认身份与适用口径</p></div>
-<div class="{% if stages.contracts %}step-now{% endif %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次双审发布</p></div>
+<div class="{% if stages.contracts %}step-now{% endif %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次一人确认发布</p></div>
 <div><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>实际完工量独立录入</p></div>
 <div><span class="step-no">5</span><strong>结算复核</strong><span class="step-count">{{ stages.drafts }}</span><p>自动计价、独立复核</p></div>
 <div class="{% if stages.approved %}step-done{% endif %}"><span class="step-no">6</span><strong>批准归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p></div>

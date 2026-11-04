@@ -10,9 +10,19 @@
 {% if dimensions %}<div class="grid-4">{% for d in dimensions %}<section class="panel"><div class="panel-heading"><h2>{{ d.label }}</h2></div><div class="panel-body"><ul class="bars">{% for it in d.items %}<li><span class="bar-label" title="{{ it.name }}">{% if d.label == '按价格阶段' %}{{ it.name|stage_label }}{% else %}{{ it.name }}{% endif %}</span><span class="bar"><i class="w{{ it.w }}"></i></span><span class="bar-num">{{ it.count }}</span></li>{% empty %}<li class="muted">无数据</li>{% endfor %}</ul></div></section>{% endfor %}</div>{% endif %}
 
 <section class="panel"><div class="panel-heading"><div><h2>价格指标</h2><p>同一清单文件内、同单位、同规格的记录合为一组；记录数是该文件内的行数，不是独立工程数。跨合同的税费、供料、计量口径未确认，不合并。</p></div><span class="count-tag">显示前 {{ groups|length }} 组</span></div>
-<div class="table-scroll"><table class="price-groups"><thead><tr><th>清单项目 / 规格</th><th>单位</th><th>阶段</th><th class="num">记录数</th><th class="num">最低</th><th class="num">中位数</th><th class="num">最高</th><th>可靠性</th></tr></thead><tbody>
-{% for g in groups %}<tr><td><strong>{{ g.item|default:'—' }}</strong><small>{{ g.specification|unknown_dash|truncatechars:100 }}</small></td><td>{{ g.unit|default:'—' }}</td><td>{{ g.stage|stage_label }}</td><td class="num">{{ g.count }}<small>{% if g.count > 1 and g.distinct == 1 %}价格全部相同{% else %}不同价格 {{ g.distinct }} 个{% endif %}</small></td><td class="num">{{ g.min|floatformat:2 }}</td><td class="num"><strong>{% if g.count >= 3 %}{{ g.median|floatformat:2 }}{% else %}—{% endif %}</strong></td><td class="num">{{ g.max|floatformat:2 }}</td><td>{% if g.count < 3 %}<span class="tag tag-warn">样本不足</span>{% elif g.source_sha256 %}<span class="tag tag-info">单一来源内</span>{% else %}<span class="tag tag-ok">同口径可比</span>{% endif %}{% if g.outliers %} <span class="tag tag-danger">异常值{{ g.outliers|length }}</span>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="8"><div class="empty">没有符合条件的价格记录。</div></td></tr>{% endfor %}</tbody></table></div></section>
+<div class="table-scroll"><table class="price-groups indicator-price-groups"><thead><tr><th>清单项目 / 规格</th><th>单位</th><th>阶段</th><th class="num">记录数</th><th class="num">最低价</th><th class="num">中位数</th><th class="num">最高价</th><th>来源项目 / 文件</th><th>参考状态</th><th>详情</th></tr></thead><tbody>
+{% for g in groups %}<tr>
+<td class="indicator-item-cell"><strong title="{{ g.item }}">{{ g.item|price_item_zh|default:'—' }}</strong><small title="{{ g.specification }}">{{ g.specification|unknown_dash|truncatechars:48 }}</small>{% if g.item|price_has_translation %}<details class="price-english-original"><summary>查看英文原文</summary><small>{{ g.item }}</small></details>{% endif %}</td>
+<td>{{ g.unit|price_unit_zh }}</td><td>{{ g.stage|stage_label }}</td>
+<td class="num">{{ g.count }}<small>{% if g.count > 1 and g.distinct == 1 %}价格相同{% else %}{{ g.distinct }} 种单价{% endif %}</small></td>
+<td class="num">{{ g.min|floatformat:2 }}</td>
+<td class="num"><strong>{% if g.count >= 3 %}{{ g.median|floatformat:2 }}{% else %}—{% endif %}</strong></td>
+<td class="num">{{ g.max|floatformat:2 }}</td>
+<td class="indicator-source-cell"><span title="{{ g.source_project }}">{{ g.source_project|truncatechars:28 }}</span><small title="{{ g.source_file }}">{{ g.source_file|truncatechars:36 }}</small>{% if g.source_total > 1 %}<small>共 {{ g.source_total }} 份来源文件</small>{% endif %}</td>
+<td>{% if g.source_sha256 %}<span class="tag tag-info">来源内观察</span>{% else %}<span class="tag tag-info">已核对口径组</span>{% endif %}{% if g.count < 3 %}<small class="muted">样本不足</small>{% endif %}{% if g.outliers %}<small class="source-flag">异常值 {{ g.outliers|length }} 条</small>{% endif %}<small class="muted">非批准报价结论</small></td>
+<td><a class="indicator-detail-link" href="{{ g.detail_url }}" aria-label="查看{{ g.item }}的价格来源明细">查看明细</a></td>
+</tr>
+{% empty %}<tr><td colspan="10"><div class="empty">没有符合条件的价格记录。</div></td></tr>{% endfor %}</tbody></table></div></section>
 
 <div class="grid-2">
 <section class="panel"><div class="panel-heading"><div><h2>同口径价格变化</h2><p>仅限名称、规格、单位、阶段、税费、供料、计量及范围均已确认一致的跨年份样本</p></div></div><div class="panel-body">
@@ -23,6 +33,6 @@
 {% else %}<div class="empty"><p>暂无。框架协议结算批准后，可在结算单中提交计量分母形成单方造价指标；不会以模拟数据填充。</p></div>{% endif %}</div></section>
 </div>
 
-<section class="panel"><div class="panel-heading"><div><h2>原始价格记录</h2><p>每条均可追溯至原合同文件、工作表与行号</p></div><span class="count-tag">前 {{ rows|length }} 条</span></div>
-<div class="table-scroll"><table><thead><tr><th>清单项目 / 规格</th><th>单位</th><th class="num">单价</th><th>阶段 · 年份</th><th>来源</th></tr></thead><tbody>{% for row in rows %}<tr><td><a href="{{ row.source_url }}">{{ row.item }}</a><small>{{ row.spec|truncatechars:100 }}</small></td><td>{{ row.unit_value|default:'—' }}</td><td class="num">{{ row.rate }}</td><td>{{ row.stage|stage_label }}<small>{{ row.year|default:'年份未知' }}{% if row.batch %} · {{ row.batch }}{% endif %}</small></td><td><small>{{ row.path|truncatechars:80 }}</small><small>{{ row.sheet }} · 第{{ row.row }}行</small></td></tr>{% empty %}<tr><td colspan="5"><div class="empty">无记录</div></td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>原始价格记录</h2><p>英文原件的清单名称和计量单位优先显示中文参考译名，展开可核对英文原文；所有单价及文件依据保持原值。每条均可追溯原合同文件、工作表与行号。</p></div><span class="count-tag">前 {{ rows|length }} 条</span></div>
+<div class="table-scroll"><table><thead><tr><th>清单项目 / 规格</th><th>单位</th><th class="num">单价</th><th>阶段 · 年份</th><th>来源</th></tr></thead><tbody>{% for row in rows %}<tr><td class="indicator-item-cell"><a href="{{ row.source_url }}">{{ row.item|price_item_zh }}</a>{% if row.item|price_has_translation %}<details class="price-english-original"><summary>查看英文原文</summary><small class="wrap-any">{{ row.item }}</small></details>{% endif %}<small>{{ row.spec|unknown_dash|truncatechars:100 }}</small></td><td>{{ row.unit_value|price_unit_zh }}{% if row.unit_value|price_unit_zh != row.unit_value %}<small>原单位：{{ row.unit_value }}</small>{% endif %}</td><td class="num">{{ row.rate }}</td><td>{{ row.stage|stage_label }}<small>{{ row.year|default:'年份未知' }}{% if row.batch %} · {{ row.batch }}{% endif %}</small></td><td><small>{{ row.path|truncatechars:80 }}</small><small>{{ row.sheet }} · 第{{ row.row }}行</small></td></tr>{% empty %}<tr><td colspan="5"><div class="empty">无记录</div></td></tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}

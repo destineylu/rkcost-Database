@@ -3,8 +3,11 @@ import uuid
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from backend.quotation import services as quotes
-from backend.ingestion.unified_prices import unified_queryset, canonical_unit
+from backend.ingestion.unified_prices import unified_queryset, canonical_unit, line_query
 from .services import authorize,pool,find,number
+
+# Suggestions are a short ranked list per line; every other match stays one click away.
+SUGGESTIONS=10
 
 def suggest(actor,quote_id,allowed_pdf=None):
     authorize(actor);quote=quotes.owned(actor,quote_id)
@@ -12,7 +15,7 @@ def suggest(actor,quote_id,allowed_pdf=None):
     for line in quote.lines.order_by('created_at','id'):
         data=line.reference_snapshot;unit=data.get('unit','')
         matched,meta=find(actor,(data.get('name','')+' '+data.get('specification',''))[:500],{},allowed_pdf,
-            rows=[r for r in corpus if canonical_unit(r['unit_value'])==canonical_unit(unit)],use_model=False,limit=5)
+            rows=[r for r in corpus if canonical_unit(r['unit_value'])==canonical_unit(unit)],use_model=False,limit=SUGGESTIONS)
         flags=[];current=number(data.get('unit_price'))
         if current is None:flags.append('缺有效正单价')
         if not line.quantity:flags.append('缺本次工程量')
@@ -30,7 +33,8 @@ def suggest(actor,quote_id,allowed_pdf=None):
             row['difference']=format(current-row['rate_decimal'],'f') if current is not None else '当前缺价'
             row['difference_note']='仅原始数值差；不同税费/工艺/供料范围未确认，不能视为不合理偏差'
         result.append({'line':line,'data':data,'features':{'name':data.get('name'),'specification':data.get('specification'),
-            'unit':unit,'quantity':line.quantity},'matches':matched,'flags':flags,'meta':meta})
+            'unit':unit,'quantity':line.quantity},'matches':matched,'flags':flags,'meta':meta,
+            'total':unified_queryset({'q':line_query(data.get('name','')),'unit':unit},allowed_pdf=allowed_pdf).count()})
     return quote,result
 
 def adopt(actor,quote_id,*,line_id,selection,version,token,ack,allowed_pdf=None):

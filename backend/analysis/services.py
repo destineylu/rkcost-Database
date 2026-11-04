@@ -35,7 +35,7 @@ def number(raw):
 
 def source_identity(raw):
     """Fingerprint over the original record fields; ranking metadata such as tier is excluded."""
-    return {k:v for k,v in dict(raw).items() if k not in ('tier','basis')}
+    return {k:v for k,v in dict(raw).items() if k not in ('tier','basis','name_fit')}
 
 def enrich(raw):
     row=dict(raw);row['item_id']=str(uuid.UUID(str(row['item_id'])))
@@ -45,7 +45,7 @@ def enrich(raw):
     matches=re.findall(r'(?<!\d)(20\d{2})(?!\d)',row['path'] or '')
     if matches:row['year']=matches[0]
     row.update(tax_basis='unknown',supply_mode='unknown',measurement_basis='unknown',
-        scope_basis='unknown',supplier='未确认供应商',data_type='原始价格候选（类型待确认）',approval='待核人工参考',date_basis='文件路径年份候选')
+        scope_basis='unknown',supplier='未确认供应商',data_type='原始价格候选（类型待确认）',approval='人工参考，未批准',date_basis='文件路径年份候选')
     row['batch']=TIER_LABELS.get(row.get('tier'),'')
     row['fingerprint']=canonical_digest(source_identity(raw))
     return row
@@ -113,7 +113,8 @@ def group_prices(rows):
     for identity,members in groups.items():
         values=sorted(r['rate_decimal'] for r in members);n=len(values)
         middle=(values[n//2]+values[(n-1)//2])/2
-        output.append({'unit':identity[0],'stage':identity[1],'tax_basis':identity[2], 'specification':identity[5], 'item':identity[7],
+        output.append({'group_id':canonical_digest(identity),
+            'unit':identity[0],'stage':identity[1],'tax_basis':identity[2], 'specification':identity[5], 'item':identity[7],
             'source_sha256':identity[6], 'count':n,'min':format(values[0],'f'),'max':format(values[-1],'f'),
             'median':format(middle,'f'),'distinct':len(set(values)),'formula':'同来源、同规格、同原单位、同阶段样本中位数；不含单位换算',
             'reliability':'样本不足3条，仅展示观察值，不形成合理价结论' if n<3 else ('同名称规格、单位、阶段、税费、供料、计量及范围内统计，仍需核对实际工艺' if not identity[6] else '来源内统计；未经确认税费/供料/计量口径，不能作为跨合同基准'),
@@ -217,14 +218,9 @@ def missing_questions(intent,requirement=''):
 def analyze(actor,requirement,filters,allowed_pdf=None,*,remote_authorized=False):
     actor=authorize(actor);started=time.monotonic()
     from . import local_intent
+    # Authorized model work happens in estimate.build, so what leaves is exactly its three calls.
     remote_ok=False
-    if remote_authorized:
-        try:
-            intent,meta=model_runtime.understand(requirement,remote_authorized=True);remote_ok=True
-        except ValidationError:
-            intent,meta=local_intent.understand(requirement)
-            meta.update(remote_attempted=True,fallback_reason='已授权远程需求解析不可用，本成果使用本地规则与BGE；远程推理未成功验收')
-    else:intent,meta=local_intent.understand(requirement)
+    intent,meta=local_intent.understand(requirement)
     keys=('query','project','building','year_from','year_to','unit','stage','category')
     if filters.get('override_filters')=='yes':
         effective={**intent,**{k:str(filters.get(k,'')).strip()[:150] for k in keys}}
@@ -236,8 +232,10 @@ def analyze(actor,requirement,filters,allowed_pdf=None,*,remote_authorized=False
         if not remote_ok:raise
         rows,search=find(actor,requirement,effective,allowed_pdf,use_model=False,expand_steps=True)
         search['ranking_fallback']='已授权远程排序不可用，改用本地BGE排序；不是远程模型排序结果'
-    missing=missing_questions(intent,requirement)
-    payload={'schema':'RONGKE-COST-ANALYSIS-v1','intent':intent,'filters':effective,
+    from . import estimate
+    breakdown=estimate.build(actor,requirement,effective,allowed_pdf,remote_authorized=remote_authorized)
+    missing=breakdown.get('questions') or missing_questions(intent,requirement)
+    payload={'schema':'RONGKE-COST-ANALYSIS-v2','intent':intent,'filters':effective,'estimate':breakdown,
         'understanding_model':meta,'search':search,'rows':[source_pointer(r) for r in rows],
         'groups':group_prices(rows),'missing':missing,
         'limitations':['模型只解释相关性，价格及计算来自原始记录','所有待核候选均不代表真实签署或批准成交价',
@@ -248,14 +246,20 @@ def analyze(actor,requirement,filters,allowed_pdf=None,*,remote_authorized=False
     with transaction.atomic():
         report=CostAnalysisReport.objects.create(owner=actor,requirement=requirement,payload=payload,snapshot_sha256=canonical_digest(payload))
         from backend.pricing.contract_release import audit
-        audit(actor,'analysis.report_created',report,{'sha256':report.snapshot_sha256,'sources':len(rows),'remote_called':bool(meta.get('remote_called')),'explicit_data_authorization':bool(remote_authorized)})
+        audit(actor,'analysis.report_created',report,{'sha256':report.snapshot_sha256,'sources':len(rows),'remote_called':bool(meta.get('remote_called') or breakdown.get('model_run',{}).get('calls')),'model_mode':breakdown.get('model_run',{}).get('mode','local'),'explicit_data_authorization':bool(remote_authorized)})
     return report
+
+def outdated_reason(payload):
+    """Why a saved report should not be used now. The saved record itself is never changed."""
+    from .estimate import ENGINE_VERSION
+    if (payload.get('estimate') or {}).get('engine')==ENGINE_VERSION:return ''
+    return '本报告由旧版分析规则生成，可比性判断、结论或金额口径可能已修正，不得用于预算。请重新分析后使用新报告。'
 
 def checked_report(actor,report,allowed_pdf=None):
     actor=authorize(actor)
     if report.owner_id!=actor.pk:raise PermissionDenied('只能读取本人分析成果')
     if canonical_digest(report.payload)!=report.snapshot_sha256:raise ValidationError('分析成果指纹不一致')
-    for saved in report.payload['rows']:
+    for saved in report.payload['rows']+report.payload.get('estimate',{}).get('evidence',[]):
         if saved['kind']=='FORMAL':
             from backend.pricing.contract_release import usable_publication
             pub=PricePublication.objects.filter(pk=saved['item_id']).select_related('price').first()
@@ -353,6 +357,11 @@ def report_workbook(report):
     for text in p['limitations']:wide('',text)
     sheet.sheet_properties.pageSetUpPr.fitToPage=True
     sheet.page_setup.orientation='landscape';sheet.page_setup.paperSize=sheet.PAPERSIZE_A3;sheet.page_setup.fitToWidth=1;sheet.page_setup.fitToHeight=0
+    if p.get('estimate',{}).get('work_items'):
+        from .estimate_export import add_sheets
+        sheet.title='附录-历史案例';add_sheets(book,report)
+    if outdated_reason(p):
+        notice=book.create_sheet('已过期说明',0);notice['A1']=outdated_reason(p);notice['A1'].font=Font(bold=True,color='C00000');notice.column_dimensions['A'].width=110;book.active=0
     evidence=book.create_sheet('分析及来源依据')
     for row in [['成果ID',str(report.pk)],['成果SHA256',report.snapshot_sha256],['需求',report.requirement],['模型推理记录',str(p['understanding_model'])],['检索排序记录',str(p['search'])]]:
         evidence.append(row)

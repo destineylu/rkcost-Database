@@ -84,6 +84,22 @@ def _first_position(step, text):
     return min(found) if found else len(text)
 
 
+FINISHES = ('乳胶漆', '涂料', '腻子', '油漆', '面漆', '磨光漆')
+# Words that show a paint line is about something else: other substrates, or removal only.
+NOT_REPAINT = ('管道', '金属', '钢结构', '钢架', '外墙', '清除', '清理', '铲除', '防火')
+
+
+def line_belongs(step, name):
+    """Whether a priced item NAME is this step's work. Specification text and a bracketed
+    "includes" note do not make a line about the thing they mention."""
+    core = re.sub(r'[（(]含[^）)]*[）)]', '', str(name or ''))
+    if not matches_step(step, core):
+        return False
+    if step['action'] == '安装' and '吊顶' in step['objects'] and any(word in core for word in FINISHES):
+        return False
+    return not (step['action'] == '修复' and any(word in core for word in NOT_REPAINT))
+
+
 def assign_step(steps, text):
     """The one step a price line belongs to, or None. Ties go to the material named first."""
     candidates = [s for s in steps if matches_step(s, text)]

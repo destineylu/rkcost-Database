@@ -1,0 +1,59 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}
+{% block title %}价格指标来源明细{% endblock %}
+{% block breadcrumb %}价格指标 / 来源明细{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <a class="small muted" href="{{ backlink }}">← 返回造价指标库</a>
+    <h1>价格指标 · 来源明细</h1>
+    <p>原始单价逐行追溯，仅按当前账号权限和检索条件展示。每条原件记录保留原价格、规格、工作表和位置，不产生新的已批准价格。</p>
+  </div>
+</div>
+<section class="panel">
+  <div class="panel-body indicator-group-heading">
+    <div><strong>清单项目</strong><p>{{ group.item|price_item_zh|default:'—' }}</p>{% if group.item|price_has_translation %}<details class="price-english-original"><summary>英文原文</summary><small class="wrap-any">{{ group.item }}</small></details>{% endif %}</div>
+    <div><strong>完整规格 / 工艺</strong><p class="wrap-any">{{ group.specification|unknown_dash }}</p></div>
+    <div><strong>计量单位 / 阶段</strong><p>{{ group.unit|price_unit_zh }} · {{ group.stage|stage_label }}</p></div>
+    <div><strong>原始来源</strong><p>{{ source_count }} 份文件 · {{ group.count }} 条价格记录</p></div>
+  </div>
+</section>
+<section class="metrics compact">
+  <div><span>最低价（元）</span><strong>{{ group.min|floatformat:2 }}</strong></div>
+  <div><span>中位数（元）</span><strong>{% if group.count >= 3 %}{{ group.median|floatformat:2 }}{% else %}样本不足{% endif %}</strong></div>
+  <div><span>最高价（元）</span><strong>{{ group.max|floatformat:2 }}</strong></div>
+  <div><span>不同单价数</span><strong>{{ group.distinct }}</strong></div>
+</section>
+<div class="notice neutral" role="note">
+  <strong>使用限制：</strong>{{ group.reliability }}。这里的最低、中位数及最高均为历史原始价格观察，不是当前工程的合理价或批准报价。
+  {% if group.source_sha256 %}该分组仅在同一文件内容指纹内统计，即使出现多条记录，也不能当作多个独立工程。{% endif %}
+</div>
+<section class="panel">
+  <div class="panel-heading">
+    <div><h2>逐行价格来源</h2><p>点击“查看价格依据”可进入受控原始记录；原生 Excel 可进一步预览原始工作表。</p></div>
+    <span class="count-tag">共 {{ page.paginator.count }} 条</span>
+  </div>
+  <div class="table-scroll">
+    <table class="indicator-evidence-table">
+      <thead><tr><th>清单名称 / 规格</th><th>原始单价</th><th>单位 / 数量</th><th>来源项目线索</th><th>原件文件 / 位置</th><th>价格及校验</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for r in page %}
+      <tr>
+        <td class="indicator-item-cell"><strong>{{ r.item|price_item_zh|default:'—' }}</strong>{% if r.item|price_has_translation %}<details class="price-english-original"><summary>英文原文</summary><small class="wrap-any">{{ r.item }}</small></details>{% endif %}<small class="wrap-any">{{ r.spec|unknown_dash }}</small></td>
+        <td class="num"><strong>{{ r.rate|unknown_dash }}</strong></td>
+        <td>{{ r.unit_value|price_unit_zh }}{% if r.unit_value|price_unit_zh != r.unit_value %}<small>原单位：{{ r.unit_value }}</small>{% endif %}<small>数量：{{ r.qty|unknown_dash }}</small><small>原合价：{{ r.amount_value|unknown_dash }}</small></td>
+        <td class="wrap-any">{{ r.project|unknown_dash }}</td>
+        <td class="indicator-original-cell"><strong class="wrap-any">{{ r.filename|default:'未注明文件名' }}</strong><small>{{ r.sheet|default:'工作表未注明' }} · {% if r.kind == 'PDF' %}第{{ r.row }}页{% else %}第{{ r.row|default:'—' }}行{% endif %}</small><details><summary>完整原始路径</summary><p class="wrap-any">{{ r.path|unknown_dash }}</p></details></td>
+        <td><span class="tag {% if r.kind == 'FORMAL' %}tag-ok{% else %}tag-warn{% endif %}">{% if r.kind == 'FORMAL' %}已批准历史价格{% else %}人工参考，未批准{% endif %}</span><small>{{ r.status|check_label }}</small>{% for check in r.verification %}<small class="muted">{{ check }}</small>{% endfor %}<small>{{ r.batch|default:'' }}</small></td>
+        <td class="indicator-evidence-actions"><a href="{{ r.source_url }}">查看价格依据</a>{% if r.kind == 'NATIVE' or r.kind == 'PARTIAL' or r.kind == 'EXCEL' %}<a href="{% url 'workbench:source_preview' r.kind r.item_id %}">预览原表</a>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="7">当前筛选条件下无可查看来源</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="pagination"><span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+    <div>{% if previous_url %}<a class="button secondary compact" href="{{ previous_url }}">上一页</a>{% endif %}
+    {% if next_url %}<a class="button secondary compact" href="{{ next_url }}">下一页</a>{% endif %}</div>
+  </div>{% endif %}
+</section>
+{% endblock %}

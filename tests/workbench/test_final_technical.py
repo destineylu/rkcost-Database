@@ -34,9 +34,9 @@ class FinalAnalysisTests(TestCase):
         self.assertFalse(report.payload['understanding_model']['remote_called'])
         self.assertTrue(services.report_workbook(report))
     def test_authorized_provider_failure_generates_explicit_local_fallback(self):
-        with patch.object(model_runtime,'understand',side_effect=ValidationError('offline')),patch('backend.analysis.semantic.scores',return_value=[.8,.2]):
+        with patch.object(model_runtime,'infer',side_effect=ValidationError('offline')),patch('backend.analysis.semantic.scores',return_value=[.8,.2]):
             report=services.analyze(self.actor,'合成风机历史比较',{},allowed_pdf=[],remote_authorized=True)
-        self.assertIn('fallback_reason',report.payload['understanding_model'])
+        self.assertEqual(report.payload['estimate']['model_run']['mode'],'local_fallback')
         self.assertFalse(report.payload['understanding_model']['remote_called'])
     def test_real_remote_transport_contract_with_synthetic_data_only(self):
         import io,json

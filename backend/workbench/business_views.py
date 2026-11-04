@@ -266,10 +266,14 @@ def price_batch(request,batch_id):
                     expected=request.POST.get('expected_progress'),token=data['idempotency_key'])
                 messages.success(request,'本人核对备注已保存，尚未作出审核或发布决定。');return redirect(request.path)
             if request.POST.get('checked')!='yes':raise ValidationError('请明确核对本批次原件和业务字段后再操作')
-            if action in ('review_1','review_2'):prices.review_native(request.user,batch.pk,slot=action,outcome=request.POST.get('outcome'),**data)
+            if action=='confirm':prices.confirm_native(request.user,batch.pk,use_scope=request.POST.get('use_scope',''),allow_settlement=request.POST.get('allow_settlement')=='yes',**data)
+            elif action=='return':
+                if len((data.get('reason') or '').strip())<8:raise ValidationError('退回原因请至少写 8 个字，说明需要提交人改什么')
+                prices.review_native(request.user,batch.pk,slot='review_1',outcome=request.POST.get('outcome') or 'reject',**data)
+            elif action in ('review_1','review_2'):prices.review_native(request.user,batch.pk,slot=action,outcome=request.POST.get('outcome'),**data)
             elif action=='publish':prices.publish_native(request.user,batch.pk,use_scope=request.POST.get('use_scope',''),allow_settlement=request.POST.get('allow_settlement')=='yes',**data)
             else:raise ValidationError('请选择有效操作')
-            messages.success(request,'本次业务操作已保存；发布前不取得正式价格资格。');return redirect('workbench:business_price_batch',batch_id=batch.pk)
+            messages.success(request,'价格已确认发布。' if action=='confirm' else '本次业务操作已保存。');return redirect('workbench:business_price_batch',batch_id=batch.pk)
         except EXPECTED as exc:issue=issue_text(exc)
     rows=[]
     try:checked=prices.checked_prices(batch,request.user)
@@ -279,7 +283,9 @@ def price_batch(request,batch_id):
         first=next((r for r in reviews if r.slot=='review_1'),None)
         blind=bool(request.user.has_perm('core.add_reviewdecision') and first and first.reviewer_id!=request.user.pk and not any(r.slot=='review_2' for r in reviews) and not publication)
         rows.append({'price':price,'reviews':[] if blind else reviews,'blind':blind,'publication':publication})
+    legacy=any(r['reviews'] or r['blind'] for r in rows if not r['publication'])
     return render(request,'workbench/business/price_batch.html',{'batch':batch,'rows':rows,'all_published':bool(rows) and all(r['publication'] for r in rows),'issue':issue,'request_key':uuid.uuid4(),'progress':progress,
+        'is_submitter':batch.actor_id==request.user.pk,'legacy_reviews':legacy,
         'note_initial':request.POST.get('reason','') if issue else progress.payload.get('fields',{}).get('reason','') if progress else '', 'nav':'business_prices'},status=400 if issue else 200)
 
 @login_required

@@ -119,8 +119,8 @@ def contract_price_status(contract):
     ids = [i for b in batches for i in b.payload.get('price_revision_ids', [])]
     published = PricePublication.objects.filter(price_id__in=ids).count() if ids else 0
     if ids and published == len(ids):
-        return (f'单价已发布 {published} 条', 'ok', '价格已双审并由第三人发布')
-    return ('单价待双审发布', 'amber', f'已提交 {len(ids)} 条，已发布 {published} 条')
+        return (f'单价已发布 {published} 条', 'ok', '价格已由提交人以外的人确认发布')
+    return ('单价待确认', 'amber', f'已提交 {len(ids)} 条，已发布 {published} 条')
 
 
 def framework_next_step(user, contracts, works, drafts):
@@ -132,9 +132,9 @@ def framework_next_step(user, contracts, works, drafts):
     statuses = [contract_price_status(c)[1] for c in contracts]
     if 'ok' not in statuses:
         if user.has_perm('core.add_reviewdecision') or user.has_perm('core.publish_price'):
-            return {'text': '协议已确权，但协议单价尚未发布：需要两名审核人独立审核、第三人发布后才能用于结算。', 'url_name': 'workbench:integration_reviews', 'button': '去审核中心'}
+            return {'text': '协议已确权，但协议单价尚未发布：由提交人以外的一人确认后即可用于结算。', 'url_name': 'workbench:integration_reviews', 'button': '去价格确认'}
         if user.has_perm('core.add_pricedraftrevision'):
-            return {'text': '协议已确权，但协议单价尚未发布：先在协议页提交价格清单，等待双人审核。', 'url_name': 'workbench:business_contract', 'arg': contracts[0].pk, 'button': '打开协议'}
+            return {'text': '协议已确权，但协议单价尚未发布：先在协议页提交价格清单，等待另一人确认。', 'url_name': 'workbench:business_contract', 'arg': contracts[0].pk, 'button': '打开协议'}
         return {'text': '协议已确权，但协议单价尚未发布：需审核人员处理，当前账号无审核权限。', 'url_name': None, 'button': ''}
     if not works:
         if user.has_perm('core.submit_work_order'):

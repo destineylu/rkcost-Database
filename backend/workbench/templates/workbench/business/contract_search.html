@@ -1,0 +1,123 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}
+{% block title %}资料检索{% endblock %}
+{% block breadcrumb %}资料检索{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>资料检索</h1>
+    <p>按项目、文件夹名称或原始文件名查找合同、图纸、扫描件、清单及其他资料。匹配的原始文件夹优先显示，可直接定位整份工程资料；无需OCR或全文识别。</p>
+  </div>
+</div>
+<section class="panel contract-finder">
+  <form method="get" class="filters contract-finder-form" role="search">
+    <label class="search-field">项目 / 文件夹 / 合同名称 / 文件名
+      <input type="search" name="q" value="{{ q }}" placeholder="例如：卫生间、A座装修改造、结算" maxlength="150">
+    </label>
+    <label>文件类型
+      <select name="kind">
+      {% for value,label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="actions">
+      <button class="button primary" type="submit">检索资料</button>
+      <a class="button secondary" href="{% url 'workbench:contract_search' %}">清除筛选</a>
+    </div>
+  </form>
+  {% if selected_folder %}
+  <div class="result-head">
+    <span><strong>当前目录：</strong><span class="wrap-any">{{ selected_folder }}</span></span>
+    <a class="button secondary compact" href="{% url 'workbench:contract_search' %}">返回全部资料</a>
+  </div>
+  {% endif %}
+  {% if q %}
+  <div class="contract-folder-section">
+    <div class="result-head">
+      <strong>相关文件夹 · {{ folder_count }} 个</strong>
+      <span class="small muted">按文件夹本身的名称匹配，优先定位整个工程资料目录</span>
+    </div>
+    {% if folder_count %}
+    <div class="contract-folder-list">
+      {% for folder in folder_page %}
+      <div class="contract-folder-entry">
+        <div class="contract-folder-info">
+          <strong class="wrap-any">📁 {{ folder.name }}</strong>
+          <small class="wrap-any" title="{{ folder.path }}">{{ folder.path }}</small>
+          <small class="muted">目录下可检索 {{ folder.registered_count }} 份原件{% if not can_open_folders %} · 按当前账号授权查看{% endif %}</small>
+        </div>
+        <div class="actions">
+          <a class="button secondary compact" href="{% url 'workbench:contract_search' %}?folder={{ folder.key }}">查看目录资料</a>
+          {% if can_open_folders %}
+          <form method="post" action="{% url 'workbench:contract_folder_open' folder.key %}" class="contract-file-open">
+            {% csrf_token %}
+            <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+            <button type="submit" class="button primary compact">在资源管理器打开</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if folder_page.has_other_pages %}
+    <div class="pagination">
+      <span>文件夹第 {{ folder_page.number }} / {{ folder_page.paginator.num_pages }} 页</span>
+      <div>
+        {% if folder_previous_url %}<a class="button secondary compact" href="{{ folder_previous_url }}">上一页</a>{% endif %}
+        {% if folder_next_url %}<a class="button secondary compact" href="{{ folder_next_url }}">下一页</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="small muted">没有匹配名称的文件夹，下方仍可按单个文件或所在目录搜索。</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="result-head">
+    <span><strong>{% if selected_folder %}目录中的已登记文件{% elif q %}相关文件{% else %}原始文件{% endif %}</strong> · <b>{{ page.paginator.count }}</b> 条</span>
+    <span class="small muted">当前账号可查询 {{ scoped_total }} 条登记路径 · 每页40条</span>
+  </div>
+  <div class="table-scroll">
+    <table class="contract-file-table">
+      <thead><tr><th>原始文件</th><th>类型</th><th>资料状态</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for row in page %}
+        <tr>
+          <td class="contract-file-name">
+            <strong class="wrap-any">{{ row.file_name }}</strong>
+            <small title="{{ row.source_dir }}">{{ row.source_dir }}</small>
+            <details class="source-more"><summary>查看文件指纹与来源信息</summary>
+              {% if row.sha256 %}<small>SHA256：<span class="mono">{{ row.sha256 }}</span></small>{% else %}<small>文件未入台账，打开时计算指纹并核验原件</small>{% endif %}
+              <small>来源：{% if row.registration_basis == 'coverage' %}既有原件台账{% elif row.registration_basis == 'unregistered' %}本地原件目录（未登记）{% else %}数据库补充登记{% endif %}</small>
+            </details>
+          </td>
+          <td><span class="status muted">{{ row.suffix|upper }}</span></td>
+          <td>
+            <small>{% if row.registration_basis == 'coverage' %}历史资料已登记{% elif row.registration_basis == 'unregistered' %}原件可查询（尚未登记入库）{% else %}数据库附件已登记{% endif %}</small>
+            {% if row.native_complete_rows %}<small>含完整价格候选 {{ row.native_complete_rows }} 行（未代表批准）</small>{% endif %}
+            {% if row.pdf_rows %}<small>已有PDF价格候选 {{ row.pdf_rows }} 行；不执行新OCR</small>{% endif %}
+          </td>
+          <td>
+            {% if row.can_open_locally %}
+            <form method="post" action="{% if row.registration_basis == 'unregistered' %}{% url 'workbench:contract_unregistered_open' row.file_key %}{% else %}{% url 'workbench:data_file_open' row.file_key %}{% endif %}" class="contract-file-open">
+              {% csrf_token %}
+              <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+              <button type="submit" class="button primary compact">本机打开原件</button>
+            </form>
+            {% else %}<span class="small muted">此格式暂不支持直接打开</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4"><div class="empty">没有符合条件的已登记文件。可尝试缩短关键词或选择上方文件夹。</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>文件第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>
+    <div>
+      {% if page.has_previous %}<a class="button secondary compact" href="{% page_query page.previous_page_number %}">上一页</a>{% endif %}
+      {% if page.has_next %}<a class="button secondary compact" href="{% page_query page.next_page_number %}">下一页</a>{% endif %}
+    </div>
+  </div>
+</section>
+<p class="small muted">管理员可检索整个原件资料目录（含尚未登记的文件）；普通账号仅可查看已授权台账内容。文件夹名称来自原件目录，管理员可在本机打开完整文件夹。普通账号只能查看已授权文件，避免通过资源管理器看到其他资料。原始文件不移动、不修改、不经OCR。需要核查来源记录，可前往 <a href="{% url 'workbench:data_completion' %}">资料入库 · 资料台账</a>。</p>
+{% endblock %}

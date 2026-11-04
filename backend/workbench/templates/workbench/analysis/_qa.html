@@ -1,0 +1,10 @@
+<section class="panel" id="qa"><div class="panel-heading"><div><h2>向 AI 提问</h2><p>AI 读取本报告的全部历史价格资料来回答，回答中的 R 编号可点开原记录；AI 写出的算式由系统复算，无法核对的数字会单独标出。问题和报告数据会发送至 deepseek-v4.1-flash。</p></div></div>
+<div class="panel-body">{% if qa_error %}<div class="notice warning" role="alert">{{ qa_error }}</div>{% endif %}
+<form method="post" action="{% url 'workbench:analysis_report_ask' report.pk %}" class="ask-box">{% csrf_token %}<label for="question" class="sr-only">问题</label>
+<textarea id="question" name="question" rows="2" minlength="2" maxlength="500" required placeholder="例如：石膏板吊顶为什么建议取 155 元？如果改用双层石膏板，单价会怎么变？"></textarea>
+<div class="ask-row"><span class="small muted">每次回答约 20–60 秒。</span><button class="button primary">提问</button></div></form>
+{% for qa in qa_list %}<div class="qa-item"><p class="qa-question"><strong>问：</strong>{{ qa.question }}</p><div class="model-note model-note-plain qa-answer">{{ qa.answer|linebreaksbr }}</div>
+{% if qa.unverified %}<p class="small amber">以下数字未能与报告证据或复算结果对应，请核实后使用：{{ qa.unverified|join:'、' }}</p>{% endif %}
+{% if qa.calculations %}<p class="small">算式复核：{% for c in qa.calculations %}<span class="mono">{{ c.expression }} = {{ c.result }}</span>{% if c.ok %} ✓{% elif c.ok is None %}（{{ c.note }}）{% else %} <span class="amber">✗ {{ c.note }}</span>{% endif %}{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
+{% if qa.citations %}<p class="small">引用：{% for c in qa.citations %}<a href="{{ c.url }}">{{ c.id }} {{ c.item }} {{ c.rate }} 元/{{ c.unit }}</a>{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
+<p class="small muted">{{ qa.model }} · {{ qa.seconds }} 秒</p></div>{% endfor %}</div></section>

@@ -55,6 +55,30 @@ def term_variants(term):
     return [term]
 
 
+TERM_SEPARATORS = r'[\s,，、;；。:：（）()【】\[\]“”"《》/]+'
+# Bill wording joins the action and its object ("拆除地面"); history also writes "地面拆除" or
+# "拆除原有地面", so these words split a term and every part must still match.
+ACTION_WORDS = re.compile('(拆除|拆卸|铲除|凿除|保护)')
+LOCATION_NOTE = re.compile(r'[（(][^（）()]*[）)]')
+SPEC_LABELS = re.compile(r'(规格型号|做法说明|其中)[：:]')
+
+
+def query_terms(value):
+    terms = []
+    for term in re.split(TERM_SEPARATORS, str(value or '').strip()[:150]):
+        terms += [part for part in ACTION_WORDS.split(term) if part]
+    return list(dict.fromkeys(terms))[:6]
+
+
+def line_query(name):
+    """Search words for a bill item; a location in brackets says where, not what was priced."""
+    return ' '.join(query_terms(LOCATION_NOTE.sub('', str(name or '')).strip() or name))
+
+
+def line_spec(specification):
+    return ' '.join(query_terms(SPEC_LABELS.sub('', str(specification or ''))))
+
+
 def includes_pdf(params):
     return params.get('kind') == 'PDF' or str(params.get('include_pdf', '')).lower() in ('1', 'yes', 'true', 'on')
 
@@ -128,18 +152,24 @@ def unified_queryset(params, allowed_pdf=None, source_keys=None):
             for variant in unit_variants(params['unit'][:100]):
                 unit_query |= Q(unit_value__iexact=variant)
             queryset=queryset.filter(unit_query)
+        for term in query_terms(params.get('spec', '')):
+            # Source sheets often keep the specification inside the item name.
+            queryset = queryset.filter(Q(spec__icontains=term) | Q(item__icontains=term))
         own_text = Q()
+        name_text = Q()
         for key in ('q', 'project', 'contract', 'supplier', 'floor', 'area', 'year', 'category'):
             value = params.get(key, '').strip()[:150]
             # Keywords separated by spaces or Chinese punctuation must all match.
-            terms = [t for t in re.split(r'[\s,，、;；。]+', value) if t][:6] if key == 'q' else ([value] if value else [])
+            terms = query_terms(value) if key == 'q' else ([value] if value else [])
             for term in terms:
                 # Each word may be written in any of its equivalent forms; every word must still match.
                 condition = Q()
                 own_term = Q()
+                name_term = Q()
                 for variant in (term_variants(term) if key == 'q' else [term]):
                     if key == 'q':
                         own_term |= Q(item__icontains=variant) | Q(spec__icontains=variant)
+                        name_term |= Q(item__icontains=variant)
                     escaped = json.dumps(variant, ensure_ascii=True)[1:-1]
                     condition |= (Q(item__icontains=variant) | Q(spec__icontains=variant) |
                         Q(project__icontains=variant) | Q(path__icontains=variant) | Q(context_text__icontains=variant) |
@@ -147,16 +177,22 @@ def unified_queryset(params, allowed_pdf=None, source_keys=None):
                 queryset = queryset.filter(condition)
                 if key == 'q':
                     own_text &= own_term
+                    name_text &= name_term
         if params.get('building'):
             value = params['building'][:40]
             queryset = queryset.filter(Q(building_value=value) | Q(path__icontains=value))
         if params.get('stage'):
             queryset = queryset.filter(stage__icontains=params['stage'][:60])
         if own_text.children:
-            queryset = queryset.annotate(basis=Case(When(own_text, then=Value(0)), default=Value(1), output_field=IntegerField()))
+            # A preferred specification only orders the rows; it never removes a valid price.
+            preferred = name_text
+            for term in query_terms(params.get('prefer', '')):
+                preferred &= Q(spec__icontains=term) | Q(item__icontains=term)
+            queryset = queryset.annotate(basis=Case(When(own_text, then=Value(0)), default=Value(1), output_field=IntegerField()),
+                name_fit=Case(When(preferred, then=Value(0)), When(name_text, then=Value(1)), default=Value(2), output_field=IntegerField()))
         else:
-            queryset = queryset.annotate(basis=Value(0, output_field=IntegerField()))
-        queries.append(queryset.order_by().values(*FIELDS, 'tier', 'basis'))
+            queryset = queryset.annotate(basis=Value(0, output_field=IntegerField()), name_fit=Value(0, output_field=IntegerField()))
+        queries.append(queryset.order_by().values(*FIELDS, 'tier', 'basis', 'name_fit'))
     if not queries:
         return sources[0][1].none().annotate(kind=Value('')).values('kind')
-    return queries[0].union(*queries[1:], all=True).order_by('basis', 'tier', 'path', 'sheet', 'row', 'kind', 'item_id')
+    return queries[0].union(*queries[1:], all=True).order_by('basis', 'tier', 'name_fit', 'path', 'sheet', 'row', 'kind', 'item_id')

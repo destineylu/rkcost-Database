@@ -53,6 +53,8 @@ def batch_queue(actor,contracts,q):
         if any(d['outcome']!='accept' for d in decisions):
             if actor.pk!=batch.actor_id:continue
             state='已退回，准备新批次';action='重新核对提交';kind='returned'
+        elif not decisions and actor.has_perm('core.publish_price') and actor.pk!=batch.actor_id:
+            state='待确认发布';action='核对并确认';kind='confirm'
         elif not first and actor.has_perm('core.add_reviewdecision'):
             state='待第一人独立审核';action='整批审核';kind='review_1'
         elif len(first)==len(ids) and not second and actor.has_perm('core.add_reviewdecision') and all(d['reviewer_id']!=actor.pk for d in first):

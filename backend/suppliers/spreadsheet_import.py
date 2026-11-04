@@ -181,3 +181,14 @@ def import_file(upload,kind,actor):
                 snapshot=json.loads(json.dumps(model_to_dict(obj),default=str,ensure_ascii=False)))
             result.append(str(obj.pk))
     return {'created':len(result),'kind':kind,'records':result[:10]}
+
+def detect_kind(upload):
+    """The ledger template a file follows, or None when it is not a ledger (a price list)."""
+    try:rows=read_rows(upload)
+    except (ValueError,KeyError,zipfile.BadZipFile,ET.ParseError,UnicodeDecodeError):return None
+    finally:upload.seek(0)
+    header={str(x).strip() for x in (rows[0] if rows else [])};best=None
+    for kind,aliases in ALIASES.items():
+        needed={label for label,field in aliases.items() if field in REQUIRED[kind]}
+        if needed<=header and (best is None or len(needed)>len(best[1])):best=(kind,needed)
+    return best[0] if best else None

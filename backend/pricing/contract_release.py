@@ -329,6 +329,31 @@ def publish_native(actor,submission_id,*,use_scope,allow_settlement,reason,snaps
             approved_scope={'purpose':'historical_unit_reference','description':use_scope,'framework_settlement':bool(allow_settlement),'simulation_only':bool(submission.contract.snapshot.get('simulation_only')),'contract_id':str(submission.contract_id),'submission_id':str(submission.pk),'reason':reason},approved_snapshot_sha256=price.snapshot_sha256)
     audit(actor,'business.prices.publish',submission,{'request':request},token);return submission
 
+@transaction.atomic
+def confirm_native(actor,submission_id,*,use_scope,allow_settlement,reason,snapshot_hash,idempotency_key):
+    """One person other than the submitter checks the batch and publishes it; the decision is audited."""
+    actor=actor_for(actor,'core.publish_price');reason=text(reason,'确认依据',4);use_scope=text(use_scope,'使用范围',4)
+    submission=ContractPriceSubmission.objects.select_for_update().get(pk=submission_id)
+    if snapshot_hash!=submission.snapshot_sha256:raise ValidationError('材料版本变化，请刷新后再确认')
+    if submission.actor_id==actor.pk:raise ValidationError('提交人不能确认自己提交的价格，请由另一人确认')
+    if allow_settlement and submission.contract.cluster.kind!='framework':raise ValidationError('只有框架协议单价可以用于框架结算')
+    request={'submission':str(submission.pk),'scope':use_scope,'settlement':bool(allow_settlement),'reason':reason,'snapshot':snapshot_hash}
+    token=uuid.UUID(str(idempotency_key));old=AuditEvent.objects.filter(idempotency_key=token).first()
+    if old:
+        if old.actor_id!=actor.pk or old.payload.get('request')!=request:raise ValidationError('确认操作标识冲突')
+        return submission
+    for price in checked_prices(submission,actor):
+        if PricePublication.objects.filter(price=price).exists():raise ValidationError('不可重复发布价格')
+        if price.reviews.exists():raise ValidationError('本批已有审核记录，请按原审核记录继续处理')
+        if publication_blockers(price,actor):raise ValidationError('发布条件未满足：'+','.join(publication_blockers(price,actor)))
+        label=price.source_snapshot['label']
+        decision=ReviewDecision.objects.create(price=price,reviewer=actor,slot='review_1',outcome='accept',label=label,label_sha256=canonical_digest(label),reason=reason,evidence=price.primary_evidence)
+        PricePublication.objects.create(price=price,review_1=decision,review_2=None,approver=actor,authority_evidence=submission.contract.primary_evidence,
+            approved_scope={'purpose':'historical_unit_reference','description':use_scope,'framework_settlement':bool(allow_settlement),'simulation_only':bool(submission.contract.snapshot.get('simulation_only')),
+                            'contract_id':str(submission.contract_id),'submission_id':str(submission.pk),'confirmation':'single','submitted_by':str(submission.actor_id)},
+            approved_snapshot_sha256=price.snapshot_sha256)
+    audit(actor,'business.prices.confirm',submission,{'request':request,'submitted_by':str(submission.actor_id)},token);return submission
+
 def usable_publication(actor,publication,*,settlement=False,work_date=None,verified_assets=None,unit_source_cache=None):
     actor=fresh_actor(actor)
     if not actor:return False
@@ -345,9 +370,11 @@ def usable_publication(actor,publication,*,settlement=False,work_date=None,verif
         if PriceRevision.objects.filter(supersedes=price).exists():return False
         if not SourceGrant.objects.filter(user=actor,occurrence=price.primary_evidence.occurrence,revoked_at__isnull=True).exists():return False
         publication.full_clean(validate_unique=False);price.full_clean(validate_unique=False)
-        for review in [publication.review_1,publication.review_2]:
+        single=publication.review_2_id is None
+        for review in [r for r in (publication.review_1,publication.review_2) if r]:
             reviewer=fresh_actor(review.reviewer)
-            if not reviewer or not reviewer.has_perm('core.add_reviewdecision') or review.label!=price.source_snapshot['label'] or review.label_sha256!=canonical_digest(review.label):return False
+            permitted=reviewer and (reviewer.has_perm('core.publish_price') if single else reviewer.has_perm('core.add_reviewdecision'))
+            if not permitted or review.label!=price.source_snapshot['label'] or review.label_sha256!=canonical_digest(review.label):return False
             if not has_review_grants(reviewer,{price.primary_evidence.occurrence_id,price.line.contract.primary_evidence.occurrence_id}):return False
         if publication.approved_scope.get('contract_id')!=str(price.line.contract_id):return False
         if settlement and publication.approved_scope.get('framework_settlement') is not True:return False

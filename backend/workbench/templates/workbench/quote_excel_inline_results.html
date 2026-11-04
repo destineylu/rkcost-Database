@@ -1,0 +1,39 @@
+{% load ui_labels %}
+{% if excel_issue %}<div class="notice warning" role="alert">{{ excel_issue }}</div>{% elif excel_page %}
+<div class="result-head" id="quote-excel-results"><strong>全部Excel历史价格匹配 {{ excel_page.paginator.count }} 条</strong><span class="small muted">当前显示第{{ excel_page.number }} / {{ excel_page.paginator.num_pages }}页，每页20条；仅供人工比对，未批准价格不会自动变成正式历史价格</span></div>
+{% if excel_page.paginator.count %}
+<form method="post" action="{% url 'workbench:quote_reference_candidates' quote.pk %}" class="quote-excel-reference-form">
+  {% csrf_token %}
+  <input type="hidden" name="version" value="{{ quote.version }}">
+  <input type="hidden" name="request_key" value="{{ excel_request_key }}">
+  <div class="selection-bar quote-excel-ack"><label><input type="checkbox" name="reference_ack" value="yes" required> 我已核对本次选用价格的名称、规格、计量单位和来源；未批准价格仅作为本报价的人工参考，不属于正式批准历史单价。</label></div>
+  <div class="table-scroll quote-results-scroll">
+    <table class="quote-inline-table quote-excel-table">
+      <thead><tr><th>清单子目</th><th>规格 / 工艺</th><th>单位</th><th>历史单价（元）</th><th>来源项目 / 阶段</th><th>依据及状态 / 操作</th></tr></thead>
+      <tbody>
+      {% for r in excel_page %}
+      <tr>
+        <td><strong>{{ r.item }}</strong></td>
+        <td><div class="quote-search-spec">{{ r.spec|unknown_dash|truncatechars:130 }}</div><details><summary>完整工艺</summary><p class="quote-spec">{{ r.spec|unknown_dash }}</p></details></td>
+        <td>{{ r.unit_value|unknown_dash }}</td>
+        <td class="money"><strong>{{ r.rate|unknown_dash }}</strong></td>
+        <td>{{ r.project|unknown_dash }}<small>{{ r.stage|stage_label }}</small><small title="{{ r.path }}">{{ r.path|slice:'-65:' }} · {{ r.sheet }} · 第{{ r.row }}行</small><small><span class="tag tier-{{ r.tier }}">{{ r.tier|tier_label }}</span></small></td>
+        <td><a href="{% url 'workbench:unified_price_relations' r.kind r.item_id %}" target="_blank" rel="noopener">查看依据 ↗</a>
+          <small><span class="status {{ r.status|check_level }}">{{ r.status|check_label }}</span></small>
+          <small><span class="tag tag-warn">人工参考，未批准</span></small>
+          {% if r.blocked %}<small class="muted">{{ r.blocked }}，不能引用</small>{% else %}
+          <button class="button primary compact" type="submit" name="single_selection" value="{{ r.kind }}:{{ r.item_id }}" aria-label="引用{{ r.item }}">引用</button>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+{% else %}<div class="notice neutral">没有匹配的Excel历史价格。请缩短关键词，或清除规格、工程名称、单位条件后再搜索。</div>{% endif %}
+{% if excel_previous_url or excel_next_url %}
+<div class="pagination"><span>结果第 {{ excel_page.number }} / {{ excel_page.paginator.num_pages }} 页</span>
+  <div>{% if excel_previous_url %}<a class="button secondary compact" href="{{ excel_previous_url }}">上一页</a>{% endif %}
+  {% if excel_next_url %}<a class="button secondary compact" href="{{ excel_next_url }}">下一页</a>{% endif %}</div>
+</div>{% endif %}
+{% endif %}

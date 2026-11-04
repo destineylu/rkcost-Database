@@ -54,6 +54,66 @@ class FormalBusinessTests(TestCase):
         release.publish_native(self.publisher,batch.pk,use_scope='仅模拟业务框架协议结算及历史参考使用',allow_settlement=True,reason='模拟第三人独立发布审核一致的清单',snapshot_hash=batch.snapshot_sha256,idempotency_key=uuid.uuid4())
         return batch
 
+    def confirm(self, user=None, batch=None):
+        batch = batch or self.submit()
+        release.confirm_native(user or self.publisher, batch.pk, use_scope='模拟框架协议结算', allow_settlement=True, reason='已核对原件',
+                               snapshot_hash=batch.snapshot_sha256, idempotency_key=uuid.uuid4())
+        return batch
+
+    def test_one_person_other_than_the_submitter_confirms_and_publishes(self):
+        batch = self.confirm()
+        publications = list(PricePublication.objects.all())
+        self.assertEqual(len(publications), len(self.rows))
+        pub = publications[0]
+        self.assertIsNone(pub.review_2_id)
+        self.assertEqual((pub.approver_id, pub.review_1.reviewer_id), (self.publisher.pk, self.publisher.pk))
+        self.assertEqual(pub.approved_scope['confirmation'], 'single')
+        self.assertTrue(release.usable_publication(self.owner, pub, settlement=True))
+        from backend.core.models import AuditEvent
+        event = AuditEvent.objects.get(operation='business.prices.confirm', entity_id=batch.pk)
+        self.assertEqual(event.actor_id, self.publisher.pk)
+        self.assertEqual(event.payload['submitted_by'], str(self.owner.pk))
+
+    def test_the_submitter_cannot_confirm_their_own_batch(self):
+        self.owner.user_permissions.add(Permission.objects.get(codename='publish_price'))
+        self.owner = get_user_model().objects.get(pk=self.owner.pk)
+        batch = self.submit()
+        with self.assertRaises(ValidationError):
+            self.confirm(self.owner, batch)
+        self.assertFalse(PricePublication.objects.exists())
+
+    def test_confirming_needs_the_publish_permission(self):
+        with self.assertRaises((ValidationError, PermissionDenied)):
+            self.confirm(self.second)
+        self.assertFalse(PricePublication.objects.exists())
+
+    def test_a_returned_batch_cannot_then_be_confirmed(self):
+        batch = self.submit()
+        release.review_native(self.first, batch.pk, slot='review_1', outcome='reject',
+                              reason='合同金额与原件不符，需核对', snapshot_hash=batch.snapshot_sha256, idempotency_key=uuid.uuid4())
+        with self.assertRaises(ValidationError):
+            self.confirm(batch=batch)
+
+    def test_a_single_confirmation_without_its_marker_is_invalid(self):
+        self.confirm()
+        pub = PricePublication.objects.first()
+        pub.approved_scope = {**pub.approved_scope, 'confirmation': ''}
+        with self.assertRaises(ValidationError):
+            pub.full_clean(validate_unique=False)
+
+    def test_the_batch_page_confirms_in_one_step(self):
+        batch = self.submit()
+        client = Client(); client.force_login(self.publisher)
+        page = client.get(f'/business/price-batches/{batch.pk}/').content.decode()
+        self.assertIn('确认并发布', page)
+        self.assertNotIn('第二人独立审核', page)
+        response = client.post(f'/business/price-batches/{batch.pk}/', {'action': 'confirm', 'use_scope': '模拟协议结算', 'allow_settlement': 'yes', 'reason': '已核对原件',
+                                                                        'checked': 'yes', 'snapshot_hash': batch.snapshot_sha256, 'request_key': str(uuid.uuid4())})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(PricePublication.objects.count(), len(self.rows))
+        from backend.workbench.review_queue import batch_queue
+        self.assertEqual(batch_queue(self.publisher, [self.agreement], ''), [])
+
     def approved_rule(self):
         proposed=formal.propose_rule(self.owner,self.agreement.pk,tax_mode='add',tax_rate='6',measurement_basis='按验收合格的实际工程量计量',rounding='ROUND_HALF_UP',rate_factor='1',fixed_adjustment='0',scope='模拟协议约定的风机及阀门维护工程',evidence_id=self.agreement.primary_evidence_id,reason='模拟约定逐行四舍五入，未税另计6%，系数1无另调',idempotency_key=uuid.uuid4())
         return formal.approve_rule(self.first,proposed.pk,reason='模拟业务独立确认全部计价规则及依据',idempotency_key=uuid.uuid4())

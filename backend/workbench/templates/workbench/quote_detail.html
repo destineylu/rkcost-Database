@@ -9,7 +9,7 @@
 <div class="quote-steps">
 <a class="quote-step" href="{% url 'workbench:quote_import_boq' quote.pk %}"><span class="step-no">1</span><span><strong>导入工程量清单</strong><small>上传无价Excel清单，逐行生成子目</small></span></a>
 <a class="quote-step" href="{% url 'workbench:quote_assist' quote.pk %}"><span class="step-no">2</span><span><strong>批量价格建议</strong><small>为每行匹配历史单价并说明差异</small></span></a>
-<a class="quote-step" href="{% url 'workbench:unified_prices' %}?quote={{ quote.pk }}"><span class="step-no">3</span><span><strong>价格库选价组价</strong><small>在历史价格库中勾选加入本报价</small></span></a>
+<a class="quote-step" href="#quote-search"><span class="step-no">3</span><span><strong>历史价格检索与引用</strong><small>在本报价页搜索Excel历史单价，逐行引用</small></span></a>
 <a class="quote-step" href="{% url 'workbench:quote_manual_line' quote.id %}"><span class="step-no">＋</span><span><strong>手工添加子目</strong><small>录入本次清单项与单价</small></span></a>
 </div>
 
@@ -22,9 +22,12 @@
 <p class="small muted mb0">未另计措施费、规费、税费时不改变历史单价原有费用口径；可在“费用参数”中明确。</p></section>
 </aside></div>
 
-<section class="panel quote-panel" id="quote-search"><div class="quote-heading"><div><h2>引用已批准历史单价</h2><p class="small muted mb0">{% if quotation_demo_only %}演示合成数据{% else %}仅含经双审发布或人工确认的价格{% endif %}；点击“引用”加入明细。待核候选请用“价格库选价组价”。</p></div></div>
-<form method="get" id="quote-search-form" class="quote-search"><label>关键词<input name="q" value="{{ q }}" maxlength="200" placeholder="例如：天棚、风机盘管、风管；多个词用空格分隔"></label><label>专业<select name="profession"><option value="">所有专业</option>{% for key,label in disciplines %}<option value="{{ key }}" {% if profession == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="button primary" type="submit">搜索</button></form>
-<div id="quote-search-feedback" class="small muted" role="status" aria-live="polite"></div><div id="quote-search-results">{% if search_executed %}{% include 'workbench/quote_inline_results.html' %}{% endif %}</div></section>
+<section class="panel quote-panel" id="quote-search"><div class="quote-heading"><div><h2>查询历史清单价格并组价</h2><p class="small muted mb0">在当前报价页面内检索第二批及第一批Excel历史价格，每条可直接点击“引用”加入报价。选用时标记“人工参考，未批准”，旧PDF机器候选不参与组价。</p></div></div>
+<form method="get" id="quote-all-search-form" class="quote-search" action="{% url 'workbench:quote_detail' quote.pk %}"><input type="hidden" name="excel_search" value="1"><label>清单名称 / 施工内容<input name="excel_q" value="{{ excel_filters.q }}" maxlength="200" placeholder="例如：LED筒灯、拆除地面"></label><label>规格<input name="excel_spec" value="{{ excel_filters.spec }}" placeholder="可选"></label><label>工程名称<input name="excel_project" value="{{ excel_filters.project }}" placeholder="可选"></label><label>单位<input name="excel_unit" value="{{ excel_filters.unit }}" placeholder="如：套、㎡"></label><button class="button primary" type="submit">查询全部Excel历史价格</button></form>
+{% if excel_search_executed %}{% include 'workbench/quote_excel_inline_results.html' %}{% endif %}
+<details class="quote-approved-search" {% if search_executed %}open{% endif %}><summary>仅查询已批准历史单价（不含待核Excel价格）</summary><p class="small muted">这是范围更窄的正式价格查询；找不到价格时请使用上方完整Excel价格搜索。</p>
+<form method="get" id="quote-search-form" class="quote-search"><label>关键词<input name="q" value="{{ q }}" maxlength="200" placeholder="已批准历史子目关键词"></label><label>专业<select name="profession"><option value="">所有专业</option>{% for key,label in disciplines %}<option value="{{ key }}" {% if profession == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="button secondary" type="submit">仅查已批准</button></form>
+<div id="quote-search-feedback" class="small muted" role="status" aria-live="polite"></div><div id="quote-search-results">{% if search_executed %}{% include 'workbench/quote_inline_results.html' %}{% endif %}</div></details></section>
 </div>{% endblock %}
 
 {% block scripts %}<script src="{% url 'workbench:quotation_js' %}" defer></script>{% endblock %}

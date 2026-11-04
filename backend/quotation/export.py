@@ -14,8 +14,8 @@ def export_quote(quote):
     result=summary(quote);pricing=pricing_summary(quote,result)
     pending=result['pending']
     incomplete=f'未完成：尚有{pending}行缺单价或工程量，合计不是完整报价' if pending else ''
-    SOURCE={'MANUAL_BOQ':'导入清单（单价未选用）','MANUAL_REFERENCE':'人工参考组价（未批准）','MANUAL':'本次手工录入','MANUAL_DRAFT':'本次手工录入','HISTORY':'已确认历史价格','PDF_FORMAL':'正式发布价格','NATIVE_FORMAL':'正式发布价格'}
-    STATUS={'USER_UPLOADED_UNAPPROVED':'用户上传，未批准','MANUAL_REFERENCE':'人工参考，未批准','USER_ENTERED_UNVERIFIED':'手工录入，未核实','USER_SELECTED_REFERENCE_UNAPPROVED':'人工选用参考价，未批准'}
+    SOURCE={'MANUAL_BOQ':'导入清单（单价未选用）','MANUAL_REFERENCE':'人工参考，未批准','MANUAL':'本次手工录入','MANUAL_DRAFT':'本次手工录入','HISTORY':'已确认历史价格','PDF_FORMAL':'正式发布价格','NATIVE_FORMAL':'正式发布价格'}
+    STATUS={'USER_UPLOADED_UNAPPROVED':'用户上传，未批准','MANUAL_REFERENCE':'人工参考，未批准','USER_ENTERED_UNVERIFIED':'手工录入，未核实','USER_SELECTED_REFERENCE_UNAPPROVED':'人工参考，未批准'}
     wb=Workbook();ws=wb.active;ws.title='工程报价书';trusted_formulas=set()
     from backend.workbench.runtime_config import current
     ws.append([current().get('quote_template_title') or '工程报价书']);ws.append(['工程项目',quote.name]);ws.append(['位置',quote.building,quote.floor])
@@ -34,7 +34,7 @@ def export_quote(quote):
         n=ws.max_row+1
         ws.append([i,row['discipline_label'],data['name'],data.get('specification',''),data['unit'],qty,rate,
             f'=ROUND(F{n}*G{n},2)' if isinstance(qty,(int,float)) and isinstance(rate,(int,float)) else amount,
-            data.get('stage_label',''),data.get('quote_notes','')])
+            SOURCE['MANUAL_REFERENCE'] if data.get('source_type')=='MANUAL_REFERENCE' else data.get('stage_label',''),data.get('quote_notes','')])
         if isinstance(qty,(int,float)) and isinstance(rate,(int,float)):trusted_formulas.add((ws.title,f'H{n}'))
         sources.append([i,SOURCE.get(data.get('source_type','HISTORY'),'历史价格'),(kind_label(ref.get('kind',''))+'：'+ref.get('item_id','')) if ref else data.get('candidate_id',''),ref.get('path',data.get('source_file','')),
             ref.get('sheet',data.get('row_position','')),ref.get('row',''),ref.get('sha',data.get('source_sha256','')),

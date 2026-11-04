@@ -1,5 +1,7 @@
 from django.urls import path
 from . import views
+from . import intake_views
+from . import assistant_views
 from . import machine_catalog_views
 from . import pdf_release_readiness_views
 from . import pdf_source_link_views
@@ -35,18 +37,34 @@ from . import t12_views
 from . import t13_views
 from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
-from . import analysis_views, framework_control_views, data_completion_views, framework_agreement_views, source_preview_views
+from . import analysis_views, framework_control_views, data_completion_views, framework_agreement_views, source_preview_views, contract_search_views
 app_name='workbench'
 urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
     path('analysis/',analysis_views.reference,name='analysis_reference'),
     path('business/data-completion/',data_completion_views.index,name='data_completion'),
+    path('contract-search/',contract_search_views.index,name='contract_search'),
+    path('contract-search/folders/<str:folder_key>/open/',contract_search_views.open_folder,name='contract_folder_open'),
+    path('contract-search/unregistered/<str:file_key>/open/',contract_search_views.open_unregistered_file,name='contract_unregistered_open'),
+    path('business/data-completion/open/<str:file_key>/',data_completion_views.open_file,name='data_file_open'),
+    path('business/data-completion/progress/',data_completion_views.progress,name='data_progress'),
+    path('assistant/',assistant_views.index,name='assistant'),
+    path('assistant/c/<uuid:conversation>/',assistant_views.index,name='assistant_conversation'),
+    path('assistant/turns/<uuid:turn_id>/quote/',assistant_views.to_quote,name='assistant_to_quote'),
+    path('assistant/records/<str:record_id>/',assistant_views.record,name='assistant_record'),
+    path('assistant/log/',assistant_views.log,name='assistant_log'),
+    path('data/upload/',intake_views.upload,name='intake_upload'),
+    path('data/pending/',intake_views.pending,name='intake_pending'),
+    path('data/pending/auto-confirm/',intake_views.auto_confirm,name='intake_auto_confirm'),
+    path('data/pending/contracts/',intake_views.master_batch,name='intake_master_batch'),
     path('business/contracts/<uuid:contract_id>/controls/',framework_control_views.index,name='framework_controls'),
     path('analysis/reports/<uuid:report_id>/',analysis_views.report,name='analysis_report'),
+    path('analysis/reports/<uuid:report_id>/ask/',analysis_views.report_ask,name='analysis_report_ask'),
     path('analysis/quotations/<uuid:quote_id>/',analysis_views.quote_assist,name='quote_assist'),
     path('analytics/',analysis_views.analytics,name='cost_analytics'),
+    path('analytics/groups/<str:group_id>/',analysis_views.indicator_group,name='cost_indicator_group'),
     path('analytics/settlements/<uuid:draft_id>/prepare/',analysis_views.indicator_prepare,name='indicator_prepare'),
     path('analytics/indicators/<uuid:candidate_id>/',analysis_views.indicator_detail,name='indicator_detail'),
-    path('business/dashboard/',analysis_views.dashboard,name='business_dashboard'),
+    path('business/dashboard/',data_completion_views.legacy_progress,name='business_dashboard'),
     path('assets/business-selection.js',business_views.selection_javascript,name='business_selection_js'),
     path('business/master-data/',business_views.master_index,name='business_master_index'),
     path('business/master-data/<uuid:candidate_id>/',business_views.master_detail,name='business_master_detail'),
@@ -118,6 +136,7 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('quotations/<uuid:quote_id>/options/',quote_integration_views.options,name='quote_options'),
     path('quotations/<uuid:quote_id>/export/',quote_integration_views.export,name='quote_export'),
     path('quotations/<uuid:quote_id>/history/',quote_integration_views.history,name='quote_history'),
+    path('quotations/<uuid:quote_id>/history/restore/',quote_integration_views.restore_line,name='quote_restore_line'),
     path('quotations/<uuid:quote_id>/import-bill/',quote_integration_views.import_boq,name='quote_import_boq'),
     path('quotations/<uuid:quote_id>/',quotation_views.detail,name='quote_detail'),
     path('quotations/<uuid:quote_id>/add/',quotation_views.add,name='quote_add'),
