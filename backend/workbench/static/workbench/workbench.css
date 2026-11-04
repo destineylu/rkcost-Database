@@ -677,3 +677,5 @@ details.tech{display:inline-block;max-width:100%;vertical-align:top}details.tech
 @media(max-width:900px){.assistant-layout{grid-template-columns:1fr}.assistant-history{order:2}}
 .log-payload{white-space:pre-wrap;max-height:320px;overflow:auto;font-size:12px}
 .code-input{width:150px}.mt{margin-top:16px}
+.assistant-live{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}.live-partial{white-space:pre-wrap;margin-top:8px}.live-events{max-height:220px;overflow:auto}
+.unit-input{width:56px}

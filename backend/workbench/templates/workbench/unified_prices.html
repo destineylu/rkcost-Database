@@ -1,8 +1,8 @@
 {% extends 'workbench/base.html' %}{% load ui_labels %}
-{% block title %}历史价格库{% endblock %}
+{% block title %}价格搜索{% endblock %}
 {% block breadcrumb %}价格搜索{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>历史价格库</h1><p>以第二批（2025-2026）原生Excel价格为主要依据，第一批Excel为补充；每条均可追溯到原文件、工作表和行号。历史PDF识别结果仅供追溯与专项查询，不参与日常查价与组价。</p></div>
+<div class="page-heading"><div><h1>价格搜索</h1><p>以第二批（2025-2026）原生Excel价格为主要依据，第一批Excel为补充；每条均可追溯到原文件、工作表和行号。历史PDF识别结果仅供追溯与专项查询，不参与日常查价与组价。</p></div>
 <div class="actions">{% if perms.core.add_nativeexcelsource %}<a class="button secondary" href="{% url 'workbench:native_excel_upload' %}">上传Excel</a>{% endif %}</div></div>
 {% if quote %}<div class="notice info quote-mode"><strong>正在为报价选价：<a href="{% url 'workbench:quote_detail' quote.pk %}">{{ quote.name }}</a></strong>　勾选需要的价格后点击“加入当前报价”。所选待核价格标记为“人工参考，未批准”，不等于已批准历史价格。</div>{% endif %}
 {% if target %}<div class="notice neutral target-line"><strong>正在为第{{ target.number }}行选价：{{ target.name }}</strong><p class="mb0">规格：{{ target.specification|unknown_dash }} · 单位：{{ target.unit|unknown_dash }} · 工程量：{{ target.quantity|unknown_dash }}。下方名称和单位已按清单自动带入，可随时修改后重新搜索；所选价格只替换本行单价，名称、规格和工程量不变。</p>{% if target.spec_url %}<p class="mb0">清单规格相符的历史价格排在各批次最前，共 <b>{{ target.spec_matches }}</b> 条{% if target.spec_matches %}，<a href="{{ target.spec_url }}">只看这些</a>{% endif %}；其余同名称、同单位价格继续保留在下方。</p>{% endif %}</div>{% endif %}

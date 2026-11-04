@@ -333,6 +333,7 @@ def read_file(ctx, args):
 
 def contracts(ctx, args):
     from backend.core.models import ContractVersion
+    from backend.suppliers.master_data import from_sheet
     from backend.suppliers.models import BusinessMasterCandidate, SupplierContract
     term = text_arg(args, 'q', 150, True)
     ledger = SupplierContract.objects.select_related('supplier', 'project').filter(
@@ -350,9 +351,11 @@ def contracts(ctx, args):
                         'valid': f'{v.validity_from or ""}~{v.validity_to or ""}', 'price_status': contract_price_status(v)[0]} for v in versions],
         'document_candidates': [{'title': c.title, 'state': (c.decisions.order_by('-created_at').first().outcome if c.decisions.exists() else '待确认'),
                                  'suppliers': values(c.payload, 'supplier_names'), 'numbers': values(c.payload, 'contract_codes'),
-                                 'amounts': values(c.payload, 'amounts'), 'dates': values(c.payload, 'dates'),
+                                 'amounts_in_contract_text': values({'amounts': [o for o in c.payload.get('amounts') or [] if not from_sheet(o)]}, 'amounts'),
+                                 'totals_in_quote_sheets': values({'amounts': [o for o in c.payload.get('amounts') or [] if from_sheet(o)]}, 'amounts'),
+                                 'dates': values(c.payload, 'dates'),
                                  'files': [s.get('path') for s in c.payload.get('sources', [])][:5]} for c in candidates],
-        'note': 'document_candidates 是程序从合同文件中识别的线索，未经确认；ledger 是合同台账'}
+        'note': 'document_candidates 是程序从合同文件中识别的线索，未经确认；ledger 是合同台账。totals_in_quote_sheets 是报价表里的合计或小计，可能只是合同的一部分，不能当合同总价；合同总价要以合同正文为准（可用 read_file 读合同正文核实）'}
 
 
 def suppliers(ctx, args):

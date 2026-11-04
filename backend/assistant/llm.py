@@ -1,6 +1,7 @@
 """One chat completion against the configured OpenAI-compatible endpoint, JSON in and out."""
 import json
 import os
+import socket
 import threading
 import time
 import urllib.error
@@ -34,12 +35,42 @@ def api_key(config):
     return key
 
 
-def chat(messages, config, *, max_tokens=4000):
-    """(parsed JSON object, call metadata). Retries once when the provider answers 5xx."""
+class Cancelled(Exception):
+    """The person stopped the question; raised from the on_text hook."""
+
+
+def read_stream(response, on_text):
+    """Content, finish reason and usage from a server-sent-events completion, reporting text as it arrives."""
+    parts, finish, usage = [], None, {}
+    for raw in response:
+        line = raw.decode('utf-8', 'ignore').strip()
+        if not line.startswith('data:'):
+            continue
+        payload = line[5:].strip()
+        if payload == '[DONE]':
+            break
+        chunk = json.loads(payload)
+        usage = chunk.get('usage') or usage
+        for choice in chunk.get('choices') or []:
+            piece = (choice.get('delta') or {}).get('content') or ''
+            if piece:
+                parts.append(piece)
+            # Called on every chunk (also while the model is still reasoning) so a cancel is noticed quickly.
+            on_text(''.join(parts))
+            finish = choice.get('finish_reason') or finish
+    return ''.join(parts), finish, usage
+
+
+def chat(messages, config, *, max_tokens=4000, on_text=None):
+    """(parsed JSON object, call metadata).
+
+    With on_text the answer is streamed and on_text receives the text so far; it may raise
+    Cancelled to stop. A 5xx answer or a timeout is retried once.
+    """
     if not config['endpoint'].startswith('https://'):
         raise ValidationError('模型地址必须是 HTTPS')
     body = json.dumps({'model': config['model'], 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens,
-                       'response_format': {'type': 'json_object'}}, ensure_ascii=False).encode('utf-8')
+                       'stream': on_text is not None, 'response_format': {'type': 'json_object'}}, ensure_ascii=False).encode('utf-8')
     request = urllib.request.Request(config['endpoint'] + '/chat/completions', body,
                                      {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + api_key(config)})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
@@ -50,17 +81,23 @@ def chat(messages, config, *, max_tokens=4000):
         for attempt in (1, 2):
             try:
                 with opener.open(request, timeout=TIMEOUT) as response:
-                    data = json.loads(response.read(2000000))
+                    if on_text is None:
+                        data = json.loads(response.read(2000000))
+                        choice = data['choices'][0]
+                        content, finish, usage = choice['message']['content'], choice.get('finish_reason'), data.get('usage', {})
+                    else:
+                        content, finish, usage = read_stream(response, on_text)
                 break
             except urllib.error.HTTPError as exc:
                 if attempt == 2 or exc.code < 500:
                     raise ValidationError(f'模型服务返回错误（HTTP {exc.code}）') from exc
+            except (TimeoutError, socket.timeout) as exc:
+                if attempt == 2:
+                    raise ValidationError('模型服务超时（已重试一次），请稍后重试') from exc
             except (OSError, ValueError) as exc:
                 raise ValidationError('模型服务连接失败：' + type(exc).__name__) from exc
-        choice = data['choices'][0]
-        if choice.get('finish_reason') == 'length':
+        if finish == 'length':
             raise Truncated('模型回答过长被截断，请把问题缩小一些')
-        content = choice['message']['content']
         try:
             value = json.loads(content)
         except ValueError:
@@ -69,7 +106,7 @@ def chat(messages, config, *, max_tokens=4000):
             value = json.loads(content[start:end + 1]) if start >= 0 < end else None
         if not isinstance(value, dict):
             raise ValidationError('模型返回的不是约定的 JSON 对象')
-        return value, {'model': config['model'], 'endpoint': config['endpoint'], 'usage': data.get('usage', {}),
+        return value, {'model': config['model'], 'endpoint': config['endpoint'], 'usage': usage or {},
                        'elapsed_seconds': round(time.monotonic() - started, 2), 'sent_chars': len(body)}
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise ValidationError('模型返回内容不符合约定') from exc

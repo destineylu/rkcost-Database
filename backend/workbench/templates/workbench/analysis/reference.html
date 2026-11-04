@@ -1,5 +1,5 @@
-{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}智能造价参考{% endblock %}{% block breadcrumb %}智能分析{% endblock %}{% block content %}
-<div class="page-heading"><div><h1>智能造价参考</h1><p>描述工程内容，系统识别工程类型、施工内容、面积与位置，检索相似历史工程并给出有原件依据的价格参考。样本不足时会明确说明，不生成无依据单价。</p></div></div>
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}分析报告{% endblock %}{% block breadcrumb %}智能分析{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>分析报告</h1><p>描述工程内容，系统识别工程类型、施工内容、面积与位置，检索相似历史工程并给出有原件依据的价格参考。样本不足时会明确说明，不生成无依据单价。</p></div></div>
 {% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
 <div class="grid-2 analysis-layout">
 <section class="panel quote-panel"><form method="post" class="ask-box">{% csrf_token %}

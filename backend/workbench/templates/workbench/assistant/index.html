@@ -6,7 +6,12 @@
 <div class="assistant-main">
 {% for t in turns %}<section class="panel assistant-turn" id="turn-{{ t.pk }}"><div class="panel-body">
 <p class="qa-question"><strong>问：</strong>{{ t.question }}</p>
-{% if t.error %}<div class="notice warning" role="alert">本次没有得到回答：{{ t.error }}</div>{% else %}
+{% if t.status == 'running' or t.status == 'cancelling' %}<div class="assistant-live" data-status-url="{% url 'workbench:assistant_status' t.pk %}" aria-live="polite">
+<p class="small"><strong class="live-state">{% if t.status == 'cancelling' %}正在取消…{% else %}AI 正在处理…{% endif %}</strong> <span class="muted">已用 <span class="live-elapsed">0</span> 秒</span></p>
+<ol class="small live-events">{% for e in t.progress.events %}<li>{{ e.text }} <span class="muted">{{ e.t }} 秒</span></li>{% endfor %}</ol>
+<div class="assistant-answer live-partial"></div>
+<form method="post" action="{% url 'workbench:assistant_cancel' t.pk %}">{% csrf_token %}<button class="button secondary compact">取消</button></form></div>
+{% elif t.error %}<div class="notice warning" role="alert">本次没有得到回答：{{ t.error }}</div><form method="post" action="{% url 'workbench:assistant_retry' t.pk %}">{% csrf_token %}<button class="button secondary compact">重试</button></form>{% else %}
 <div class="assistant-answer">{{ t.answer|answer_html }}</div>
 {% if t.result.unverified %}<p class="small amber">以下数字在查到的数据和复算结果中找不到，请核实后使用：{{ t.result.unverified|join:'、' }}</p>{% endif %}
 {% if t.result.invented_ids %}<p class="small amber">回答提到了查询结果中不存在的记录编号，已忽略：{{ t.result.invented_ids|join:'、' }}</p>{% endif %}
@@ -15,10 +20,10 @@
 <h3>{% if t.result.choices %}推荐价格（每项已勾选首选，其余为备选；可改选后生成报价）{% else %}引用的价格记录{% endif %}</h3>
 <div class="table-scroll"><table class="compact-table"><thead><tr><th>选用</th><th>清单项</th><th>历史项目 / 规格</th><th>单价</th><th>工程量</th><th>来源</th><th>说明</th></tr></thead><tbody>
 {% for c in t.result.choices %}<tr><td><input type="checkbox" name="selection" value="{{ c.id }}" {% if c.first %}checked{% endif %} aria-label="选用 {{ c.row.item }}"></td><td>{{ c.work_item }}</td><td><strong>{{ c.row.item }}</strong><span class="row-meta">{{ c.row.spec|truncatechars:60 }}</span></td>
-<td class="num">{{ c.row.rate }} 元/{{ c.row.unit }}</td><td><input name="qty-{{ c.id }}" value="{{ c.quantity }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td>
+<td class="num">{{ c.row.rate }} 元/{% if c.row.unit %}{{ c.row.unit }}{% else %}<input name="unit-{{ c.id }}" value="{{ c.unit }}" class="unit-input" placeholder="单位" aria-label="计量单位（原记录缺失）" title="原记录没有单位，请填写">{% endif %}</td><td><input name="qty-{{ c.id }}" value="{{ c.quantity }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td>
 <td><a href="{% url 'workbench:assistant_record' c.id %}">{{ c.row.file|truncatechars:28 }}</a><span class="row-meta">{{ c.row.year }} · {{ c.row.approval }}</span></td><td class="small">{{ c.reason }}</td></tr>{% endfor %}
 {% if not t.result.choices %}{% for r in t.result.rows %}<tr><td>{% if r.source != 'PDF识别' %}<input type="checkbox" name="selection" value="{{ r.id }}" aria-label="选用 {{ r.item }}">{% endif %}</td><td></td><td><strong>{{ r.item }}</strong><span class="row-meta">{{ r.spec|truncatechars:60 }}</span></td>
-<td class="num">{{ r.rate }} 元/{{ r.unit }}</td><td><input name="qty-{{ r.id }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td><td><a href="{% url 'workbench:assistant_record' r.id %}">{{ r.file|truncatechars:28 }}</a><span class="row-meta">{{ r.year }} · {{ r.approval }}</span></td><td class="small">{{ r.project|truncatechars:30 }}</td></tr>{% endfor %}{% endif %}
+<td class="num">{{ r.rate }} 元/{% if r.unit %}{{ r.unit }}{% else %}<input name="unit-{{ r.id }}" class="unit-input" placeholder="单位" aria-label="计量单位（原记录缺失）">{% endif %}</td><td><input name="qty-{{ r.id }}" inputmode="decimal" class="qty-input" aria-label="工程量"></td><td><a href="{% url 'workbench:assistant_record' r.id %}">{{ r.file|truncatechars:28 }}</a><span class="row-meta">{{ r.year }} · {{ r.approval }}</span></td><td class="small">{{ r.project|truncatechars:30 }}</td></tr>{% endfor %}{% endif %}
 </tbody></table></div>
 <div class="filters"><label>加入<select name="quote"><option value="new">新建报价</option>{% for q in quotes %}<option value="{{ q.pk }}">{{ q.name|truncatechars:40 }}</option>{% endfor %}</select></label><label>新报价名称<input name="name" maxlength="200" value="{{ t.question|truncatechars:50 }}"></label>
 <button class="button primary">生成报价</button></div><p class="small muted">加入报价的价格标注“人工参考，未批准”，工程量可在报价中继续修改，之后可导出报价书。</p></form>{% endif %}
@@ -28,8 +33,8 @@
 <details class="assistant-steps"><summary class="small muted">AI 查了什么（{{ t.steps|length }} 次调用 · {{ t.elapsed_seconds }} 秒 · {{ t.model }}）</summary><ol class="small">{% for s in t.steps %}<li><span class="mono">{{ s.tool }}</span> {{ s.args }}{% if s.note %} — {{ s.note }}{% endif %}{% if not s.ok %} <span class="amber">未成功</span>{% endif %} <span class="muted">{{ s.chars }} 字 · {{ s.seconds }} 秒</span></li>{% empty %}<li>没有调用工具</li>{% endfor %}</ol><p class="small muted">发送给模型约 {{ t.sent_chars }} 字符（{{ t.data_scope }}）。</p></details>
 </div></section>{% endfor %}
 <section class="panel"><div class="panel-body">{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
-<form method="post" data-busy="AI 正在查资料和分析，通常需要 30–120 秒…">{% csrf_token %}<label for="question" class="sr-only">问题</label>
+<form method="post" data-busy="正在提交…">{% csrf_token %}<label for="question" class="sr-only">问题</label>
 <textarea id="question" name="question" rows="3" minlength="2" maxlength="2000" required placeholder="例如：石膏板吊顶近三年的历史单价是多少？不同项目差别大吗？">{{ question }}</textarea>
-<div class="ask-row"><span class="small muted">问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button primary">{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
+<div class="ask-row"><span class="small muted">提交后可看到 AI 的查询进度和逐字生成的回答，可随时取消。问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button primary">{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
 {% if not turns %}<div class="chips">{% for e in examples %}<button type="button" class="chip" data-fill="question" data-text="{{ e }}">{{ e|truncatechars:34 }}</button>{% endfor %}</div>{% endif %}
 </div></section></div></div>{% endblock %}

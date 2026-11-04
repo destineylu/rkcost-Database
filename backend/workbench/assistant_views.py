@@ -6,7 +6,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max, Min
-from django.http import Http404
+from django.conf import settings
+from django.http import Http404, JsonResponse
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
@@ -46,17 +48,64 @@ def index(request, conversation=None):
     error = None
     if request.method == 'POST':
         try:
-            turn = agent.ask(request.user, request.POST.get('question', ''), conversation=conversation, allowed_pdf=pdf_scope(request))
+            turn = agent.start(request.user, request.POST.get('question', ''), conversation=conversation)
+            launch(request, turn)
             return redirect(reverse('workbench:assistant_conversation', args=[turn.conversation]) + f'#turn-{turn.pk}')
         except ValidationError as exc:
             error = '；'.join(exc.messages)
-    turns = list(AssistantTurn.objects.filter(owner=request.user, conversation=conversation).order_by('created_at')) if conversation else []
+    turns = [agent.recover(t) for t in AssistantTurn.objects.filter(owner=request.user, conversation=conversation).order_by('created_at')] if conversation else []
     settings_ = assistant_config.current()
     return render(request, 'workbench/assistant/index.html', {
         'turns': turns, 'conversation': conversation, 'conversations': conversations(request.user), 'issue': error,
         'examples': EXAMPLES, 'settings': settings_, 'scope_label': assistant_config.SCOPES[settings_['assistant_data_scope']],
         'quotes': QuoteDraft.objects.filter(owner=request.user).order_by('-updated_at')[:20], 'request_key': uuid.uuid4(),
         'question': request.POST.get('question', '') if error else request.GET.get('q', '')}, status=400 if error else 200)
+
+
+def launch(request, turn):
+    """The answer is produced in the background so the page can show progress; tests run it inline."""
+    if getattr(settings, 'ASSISTANT_RUN_INLINE', False):
+        agent.run(turn, allowed_pdf=pdf_scope(request), stream=False)
+    else:
+        agent.run_in_background(turn, pdf_scope(request))
+
+
+@login_required
+def status(request, turn_id):
+    """Live progress for the page: events so far, the answer as it streams, and the final state."""
+    turn = agent.recover(get_object_or_404(AssistantTurn, pk=turn_id, owner=request.user))
+    progress = turn.progress or {}
+    elapsed = (timezone.now() - turn.created_at).total_seconds() if turn.status in ('running', 'cancelling') else turn.elapsed_seconds
+    return JsonResponse({'status': turn.status, 'events': progress.get('events', [])[-40:], 'partial': progress.get('partial', ''),
+                         'elapsed': round(elapsed, 1), 'error': turn.error})
+
+
+@login_required
+@require_POST
+def cancel(request, turn_id):
+    turn = get_object_or_404(AssistantTurn, pk=turn_id, owner=request.user)
+    # Cancelled at once for the person; the background run notices and throws its result away.
+    if AssistantTurn.objects.filter(pk=turn.pk, status__in=('running', 'cancelling')).update(status='cancelled', error='已取消', updated_at=timezone.now()):
+        AssistantTurn.objects.filter(pk=turn.pk).update(progress={**(turn.progress or {}), 'partial': ''})
+    messages.info(request, '已取消。可以修改问题后重新提问，或点“重试”。')
+    return redirect(reverse('workbench:assistant_conversation', args=[turn.conversation]) + f'#turn-{turn.pk}')
+
+
+@login_required
+@require_POST
+def retry(request, turn_id):
+    """Asks a failed or cancelled question again in the same conversation."""
+    old = agent.recover(get_object_or_404(AssistantTurn, pk=turn_id, owner=request.user))
+    back = reverse('workbench:assistant_conversation', args=[old.conversation])
+    try:
+        if old.status not in ('failed', 'cancelled'):
+            raise ValidationError('只有未完成或已取消的问题可以重试')
+        turn = agent.start(request.user, old.question, conversation=old.conversation)
+        launch(request, turn)
+        return redirect(back + f'#turn-{turn.pk}')
+    except ValidationError as exc:
+        messages.error(request, '；'.join(exc.messages))
+        return redirect(back)
 
 
 @login_required
@@ -79,6 +128,12 @@ def to_quote(request, turn_id):
             record = unified_queryset({'kind': kind, 'record': rid}, allowed_pdf=pdf_scope(request)).first()
             if not record:
                 raise ValidationError('所选价格不可访问或已被折叠：' + selection)
+            if not (record.get('unit_value') or '').strip():
+                # Some source rows have no unit; the person states it, and the line records that they did.
+                unit = request.POST.get('unit-' + selection, '').strip()[:20]
+                if not unit:
+                    raise ValidationError(f"“{record.get('item') or selection}”的原记录没有计量单位，请在表格中填写单位后再生成报价")
+                record = {**record, 'unit_value': unit, 'unit_supplied_by_user': True}
             records.append(record)
         with transaction.atomic():
             target = request.POST.get('quote', 'new')

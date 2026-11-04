@@ -1177,7 +1177,12 @@ class AssistantTurn(models.Model):
     usage = models.JSONField(default=dict, blank=True)
     elapsed_seconds = models.FloatField(default=0)
     error = models.TextField(blank=True)
+    # running → done | failed | cancelled; 'cancelling' asks a running turn to stop at its next check
+    status = models.CharField(max_length=12, default='done')
+    # live progress shown while running: {'events': [{'t': seconds, 'text': ...}], 'partial': answer so far}
+    progress = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['created_at']

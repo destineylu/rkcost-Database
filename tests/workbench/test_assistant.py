@@ -122,6 +122,7 @@ class AssistantTests(TestCase):
         with self.assertRaises(tools.ToolError):
             tools.run('read_file', ctx, {'path': r'C:\Windows\win.ini'})
 
+    @override_settings(ASSISTANT_RUN_INLINE=True)
     def test_page_asks_and_chosen_prices_become_a_quote(self):
         row = self.first_price()
         self.client.force_login(self.actor)
@@ -144,6 +145,25 @@ class AssistantTests(TestCase):
         self.assertEqual(line.reference_snapshot['status'], 'USER_SELECTED_REFERENCE_UNAPPROVED')
         self.assertEqual(line.reference_snapshot['unit_price'], row['rate'])
 
+    def test_a_record_without_a_unit_needs_the_person_to_state_it(self):
+        from backend.ingestion.unified_prices import unified_queryset
+        rid = 'NATIVE:' + str(self.rows[1].pk)
+        # A partial-price row in the real data has no unit; the same record with its unit blank stands in for it.
+        blank = {**unified_queryset({'kind': 'NATIVE', 'record': str(self.rows[1].pk)}).first(), 'unit_value': ''}
+        found = mock.Mock(); found.first.return_value = blank
+        patcher = mock.patch('backend.workbench.assistant_views.unified_queryset', return_value=found)
+        patcher.start(); self.addCleanup(patcher.stop)
+        turn = AssistantTurn.objects.create(owner=self.actor, conversation='00000000-0000-0000-0000-000000000002', question='q', answer='a',
+                                            result={'choices': [{'id': rid, 'work_item': '阀门', 'quantity': '2', 'unit': '台', 'row': {'id': rid, 'unit': ''}}], 'rows': []})
+        self.client.force_login(self.actor)
+        response = self.client.post(f'/assistant/turns/{turn.pk}/quote/', {'selection': [rid], 'quote': 'new', 'name': '缺单位报价'}, follow=True)
+        self.assertContains(response, '没有计量单位')
+        self.assertFalse(QuoteDraft.objects.filter(name='缺单位报价').exists())
+        self.client.post(f'/assistant/turns/{turn.pk}/quote/', {'selection': [rid], 'unit-' + rid: '台', 'quote': 'new', 'name': '缺单位报价'})
+        line = QuoteDraft.objects.get(name='缺单位报价').lines.get()
+        self.assertEqual(line.reference_snapshot['unit'], '台')
+        self.assertTrue(line.reference_snapshot['reference_evidence']['unit_supplied_by_user'])
+
     def test_only_offered_records_can_be_added(self):
         turn = AssistantTurn.objects.create(owner=self.actor, conversation='00000000-0000-0000-0000-000000000001', question='q', answer='a',
                                             result={'choices': [], 'rows': []})
@@ -159,3 +179,85 @@ class AssistantTests(TestCase):
         self.assertIn('<td>拆除</td>', html)
         self.assertIn('<li>第一点</li>', html)
         self.assertNotIn('<script>', html)
+
+
+@override_settings(WORKBENCH_MODE='registry')
+class AssistantRunTests(TestCase):
+    """Background runs: progress, streaming text, cancel, recovery after an interruption, retry."""
+    setUp = fixture.FunctionIntegrationTests.setUp
+
+    def test_progress_events_are_recorded_for_each_step(self):
+        call = scripted({'calls': [{'tool': 'search_prices', 'args': {'q': '合成'}}], 'note': '先查价格'}, {'answer': '完成', 'records': []}, {'answer': '完成'})
+        turn = agent.ask(self.actor, '合成', call=call)
+        texts = [e['text'] for e in turn.progress['events']]
+        self.assertEqual(turn.status, 'done')
+        self.assertIn('计划：先查价格', texts)
+        self.assertTrue(any(t.startswith('查历史价格：合成') for t in texts))
+        self.assertEqual(texts[-1], '完成')
+
+    def test_streamed_text_becomes_the_partial_answer_and_cancel_stops_the_run(self):
+        from backend.assistant import llm
+        turn = agent.start(self.actor, '合成')
+        seen = []
+
+        def call(messages, config, max_tokens=4000, on_text=None):
+            on_text('{"answer":"第一段')
+            seen.append(AssistantTurn.objects.get(pk=turn.pk).progress.get('partial'))
+            AssistantTurn.objects.filter(pk=turn.pk).update(status='cancelling')
+            import time as clock
+            clock.sleep(1.1)
+            on_text('{"answer":"第一段第二段')
+            return {'answer': '不应到这里'}, {}
+        result = agent.run(turn, call=call)
+        self.assertEqual(seen, ['第一段'])
+        self.assertEqual((result.status, result.error), ('cancelled', '已取消'))
+        self.assertEqual(result.answer, '')
+
+    def test_a_second_question_waits_for_the_first_and_a_stale_run_is_recovered(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        first = agent.start(self.actor, '第一问')
+        with self.assertRaises(ValidationError):
+            agent.start(self.actor, '第二问')
+        AssistantTurn.objects.filter(pk=first.pk).update(updated_at=timezone.now() - timedelta(seconds=agent.STALE_SECONDS + 5))
+        first.refresh_from_db()
+        self.assertEqual(agent.recover(first).status, 'failed')
+        self.assertIn('中断', first.error)
+        agent.start(self.actor, '第二问')
+
+    @override_settings(ASSISTANT_RUN_INLINE=True)
+    def test_status_cancel_and_retry_endpoints(self):
+        self.client.force_login(self.actor)
+        turn = agent.start(self.actor, '合成问题')
+        data = self.client.get(f'/assistant/turns/{turn.pk}/status/').json()
+        self.assertEqual(data['status'], 'running')
+        self.assertTrue(data['events'])
+        page = self.client.get(f'/assistant/c/{turn.conversation}/')
+        self.assertContains(page, 'data-status-url')
+        self.client.post(f'/assistant/turns/{turn.pk}/cancel/')
+        turn.refresh_from_db()
+        self.assertEqual(turn.status, 'cancelled')
+        # The background run finishing later keeps the cancellation.
+        finished = agent.run(turn, call=scripted({'answer': '迟到的回答'}), stream=False)
+        self.assertEqual((finished.status, finished.answer), ('cancelled', ''))
+        with mock.patch('backend.assistant.llm.chat', scripted({'answer': '重试成功'})):
+            response = self.client.post(f'/assistant/turns/{turn.pk}/retry/')
+        self.assertEqual(response.status_code, 302)
+        retried = AssistantTurn.objects.exclude(pk=turn.pk).get()
+        self.assertEqual((retried.question, retried.conversation, retried.answer, retried.status), (turn.question, turn.conversation, '重试成功', 'done'))
+        other = get_user_model().objects.create_user('someone-else', password='fixture-only')
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(f'/assistant/turns/{turn.pk}/status/').status_code, 404)
+        self.assertEqual(self.client.post(f'/assistant/turns/{turn.pk}/cancel/').status_code, 404)
+
+    def test_partial_answer_and_stream_reader(self):
+        import io
+        from backend.assistant import llm
+        self.assertEqual(agent.partial_answer(r'{"answer":"结论：\n- 吊顶 \"255\" 元'), '结论：\n- 吊顶 "255" 元')
+        self.assertEqual(agent.partial_answer('{"calls":[{"tool"'), '')
+        lines = [rb'data: {"choices":[{"delta":{"content":"{\"answer\":"}}]}' + b'\n',
+                 rb'data: {"choices":[{"delta":{"content":"\"ok\"}"},"finish_reason":"stop"}]}' + b'\n', b'data: [DONE]\n']
+        seen = []
+        content, finish, _ = llm.read_stream(io.BytesIO(b''.join(lines)), seen.append)
+        self.assertEqual((content, finish), ('{"answer":"ok"}', 'stop'))
+        self.assertEqual(seen[-1], '{"answer":"ok"}')

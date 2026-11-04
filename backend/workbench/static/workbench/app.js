@@ -53,3 +53,24 @@
     note.textContent=form.getAttribute('data-busy');form.appendChild(note);
   });
 })();
+/* AI 助手: a running question shows its progress and the answer as it is written, then the page reloads. */
+(function(){
+  var box=document.querySelector('.assistant-live[data-status-url]');if(!box)return;
+  var url=box.getAttribute('data-status-url'),list=box.querySelector('.live-events'),partial=box.querySelector('.live-partial'),
+      elapsed=box.querySelector('.live-elapsed'),state=box.querySelector('.live-state'),failures=0;
+  function render(data){
+    elapsed.textContent=Math.round(data.elapsed);
+    list.textContent='';
+    data.events.forEach(function(e){var li=document.createElement('li');li.textContent=e.text+'  ';
+      var t=document.createElement('span');t.className='muted';t.textContent=e.t+' 秒';li.appendChild(t);list.appendChild(li);});
+    partial.textContent=data.partial||'';
+    if(data.status==='cancelling')state.textContent='正在取消…';
+  }
+  function poll(){
+    fetch(url,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){return r.json();}).then(function(data){
+      failures=0;render(data);
+      if(data.status==='running'||data.status==='cancelling'){setTimeout(poll,1200);}else{window.location.reload();}
+    }).catch(function(){failures+=1;state.textContent='连接中断，正在重试…';setTimeout(poll,Math.min(10000,1500*failures));});
+  }
+  box.scrollIntoView({block:'nearest'});poll();
+})();
