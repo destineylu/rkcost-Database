@@ -7,18 +7,19 @@ request path, so legacy views need no per-view navigation flags.
 from django.urls import reverse
 
 # (key, label, icon, url name, required permission or None, staff only)
-# Six modules. Older pages keep their URLs and open under the module that now owns them.
+# Seven modules. Older pages keep their URLs and open under the module that now owns them.
 MODULES = [
     ('home', '工作台', 'home', 'workbench:home', None, False),
     ('reference', '查价与分析', 'spark', 'workbench:assistant', 'core.view_nativeexcelpricecandidate', False),
     ('quotes', '工程报价', 'calc', 'workbench:quotations', None, False),
     ('framework', '框架协议结算', 'stamp', 'workbench:framework_hub', 'core.view_business_settlement', False),
+    ('suppliers', '供应商看板', 'building', 'workbench:supplier_dashboard', 'suppliers.view_supplier', False),
     ('data', '资料中心', 'upload', 'workbench:intake_upload', 'core.view_nativeexcelpricecandidate', False),
     ('system', '系统管理', 'gear', 'workbench:integration_settings', None, True),
 ]
 GROUPS = [
     (None, ['home']),
-    ('业务', ['reference', 'quotes', 'framework']),
+    ('业务', ['reference', 'quotes', 'framework', 'suppliers']),
     ('资料', ['data']),
     ('系统', ['system']),
 ]
@@ -36,7 +37,7 @@ PREFIXES = [
     ('/framework/', 'framework'), ('/business/contracts/', 'framework'), ('/business/rules/', 'framework'),
     ('/business/work-orders/', 'framework'), ('/business/settlements/', 'framework'), ('/demo/framework', 'framework'),
     ('/suppliers/import/', 'data'),
-    ('/suppliers/', 'framework'), ('/projects/', 'framework'),
+    ('/suppliers/', 'suppliers'), ('/projects/', 'suppliers'),
     ('/data/', 'data'), ('/contract-search/', 'data'), ('/business/data-completion/', 'data'),
     ('/business/master-data/', 'data'), ('/business/quality/', 'data'), ('/contracts/', 'data'),
     ('/human-review', 'data'), ('/v9-review/', 'data'), ('/v14-quality/', 'data'), ('/v16-quality/', 'data'),
@@ -53,9 +54,10 @@ TABS = {
     'framework': [('协议与结算', 'workbench:framework_hub', None, False, ['/business/']),
                   ('按协议汇总', 'workbench:framework_summary', 'core.view_business_settlement', False, []),
                   ('协议资料台账', 'workbench:framework_agreements', None, False, []),
-                  ('价格确认', 'workbench:integration_reviews', None, False, ['/business/price-batches/', '/price-review/']),
-                  ('合同台账', 'workbench:supplier_contracts', 'suppliers.view_supplier', False, []),
-                  ('供应商与项目', 'workbench:supplier_dashboard', 'suppliers.view_supplier', False, ['/suppliers/', '/projects/'])],
+                  ('价格确认', 'workbench:integration_reviews', None, False, ['/business/price-batches/', '/price-review/'])],
+    'suppliers': [('供应商看板', 'workbench:supplier_dashboard', None, False, []),
+                  ('合同台账', 'workbench:supplier_contracts', None, False, []),
+                  ('项目台账', 'workbench:projects', None, False, [])],
     'data': [('上传资料', 'workbench:intake_upload', None, False, ['/prices/unified/upload/']),
              ('待处理', 'workbench:intake_pending', None, False, PENDING_PREFIXES),
              ('资料台账', 'workbench:data_completion', None, False, []),

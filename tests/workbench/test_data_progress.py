@@ -21,7 +21,7 @@ class DataProgressTests(TestCase):
             self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['上传资料', '待处理', '资料台账', '资料检索', '数据进度', '台账导入'])
             self.assertEqual(sum(t['active'] for t in response.context['nav_tabs']), 1)
         self.assertEqual(navigation.active_module('/analytics/'), 'reference')
-        self.assertEqual(len(navigation.MODULES), 6)
+        self.assertEqual(len(navigation.MODULES), 7)
         self.assertNotIn('数据覆盖与进展', str(navigation.TABS['reference']))
 
     def test_live_counts_and_no_personal_quotes(self):

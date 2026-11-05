@@ -37,7 +37,7 @@ class NavigationTests(TestCase):
     def test_paths_resolve_to_business_modules(self):
         cases = {'/': 'home', '/analysis/': 'reference', '/analysis/quotations/x/': 'quotes',
                  '/analytics/': 'reference', '/framework/agreements/': 'framework',
-                 '/business/work-orders/x/': 'framework', '/suppliers/contracts/': 'framework',
+                 '/business/work-orders/x/': 'framework', '/suppliers/contracts/': 'suppliers',
                  '/prices/unified/': 'reference', '/prices/unified/upload/': 'data', '/review-center/': 'framework',
                  '/business/price-batches/x/': 'framework', '/business/master-data/': 'data', '/suppliers/import/': 'data',
                  '/business/data-completion/': 'data', '/contract-search/': 'data', '/data/pending/': 'data',
@@ -45,15 +45,25 @@ class NavigationTests(TestCase):
         for path, module in cases.items():
             self.assertEqual(navigation.active_module(path), module, path)
 
+    def test_supplier_dashboard_keeps_its_own_entry(self):
+        admin = User.objects.create_superuser('ui-supplier-admin', password='fixture-only')
+        self.client.force_login(admin)
+        response = self.client.get('/suppliers/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['nav_module']['label'], '供应商看板')
+        self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['供应商看板', '合同台账', '项目台账'])
+        self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['供应商看板'])
+        self.assertEqual(navigation.active_module('/suppliers/import/'), 'data')
+
     def test_shell_groups_modules_and_marks_active_tab(self):
         admin = User.objects.create_superuser('ui-admin', password='fixture-only')
         self.client.force_login(admin)
         response = self.client.get('/help/')
         html = response.content.decode()
         sidebar = html[html.index('<nav aria-label="主导航">'):html.index('</nav>', html.index('<nav aria-label="主导航">'))]
-        for label in ('工作台', '查价与分析', '工程报价', '框架协议结算', '资料中心', '系统管理'):
+        for label in ('工作台', '查价与分析', '工程报价', '框架协议结算', '供应商看板', '资料中心', '系统管理'):
             self.assertIn(label, sidebar)
-        for retired in ('审核中心', '历史价格库', '造价指标库', '供应商看板', '资料检索'):
+        for retired in ('审核中心', '历史价格库', '造价指标库', '资料检索'):
             self.assertNotIn(retired, sidebar)
         self.assertContains(response, 'class="active" aria-current="page">使用指南')
         self.assertNotContains(response, 'style="')
@@ -66,7 +76,7 @@ class NavigationTests(TestCase):
         html = response.content.decode()
         sidebar = html[html.index('<nav aria-label="主导航">'):html.index('</nav>', html.index('<nav aria-label="主导航">'))]
         self.assertIn('工程报价', sidebar)
-        for hidden in ('查价与分析', '框架协议结算', '资料中心'):
+        for hidden in ('查价与分析', '框架协议结算', '供应商看板', '资料中心'):
             self.assertNotIn(hidden, sidebar)
         self.assertNotContains(response, 'name="q" placeholder="搜索历史价格')
 
