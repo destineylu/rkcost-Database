@@ -26,7 +26,7 @@ GROUPS = [
 # Ordered: the first matching prefix wins, so specific prefixes come first.
 PREFIXES = [
     ('/analysis/quotations/', 'quotes'),
-    ('/assistant/', 'reference'), ('/analysis/', 'reference'), ('/requests/', 'reference'), ('/historical-cases/', 'reference'),
+    ('/assistant/', 'reference'), ('/analysis/', 'reference'), ('/historical-cases/', 'reference'),
     ('/analytics/', 'reference'), ('/business/dashboard/', 'data'),
     ('/price-candidates/native-excel/quality/', 'data'),
     ('/prices/unified/upload/', 'data'),
@@ -40,15 +40,15 @@ PREFIXES = [
     ('/suppliers/', 'suppliers'), ('/projects/', 'suppliers'),
     ('/data/', 'data'), ('/contract-search/', 'data'), ('/business/data-completion/', 'data'),
     ('/business/master-data/', 'data'), ('/business/quality/', 'data'), ('/contracts/', 'data'),
-    ('/human-review', 'data'), ('/v9-review/', 'data'), ('/v14-quality/', 'data'), ('/v16-quality/', 'data'),
+    ('/human-review', 'data'),
     ('/system/', 'system'), ('/ops/', 'system'), ('/help/', 'system'), ('/history/', 'system'),
 ]
 # (label, url name, required permission, staff only, extra active prefixes)
 PENDING_PREFIXES = ['/business/master-data/', '/business/quality/', '/contracts/', '/human-review',
-                    '/v9-review/', '/v14-quality/', '/v16-quality/', '/price-candidates/native-excel/quality/']
+                    '/price-candidates/native-excel/quality/']
 TABS = {
     'reference': [('AI 助手', 'workbench:assistant', None, False, []),
-                  ('分析报告', 'workbench:analysis_reference', None, False, ['/analysis/', '/requests/', '/historical-cases/']),
+                  ('分析报告', 'workbench:analysis_reference', None, False, ['/analysis/', '/historical-cases/']),
                   ('价格搜索', 'workbench:unified_prices', None, False, ['/prices/', '/price-candidates/', '/catalog/', '/documents/', '/evidence/', '/machine-catalog/']),
                   ('造价指标', 'workbench:cost_analytics', None, False, [])],
     'framework': [('协议与结算', 'workbench:framework_hub', None, False, ['/business/']),
@@ -71,8 +71,7 @@ TABS = {
                ('用户与权限', 'workbench:integration_users', None, True, []),
                ('操作审计', 'workbench:integration_audit', None, True, []),
                ('运行状态', 'operations_status', None, True, ['/ops/']),
-               ('使用指南', 'workbench:help', None, False, []),
-               ('历史专项工具', 'workbench:legacy_entry', None, False, [])],
+               ('使用指南', 'workbench:help', None, False, [])],
 }
 # Card menu: icon and one-line description for each tab, by module and tab label.
 TAB_INFO = {
@@ -88,7 +87,7 @@ TAB_INFO = {
              '数据进度': ('trend', '入库与业务进度'), '台账导入': ('table', '供应商、合同台账模板导入')},
     'system': {'系统设置': ('gear', '上传参数、模型连接、AI 助手'), '用户与权限': ('users', '账号与授权范围'),
                '操作审计': ('list', '全部业务操作记录'), '运行状态': ('activity', '服务与数据运行状况'),
-               '使用指南': ('book', '各功能操作说明'), '历史专项工具': ('archive', '旧入口与专项工具')},
+               '使用指南': ('book', '各功能操作说明')},
 }
 # The card menu's heading where it differs from the sidebar label.
 MODULE_TITLES = {'suppliers': '供应商管理'}
@@ -119,7 +118,7 @@ def build(request):
     modules = {}
     for key, label, icon, name, perm, staff in MODULES:
         if key == 'system' and not user.is_superuser:
-            # Non-administrators still reach help and the legacy tool index.
+            # Non-administrators still reach the help page.
             name = 'workbench:help'
         elif not _allowed(user, perm, staff):
             continue

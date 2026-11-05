@@ -5,9 +5,9 @@ from backend.demo.services import match, parse_request, records, stats
 
 class DemoMvpTests(SimpleTestCase):
     def test_demo_pages_are_reachable(self):
-        for path in ('/demo/', '/demo/indicators/', '/demo/reference/',
+        for path in ('/demo/indicators/', '/demo/reference/',
                      '/demo/reference/report/', '/demo/framework/',
-                     '/demo/framework/work-order/', '/demo/review/'):
+                     '/demo/framework/work-order/'):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 200)
 

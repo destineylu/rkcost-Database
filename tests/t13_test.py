@@ -77,15 +77,6 @@ class T13MatchingTests(TestCase):
         with self.assertRaises(Exception):
             match(self.other, request.id)
 
-    def test_http_foreign_missing_revision_and_draft_are_404(self):
-        request = self.confirmed('拆除吊顶50㎡')
-        self.client.force_login(self.other)
-        self.assertEqual(self.client.get(f'/requests/{request.id}/historical-cases/').status_code, 404)
-        self.client.force_login(self.actor)
-        self.assertEqual(self.client.get(f'/requests/{request.id}/historical-cases/?revision=999').status_code, 404)
-        draft, _ = create_request(self.actor, '拆除吊顶50㎡')
-        self.assertEqual(self.client.get(f'/requests/{draft.id}/historical-cases/').status_code, 404)
-        self.assertEqual(self.client.get(f'/requests/{request.id}/historical-cases/?revision=nope').status_code, 404)
 
     @patch('backend.t13.search')
     def test_unit_aliases_and_unknown_status(self, search):

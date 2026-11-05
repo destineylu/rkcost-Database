@@ -287,7 +287,3 @@ def framework(request):
         'work_orders':WorkOrder.objects.count(),'settlements':SettlementDraft.objects.count()})
 
 
-@login_required
-@require_GET
-def legacy_entry(request):
-    return render(request,'workbench/legacy_entry.html',{'nav':'system_settings'})

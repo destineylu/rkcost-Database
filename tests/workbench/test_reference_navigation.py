@@ -4,7 +4,7 @@ but the daily smart-pricing navigation has one clear entry point.
 from types import SimpleNamespace
 
 from django.test import RequestFactory, SimpleTestCase
-from django.urls import resolve, reverse
+from django.urls import NoReverseMatch, resolve, reverse
 
 from backend.workbench.navigation import TABS, build
 
@@ -21,4 +21,6 @@ class ReferenceNavigationTests(SimpleTestCase):
         self.assertEqual([t['label'] for t in result['nav_tabs'] if t['active']], ['分析报告'])
         self.assertEqual(resolve(reverse('workbench:historical_cases')).url_name,
                          'historical_cases')
-        self.assertEqual(resolve(reverse('workbench:t12_new')).url_name, 't12_new')
+        # The early requirement-structuring pages were retired with the legacy tool index.
+        with self.assertRaises(NoReverseMatch):
+            reverse('workbench:t12_new')

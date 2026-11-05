@@ -22,11 +22,6 @@ def registry_login_required(view):
     return wrapped
 
 
-@require_GET
-@registry_login_required
-def home(request):
-    rows = records()
-    return render(request, 'demo/home.html', {'stats': stats(rows), 'nav': 'demo'})
 
 @require_GET
 @registry_login_required
@@ -91,7 +86,3 @@ def preview(request):
         return response
     return render(request, 'demo/preview.html', {'result': result, 'nav': 'framework','preview_key':request.GET.get('key')})
 
-@require_GET
-@registry_login_required
-def review(request):
-    return render(request, 'demo/review.html', {'rows': records(), 'nav': 'review'})

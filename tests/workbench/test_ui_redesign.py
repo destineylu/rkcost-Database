@@ -41,9 +41,19 @@ class NavigationTests(TestCase):
                  '/prices/unified/': 'reference', '/prices/unified/upload/': 'data', '/review-center/': 'framework',
                  '/business/price-batches/x/': 'framework', '/business/master-data/': 'data', '/suppliers/import/': 'data',
                  '/business/data-completion/': 'data', '/contract-search/': 'data', '/data/pending/': 'data',
-                 '/system/legacy/': 'system'}
+                 '/system/settings/': 'system'}
         for path, module in cases.items():
             self.assertEqual(navigation.active_module(path), module, path)
+
+    def test_retired_legacy_pages_are_gone(self):
+        admin = User.objects.create_superuser('ui-retired', password='fixture-only')
+        self.client.force_login(admin)
+        for path in ('/system/legacy/', '/requests/', '/v9-review/', '/v9-review/v12-held/', '/v14-quality/', '/v16-quality/', '/demo/', '/demo/review/'):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        page = self.client.get('/system/settings/')
+        self.assertNotContains(page, '历史专项工具')
+        self.assertNotIn('历史专项工具', [t['label'] for t in page.context['nav_tabs']])
+        self.assertNotContains(self.client.get('/help/'), '历史专项工具')
 
     def test_supplier_dashboard_keeps_its_own_entry(self):
         admin = User.objects.create_superuser('ui-supplier-admin', password='fixture-only')

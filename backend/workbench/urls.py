@@ -26,16 +26,10 @@ from . import history_query_views
 from . import batch_views
 from . import file_review_views
 from . import file_exception_views
-from . import v9_review_views
-from . import v12_held_views
-from . import v14_quality_views
-from . import v16_quality_views
 from . import quotation_views
 from backend.suppliers import views as supplier_views
 from backend.suppliers import integration_views as supplier_integration_views
 from . import business_views
-from . import t12_views
-from . import t13_views
 from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
 from . import analysis_views, framework_control_views, data_completion_views, framework_agreement_views, source_preview_views, contract_search_views
@@ -112,7 +106,6 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('framework/summary/',summary_views.by_agreement,name='framework_summary'),
     path('framework/agreements/',framework_agreement_views.index,name='framework_agreements'),
     path('framework/agreements/<str:key>/',framework_agreement_views.detail,name='framework_agreement_detail'),
-    path('system/legacy/',integration_admin_views.legacy_entry,name='legacy_entry'),
     path('projects/',supplier_integration_views.projects,name='projects'),
     path('suppliers/<uuid:supplier_id>/prices/',supplier_integration_views.prices,name='supplier_prices'),
     path('prices/unified/', unified_price_views.search, name='unified_prices'),
@@ -127,31 +120,14 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('suppliers/edit/<str:kind>/<uuid:object_id>/',supplier_views.edit,name='supplier_edit'),
     path('suppliers/import/',supplier_views.import_ledger,name='supplier_import'),
     path('suppliers/import/template/<str:kind>/',supplier_views.download_template,name='supplier_import_template'),
-    path('machine-catalog/readiness/',pdf_release_readiness_views.overview,name='pdf_release_readiness'),path('machine-catalog/release-batches/',pdf_release_batches_views.index,name='pdf_release_batches'),path('machine-catalog/release-batches/<uuid:batch_id>/',pdf_release_batches_views.detail,name='pdf_release_batch_detail'),path('machine-catalog/auto-review/',pdf_auto_review_views.overview,name='pdf_auto_review'),path('machine-catalog/auto-review/critical/',pdf_auto_review_views.critical_pages,name='pdf_auto_review_critical'),path('machine-catalog/auto-review/group/<str:group_key>/',pdf_auto_review_views.group_pages,name='pdf_auto_review_group'),path('machine-catalog/contract-groups/',pdf_contract_groups_views.index,name='pdf_contract_groups'),path('machine-catalog/contract-groups/<str:group_key>/propose/',pdf_contract_groups_views.propose_group,name='pdf_contract_group_propose'),path('machine-catalog/contract-groups/<str:group_key>/',pdf_contract_groups_views.detail,name='pdf_contract_group_detail'),path('machine-catalog/',machine_catalog_views.index,name='machine_catalog'),path('machine-catalog/source-pages/',machine_catalog_views.source_pages,name='machine_source_pages'),path('machine-catalog/source/<str:sha>/pdf/',machine_catalog_views.original_source_pdf,name='machine_source_pdf'),path('machine-catalog/source/<str:sha>/controlled-pdf/',machine_catalog_views.controlled_source_pdf,name='machine_controlled_source_pdf'),path('machine-catalog/source/<str:sha>/link-propose/',pdf_source_link_views.propose,name='pdf_source_link_propose'),path('machine-catalog/source/<str:sha>/page/<int:page>/attest/',machine_catalog_views.attest_source_page,name='machine_source_attest'),path('machine-catalog/source/<str:sha>/page/<int:page>/sign/',machine_catalog_views.sign_page_rows,name='machine_source_sign'),path('machine-catalog/source/<str:sha>/page/<int:page>/',machine_catalog_views.source_page,name='machine_source_page'),path('machine-catalog/<str:kind>/<path:record_id>/publish/',pdf_formal_publication_views.publication,name='pdf_formal_publication'),path('machine-catalog/<str:kind>/<path:record_id>/',machine_catalog_views.detail,name='machine_catalog_detail'),path('v16-quality/',v16_quality_views.overview,name='v16_quality'),
-    path('v14-quality/',v14_quality_views.cockpit,name='v14_quality'),
-    path('v9-review/',v9_review_views.index,name='v9_review'),
-    path('v9-review/v12-held/',v12_held_views.list_held,name='v12_held'),
-    path('v9-review/v12-held/<str:source_id>/<int:page>/',v12_held_views.held_page,name='v12_held_page'),
-    path('v9-review/v12-held/<str:source_id>/<int:page>/image/',v12_held_views.held_image,name='v12_held_image'),
-    path('v9-review/group/<str:source_id>/<int:page>/',v9_review_views.group,name='v9_group'),
-    path('v9-review/group/<str:source_id>/<int:page>/batch/',v9_review_views.group_batch,name='v9_group_batch'),
-    path('v9-review/<str:key>/save/',v9_review_views.decide,name='v9_review_save'),
-    path('v9-review/<str:key>/image/',v9_review_views.image,name='v9_review_image'),
-    path('v9-review/<str:key>/',v9_review_views.detail,name='v9_review_detail'),
+    path('machine-catalog/readiness/',pdf_release_readiness_views.overview,name='pdf_release_readiness'),path('machine-catalog/release-batches/',pdf_release_batches_views.index,name='pdf_release_batches'),path('machine-catalog/release-batches/<uuid:batch_id>/',pdf_release_batches_views.detail,name='pdf_release_batch_detail'),path('machine-catalog/auto-review/',pdf_auto_review_views.overview,name='pdf_auto_review'),path('machine-catalog/auto-review/critical/',pdf_auto_review_views.critical_pages,name='pdf_auto_review_critical'),path('machine-catalog/auto-review/group/<str:group_key>/',pdf_auto_review_views.group_pages,name='pdf_auto_review_group'),path('machine-catalog/contract-groups/',pdf_contract_groups_views.index,name='pdf_contract_groups'),path('machine-catalog/contract-groups/<str:group_key>/propose/',pdf_contract_groups_views.propose_group,name='pdf_contract_group_propose'),path('machine-catalog/contract-groups/<str:group_key>/',pdf_contract_groups_views.detail,name='pdf_contract_group_detail'),path('machine-catalog/',machine_catalog_views.index,name='machine_catalog'),path('machine-catalog/source-pages/',machine_catalog_views.source_pages,name='machine_source_pages'),path('machine-catalog/source/<str:sha>/pdf/',machine_catalog_views.original_source_pdf,name='machine_source_pdf'),path('machine-catalog/source/<str:sha>/controlled-pdf/',machine_catalog_views.controlled_source_pdf,name='machine_controlled_source_pdf'),path('machine-catalog/source/<str:sha>/link-propose/',pdf_source_link_views.propose,name='pdf_source_link_propose'),path('machine-catalog/source/<str:sha>/page/<int:page>/attest/',machine_catalog_views.attest_source_page,name='machine_source_attest'),path('machine-catalog/source/<str:sha>/page/<int:page>/sign/',machine_catalog_views.sign_page_rows,name='machine_source_sign'),path('machine-catalog/source/<str:sha>/page/<int:page>/',machine_catalog_views.source_page,name='machine_source_page'),path('machine-catalog/<str:kind>/<path:record_id>/publish/',pdf_formal_publication_views.publication,name='pdf_formal_publication'),path('machine-catalog/<str:kind>/<path:record_id>/',machine_catalog_views.detail,name='machine_catalog_detail'),
     path('',views.home,name='home'),path('catalog/',views.catalog,name='catalog'),path('login/',views.sign_in,name='login'),
-    path('demo/', demo_views.home, name='demo_home'),
     path('demo/indicators/', demo_views.indicators, name='demo_indicators'),
     path('demo/reference/', demo_views.reference, name='demo_reference'),
     path('demo/reference/report/', demo_views.reference_report, name='demo_report'),
     path('demo/framework/', demo_views.framework, name='demo_framework'),
     path('demo/framework/work-order/', demo_views.work_order, name='demo_work_order'),
     path('demo/framework/preview/', demo_views.preview, name='demo_preview'),
-    path('demo/review/', demo_views.review, name='demo_review'),
-    path('requests/',t12_views.index,name='t12_new'),path('requests/create/',t12_views.create,name='t12_create'),
-    path('requests/manual/',t12_views.manual_create,name='t12_manual_create'),
-    path('requests/<uuid:request_id>/',t12_views.edit,name='t12_edit'),path('requests/<uuid:request_id>/save/',t12_views.save,name='t12_save'),
-    path('requests/<uuid:request_id>/historical-cases/',t13_views.index,name='t13_matching'),
-    path('requests/<uuid:request_id>/historical-cases/handoff/',t13_views.handoff,name='t16_5_handoff'),
     path('quotations/',quotation_views.index,name='quotations'),
     path('quotations/<uuid:quote_id>/reference-candidates/',quote_integration_views.candidates,name='quote_reference_candidates'),
     path('quotations/<uuid:quote_id>/options/',quote_integration_views.options,name='quote_options'),

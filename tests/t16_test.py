@@ -85,10 +85,3 @@ class T16ComparabilityTests(TestCase):
         self.assertEqual(unit['history_confirmation'], 'unknown')
         self.assertEqual(unit['comparison'], HISTORY_UNKNOWN)
 
-    def test_http_entry(self):
-        req = self.request()
-        client = Client(); client.force_login(self.actor)
-        with patch('backend.t13.search', return_value=[]):
-            response = client.get(f'/requests/{req.id}/historical-cases/?revision=2&comparability=1')
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '可比性证据矩阵')

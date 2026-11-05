@@ -105,38 +105,9 @@ class T15ReferenceTests(TestCase):
             self.assertEqual(reference(self.actor, self.request().id)['work_items'][0]['price_references'], [])
             self.assertEqual(reference(self.actor, self.request('A座8层装修恢复，约50㎡').id)['work_items'], [])
 
-    def test_http_idor_revision_draft(self):
-        req = self.request()
-        url = f'/requests/{req.id}/historical-cases/?reference=1'
-        self.client.force_login(self.other)
-        self.assertEqual(self.client.get(url).status_code, 404)
-        self.client.force_login(self.actor)
-        for suffix in ['&revision=999', '&revision=bad', '&revision=1']:
-            self.assertEqual(self.client.get(url + suffix).status_code, 404)
 
-    def test_http_renders_evidence(self):
-        row = self.row()
-        with patch('backend.t13.search', return_value=[row]):
-            response = self.client.get(f'/requests/{self.request().id}/historical-cases/?reference=1')
-        self.assertContains(response, '125.5000')
-        self.assertContains(response, REFERENCE_INSUFFICIENT)
-        self.assertContains(response, '/evidence/' + row['row_evidence_id'])
 
-    def test_http_reference_mode_is_visible_without_reference_records(self):
-        with patch('backend.t13.search', return_value=[]):
-            response = self.client.get(f'/requests/{self.request().id}/historical-cases/?reference=1')
-        self.assertContains(response, '历史价格参考')
-        self.assertContains(response, PRICE_RANGE_STATUS)
 
-    def test_limits_before_search(self):
-        req = self.request()
-        snapshot = deepcopy(req.revisions.last().snapshot)
-        snapshot['work_items'] *= 21
-        revise_request(self.actor, req.id, snapshot, confirm=True)
-        with patch('backend.t13.search') as search:
-            response = self.client.get(f'/requests/{req.id}/historical-cases/?reference=1')
-        self.assertContains(response, '20个工作项', status_code=400)
-        search.assert_not_called()
 
     def test_invalid_price(self):
         for price in ['NaN', 'Infinity', '-1', 'bad']:
