@@ -14,7 +14,7 @@ MODULES = [
     ('quotes', '工程报价', 'calc', 'workbench:quotations', None, False),
     ('framework', '框架协议结算', 'stamp', 'workbench:framework_hub', 'core.view_business_settlement', False),
     ('suppliers', '供应商看板', 'building', 'workbench:supplier_dashboard', 'suppliers.view_supplier', False),
-    ('data', '资料中心', 'upload', 'workbench:intake_upload', 'core.view_nativeexcelpricecandidate', False),
+    ('data', '资料中心', 'upload', 'workbench:contract_search', 'core.view_nativeexcelpricecandidate', False),
     ('system', '系统管理', 'gear', 'workbench:integration_settings', None, True),
 ]
 GROUPS = [
@@ -58,10 +58,10 @@ TABS = {
     'suppliers': [('供应商看板', 'workbench:supplier_dashboard', None, False, []),
                   ('合同台账', 'workbench:supplier_contracts', None, False, []),
                   ('项目台账', 'workbench:projects', None, False, [])],
-    'data': [('上传资料', 'workbench:intake_upload', None, False, ['/prices/unified/upload/']),
+    'data': [('资料检索', 'workbench:contract_search', None, False, []),
+             ('上传资料', 'workbench:intake_upload', None, False, ['/prices/unified/upload/']),
              ('待处理', 'workbench:intake_pending', None, False, PENDING_PREFIXES),
              ('资料台账', 'workbench:data_completion', None, False, []),
-             ('资料检索', 'workbench:contract_search', None, False, []),
              ('数据进度', 'workbench:data_progress', None, False, ['/business/dashboard/']),
              ('台账导入', 'workbench:supplier_import', 'suppliers.add_suppliercontract', False, [])],
     'system': [('系统设置', 'workbench:integration_settings', None, True, []),

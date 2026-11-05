@@ -18,7 +18,7 @@ class DataProgressTests(TestCase):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.context['nav_module']['key'], 'data')
-            self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['上传资料', '待处理', '资料台账', '资料检索', '数据进度', '台账导入'])
+            self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['资料检索', '上传资料', '待处理', '资料台账', '数据进度', '台账导入'])
             self.assertEqual(sum(t['active'] for t in response.context['nav_tabs']), 1)
         self.assertEqual(navigation.active_module('/analytics/'), 'reference')
         self.assertEqual(len(navigation.MODULES), 7)

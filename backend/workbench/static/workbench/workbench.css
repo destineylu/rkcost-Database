@@ -264,6 +264,7 @@ tfoot th,tfoot td{background:var(--surface-2);color:var(--ink);font-weight:600;b
 .hero-search .button{min-height:48px;padding:0 18px}
 .hero-search .button.secondary{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff}
 .hero-search .button.secondary:hover{background:rgba(255,255,255,.2)}
+.hero-search.file-search{margin-top:10px}.hero-search.file-search input{min-height:42px;font-size:14px}.hero-search.file-search .button{min-height:42px}
 .hero-hints{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}
 .hero-hints button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#d6e2ee;border-radius:999px;padding:3px 11px;font-size:12.5px}
 .hero-hints button:hover{background:rgba(255,255,255,.2);color:#fff}

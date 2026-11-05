@@ -1,6 +1,7 @@
 {% extends 'workbench/base.html' %}{% block title %}工作台{% endblock %}{% block breadcrumb %}首页{% endblock %}{% block content %}
 <section class="hero start-work"><h1>{{ request.user.username }}，今天要处理什么工程？</h1>
 {% if can_price %}<form class="hero-search" method="get" action="{% url 'workbench:unified_prices' %}"><input id="hero-q" name="q" maxlength="200" required placeholder="输入清单名称、材料或规格，例如：石膏板吊顶、风机盘管" aria-label="快速查价关键词"><button class="button primary" type="submit">快速查价</button><button class="button secondary" type="submit" formaction="{% url 'workbench:assistant' %}">问 AI</button></form>
+<form class="hero-search file-search" method="get" action="{% url 'workbench:contract_search' %}" role="search"><input name="q" maxlength="150" required placeholder="找资料：项目、文件夹或文件名，例如：A座装修改造、结算" aria-label="查找原件资料"><button class="button secondary" type="submit">找资料</button></form>
 <p class="hero-link"><a href="{% url 'workbench:analysis_reference' %}">有完整的工程需求？进入智能造价分析 →</a><span class="muted">接收整段工程描述，生成带依据的参考报告</span></p>{% endif %}
 <div class="start-actions"><a class="start-card" href="{% url 'workbench:quotations' %}#new-quote"><strong>导入清单报价</strong><span>上传工程量清单，匹配历史单价，导出报价书</span></a>{% if can_framework %}<a class="start-card" href="{% url 'workbench:framework_hub' %}"><strong>框架协议结算</strong><span>协议单价 → 工单 → 自动计价 → 独立复核</span></a>{% endif %}</div></section>
 
@@ -22,5 +23,5 @@
 <span>正式发布价格 <b>{{ status.published }}</b></span>
 <span>待确认资料包 <b>{{ status.pending_packages }}</b></span></p>
 <p class="small muted mb0">技术核验一致不等于业务批准；只有经提交人以外的一人确认发布的价格才能用于正式结算。{% if can_framework and sim.total or can_framework and status.simulated_published %}<a href="{% url 'workbench:simulation_records' %}">查看模拟记录（{{ sim.total|add:status.simulated_published }}）</a>{% endif %}{% if show_sim %} · <a href="{% url 'workbench:home' %}">隐藏模拟记录</a>{% endif %}</p></div></section>{% endif %}
-<p class="small muted">已授权原件检索：{{ authorized_total }} 份结果</p>
+<p class="small muted">已授权原件检索：{{ authorized_total }} 份结果{% if can_price %} · <a href="{% url 'workbench:contract_search' %}">进入资料检索：查找文件、打开文件夹或原件 →</a>{% endif %}</p>
 {% endblock %}
