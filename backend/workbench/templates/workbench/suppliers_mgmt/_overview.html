@@ -1,0 +1,7 @@
+{% load supplier_tags %}{% if policy_status_counts %}<section class="panel"><div class="panel-heading"><div><h2>供应商管理概况</h2><p>按《供应商管理制度》V2.0：状态反映能否使用，等级反映履约表现，分别管理。</p></div><a class="button ghost compact" href="{% url 'workbench:supplier_records' %}">全部档案 →</a></div><div class="panel-body">
+<div class="metrics"><div><span>供应商主体</span><strong>{{ policy_suppliers }}</strong><small>品类资格 {{ policy_qualifications }} 项</small></div><div><span>证照需关注</span><strong>{{ policy_expiring }}</strong><small>90日内到期或已过期</small></div>
+<div><span>审批中事项</span><strong>{{ policy_pending_approvals }}</strong><small>附件6六类事项</small></div><div><span>未关闭整改</span><strong>{{ policy_open_rectifications }}</strong><small>逾期须升级措施</small></div></div>
+<div class="chain-strip">{% for label, n, t in policy_status_counts %}<span class="status {{ t }}">{{ label }} {{ n }}</span>{% endfor %}</div>
+{% if policy_chain_missing %}<div class="notice warning">以下事项的审批层级尚未按公司授权配置，暂不能提交：{{ policy_chain_missing|join:'；' }}。<a href="{% url 'workbench:supplier_approval_settings' %}">去配置 →</a></div>{% endif %}
+{% if policy_todos %}<h3>待办</h3><ul class="list-rows">{% for t in policy_todos %}<li><div class="row-main"><strong><span class="status {% if t.urgent %}warn{% else %}info{% endif %}">{{ t.kind }}</span> {{ t.title }}</strong><span class="row-meta">{{ t.what }}</span></div><a class="button secondary compact" href="{{ t.url }}">处理</a></li>{% endfor %}</ul><p class="small"><a href="{% url 'workbench:intake_pending' %}">全部待处理 →</a></p>{% endif %}
+</div></section>{% endif %}

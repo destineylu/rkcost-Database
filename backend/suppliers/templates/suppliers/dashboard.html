@@ -1,7 +1,8 @@
-{% extends 'workbench/base.html' %}{% block title %}供应商看板{% endblock %}{% block breadcrumb %}供应商看板{% endblock %}
+{% extends 'workbench/base.html' %}{% block title %}供应商总览{% endblock %}{% block breadcrumb %}供应商总览{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>供应商看板</h1><p>按已核实、未作废的主合同统计合作规模；补充协议以有效净调整计入，不重复计算合同份数。</p></div>
-<div class="actions">{% if perms.suppliers.add_suppliercontract %}<a class="button secondary" href="{% url 'workbench:supplier_import' %}">台账导入</a>{% endif %}{% if perms.suppliers.add_supplier %}<a class="button primary" href="{% url 'workbench:supplier_new' 'supplier' %}">＋ 新增供应商</a>{% endif %}</div></div>
+<div class="page-heading"><div><h1>供应商总览</h1><p>合作规模按已核实、未作废的主合同统计；补充协议以有效净调整计入，不重复计算合同份数。</p></div>
+<div class="actions">{% if perms.suppliers.add_suppliercontract %}<a class="button secondary" href="{% url 'workbench:supplier_import' %}">合同台账导入</a>{% endif %}{% if perms.suppliers.initiate_supplier_matters or perms.suppliers.manage_supplier_records %}<a class="button primary" href="{% url 'workbench:supplier_admission_new' %}">＋ 新供应商准入</a>{% endif %}</div></div>
+{% include 'workbench/suppliers_mgmt/_overview.html' %}
 {% if not supplier_total and candidate_counts.supplier %}<div class="notice info">已从历史资料中提取 <strong>{{ candidate_counts.supplier }}</strong> 个供应商名称候选、<strong>{{ candidate_counts.contract }}</strong> 个合同资料包候选，确权后自动进入本看板。{% if perms.suppliers.review_business_master %} <a href="{% url 'workbench:business_master_index' %}">前往主数据确权 →</a>{% endif %}</div>{% endif %}
 <section class="panel">{% include 'suppliers/filters.html' %}</section>
 <section class="metrics" aria-label="合同经营核心指标">

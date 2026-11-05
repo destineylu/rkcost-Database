@@ -1,0 +1,19 @@
+{% extends 'workbench/base.html' %}{% load supplier_tags %}{% block title %}审批事项{% endblock %}{% block breadcrumb %}风险与审批 / 审批{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>{{ item.title }}</h1><p>{{ item.get_matter_display }} · <span class="status {{ item.state|tone }}">{{ item.get_state_display }}</span> · 发起人 {{ item.initiated_by }} · {{ item.created_at|date:'Y-m-d H:i' }}{% if item.supplier %} · <a href="{% url 'workbench:supplier_record' item.supplier_id %}">{{ item.supplier.name }}</a>{% endif %}</p></div></div>
+<div class="supplier-grid">
+<section class="panel"><div class="panel-heading"><div><h2>事实及依据</h2></div></div><div class="panel-body"><p>{{ item.facts|linebreaksbr }}</p>
+{% if qualifications %}<p class="small">适用品类：{% for q in qualifications %}{{ q.category.level2 }}（现状态 {{ q.get_status_display }}）{% if not forloop.last %}、{% endif %}{% endfor %}</p>{% endif %}
+{% if item.payload.temporary %}<div class="notice warning">已先行临时暂停；如不批准将恢复原状态。</div>{% endif %}
+{% if related.admission %}<p><a href="{% url 'workbench:supplier_admission' related.admission.pk %}">查看准入申请（附件2）</a></p>{% endif %}
+{% if related.rating %}{% with c=related.rating.calculation %}<p>年度综合分 {{ related.rating.score|default:'—' }} · 等级 <span class="status {{ related.rating.grade|tone }}">{{ related.rating.grade }}</span> · {{ related.rating.get_method_display }}</p>{% for cap in c.caps %}<p class="small amber">{{ cap }}</p>{% endfor %}{% endwith %}{% endif %}
+{% if item.payload.action == 'update_profile' %}<table class="compact-table"><tbody>{% for k, v in item.payload.supplier.items %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}{% for k, v in item.payload.profile.items %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div></section>
+<section class="panel"><div class="panel-heading"><div><h2>审批流程</h2><p>流程为提交时按公司授权配置的环节。</p></div></div><div class="panel-body"><ol class="approval-steps">
+<li class="{% if item.reviewed_by %}done{% elif stage == 'review' %}now{% endif %}"><strong>供应商管理员复核登记</strong>{% if item.reviewed_by %}<span class="row-meta">{{ item.reviewed_by }}</span>{% endif %}</li>
+{% for s in item.steps %}<li class="{% if item.state == 'approved' or forloop.counter0 < item.current_step %}done{% elif forloop.counter0 == stage %}now{% endif %}"><strong>{{ s.label }}</strong><span class="row-meta">{{ s.group_name }} · 依据：{{ s.authority }}</span></li>{% endfor %}</ol>
+<ul class="list-rows">{% for a in actions %}<li><div class="row-main"><strong>{{ a.get_decision_display }} · {{ a.actor }}</strong><span class="row-meta">{{ a.created_at|date:'Y-m-d H:i' }} · {{ a.comment }}</span></div></li>{% endfor %}</ul>
+{% if can_act %}<form method="post" class="stack-form">{% csrf_token %}<label>意见<textarea name="comment" rows="2" required></textarea></label><div class="actions"><button class="button primary" name="decision" value="approve">{% if stage == 'review' %}复核通过，登记{% else %}同意{% endif %}</button><button class="button secondary" name="decision" value="reject">不同意</button></div></form>
+{% elif item.state == 'pending' and request.user.pk == item.initiated_by_id %}<form method="post" class="stack-form">{% csrf_token %}<label>撤回原因<input name="comment" required></label><button class="button secondary compact" name="decision" value="withdraw">撤回</button></form>
+{% elif item.state == 'pending' %}<p class="small muted">当前环节不由你处理（发起人和已处理过本事项的人不能再处理）。</p>{% endif %}
+{% if item.state != 'pending' and item.notify_supplier and perms.suppliers.manage_supplier_records %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="notify"><label>通知供应商日期<input type="date" name="notified_on" value="{{ item.notified_on|date:'Y-m-d' }}"></label><button class="button secondary compact">登记通知</button></form>{% endif %}
+</div></section></div>{% endblock %}

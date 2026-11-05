@@ -680,3 +680,65 @@ details.tech{display:inline-block;max-width:100%;vertical-align:top}details.tech
 .code-input{width:150px}.mt{margin-top:16px}
 .assistant-live{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}.live-partial{white-space:pre-wrap;margin-top:8px}.live-events{max-height:220px;overflow:auto}
 .unit-input{width:56px}
+/* ---------- Module card menu ---------- */
+.module-cards{background:var(--surface);border-bottom:1px solid var(--line);padding:16px 28px}
+.module-cards-head{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--ink);margin-bottom:12px}
+.module-cards-head .icon{width:20px;height:20px;color:var(--primary)}
+.module-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.menu-card{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);transition:border-color .15s,box-shadow .15s,transform .15s}
+.menu-card:hover{text-decoration:none;color:var(--ink);border-color:var(--card-fg);box-shadow:0 4px 14px rgba(15,23,42,.07);transform:translateY(-1px)}
+.menu-card.active{border-color:var(--card-fg);background:var(--card-bg);box-shadow:inset 3px 0 0 var(--card-fg)}
+.menu-card-icon{flex:0 0 36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--card-bg);color:var(--card-fg)}
+.menu-card.active .menu-card-icon{background:var(--card-fg);color:#fff}
+.menu-card-icon .icon{width:19px;height:19px}
+.menu-card-text{display:flex;flex-direction:column;min-width:0}
+.menu-card-text strong{font-size:14px;font-weight:600;line-height:1.4}
+.menu-card-text small{font-size:12.5px;color:var(--muted);line-height:1.45;margin-top:2px}
+.menu-card.tone-1{--card-fg:#0b6b66;--card-bg:#e8f5f3}
+.menu-card.tone-2{--card-fg:#2563eb;--card-bg:#eef4ff}
+.menu-card.tone-3{--card-fg:#7c3aed;--card-bg:#f4f0ff}
+.menu-card.tone-4{--card-fg:#c2410c;--card-bg:#fff4ec}
+.menu-card.tone-5{--card-fg:#0e7490;--card-bg:#ecfaff}
+.menu-card.tone-6{--card-fg:#be185d;--card-bg:#fdf0f6}
+.module-cards.compact{padding:10px 28px}
+.module-cards.compact .module-cards-grid{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin}
+.module-cards.compact .menu-card{flex:0 0 auto;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px}
+.module-cards.compact .menu-card-icon{flex-basis:28px;height:28px;border-radius:999px}
+.module-cards.compact .menu-card-icon .icon{width:15px;height:15px}
+.module-cards.compact .menu-card-text strong{font-size:13px;white-space:nowrap}
+@media(max-width:760px){.module-cards{padding:12px}.module-cards-grid{grid-template-columns:1fr 1fr}.module-cards.compact{padding:8px 12px}}
+@media(max-width:420px){.module-cards-grid{grid-template-columns:1fr}}
+@media print{.module-cards{display:none!important}}
+/* ---------- Supplier management ---------- */
+.supplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.supplier-grid>.panel{margin-bottom:0}
+.supplier-grid+.panel,.supplier-grid+.supplier-grid{margin-top:16px}
+.facts{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:0 0 10px}
+.facts dt{color:var(--muted);font-size:12.5px}.facts dd{margin:0;overflow-wrap:anywhere}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;margin-bottom:10px}
+.form-grid label,.stack-form>label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.form-grid input,.form-grid select,.stack-form textarea,.stack-form>label>input,.eval-table input,.eval-table select,.eval-table textarea,.compact-table td input,.compact-table td select{border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:5px 8px;background:#fff;min-width:0}
+.eval-table textarea{width:100%;min-width:180px}
+.inline-checks{border:0;padding:0;margin:6px 0 10px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.inline-checks legend{font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.inline-checks label{font-size:13px;display:inline-flex;gap:4px;align-items:center}
+.plain-fieldset{border:0;padding:0;margin:0;min-width:0}
+.check-box{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin:10px 0;background:var(--surface-2)}
+.checklist{list-style:none;padding:0;margin:6px 0 0}.checklist li{padding-left:20px;position:relative;font-size:13px;margin:3px 0}
+.checklist li::before{position:absolute;left:0;font-weight:700}.checklist li.ok::before{content:"✓";color:var(--ok)}.checklist li.no::before{content:"✗";color:var(--danger)}
+.inline-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.chain-strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.approval-steps{list-style:none;padding:0;margin:0 0 12px;counter-reset:none}
+.approval-steps li{position:relative;padding:6px 0 6px 24px;border-left:2px solid var(--line);margin-left:6px}
+.approval-steps li::before{content:"";position:absolute;left:-7px;top:11px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--line-strong)}
+.approval-steps li.done::before{background:var(--ok);border-color:var(--ok)}.approval-steps li.now::before{background:var(--blue);border-color:var(--blue)}
+.approval-steps li .row-meta{display:block;color:var(--muted);font-size:12px}
+.group-row td{background:var(--surface-3);font-weight:600;font-size:12.5px}
+.ai-hint{color:#7c3aed!important}
+.ai-box{border:1px dashed #c4b5fd;background:#faf7ff;border-radius:var(--radius);padding:10px 12px;margin-top:10px}
+.sticky-actions{position:sticky;bottom:0;background:var(--surface);padding:10px 0;border-top:1px solid var(--line);z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media(max-width:900px){.supplier-grid{grid-template-columns:1fr}.facts{grid-template-columns:90px 1fr}}
+.module-cards-grid.count-2,.module-cards-grid.count-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.module-cards-grid.count-3,.module-cards-grid.count-6,.module-cards-grid.count-5{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1180px){.module-cards-grid[class*=count-]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.module-cards-grid[class*=count-]{grid-template-columns:1fr}}

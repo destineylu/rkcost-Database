@@ -1,0 +1,7 @@
+{% extends 'workbench/base.html' %}{% block title %}发起履约评价{% endblock %}{% block breadcrumb %}评价与评级 / 发起评价{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>发起履约评价</h1><p>按被评价合同的主要采购内容选一张专项表；合同已关联品类资格的，默认使用该品类对应的评价表。同一合同只选一张专项表。</p></div></div>
+<section class="panel"><div class="panel-body"><form method="post" class="stack-form">{% csrf_token %}<div class="form-grid">
+<label>合同<select name="contract" required>{% for c in contracts %}<option value="{{ c.pk }}" {% if c.pk|stringformat:'s' == selected %}selected{% endif %}>{{ c.contract_number }} · {{ c.supplier.name }} · {{ c.title|truncatechars:30 }}</option>{% empty %}<option value="">（没有可评价的合同）</option>{% endfor %}</select></label>
+<label>专项评价表<select name="table"><option value="">按合同关联品类自动选择</option>{% for key, label in table_labels.items %}<option value="{{ key }}">{{ key }} {{ label }}</option>{% endfor %}</select></label>
+<label>评价类型<select name="eval_type"><option value="completion">合同完结</option><option value="milestone">关键节点</option><option value="periodic">季度/周期</option><option value="special">专项</option></select></label>
+<label>评价期间<input name="period" placeholder="如：2026年上半年"></label></div><button class="button primary">建立评价草稿</button></form></div></section>{% endblock %}

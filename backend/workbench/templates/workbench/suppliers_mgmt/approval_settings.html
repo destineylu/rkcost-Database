@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}{% block title %}审批设置{% endblock %}{% block breadcrumb %}风险与审批 / 审批设置{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>供应商事项审批设置</h1><p>附件6各事项的审批层级“按现行授权”，系统不预设任何层级。请管理员按公司授权文件逐级配置：每一级指定一个岗位组，并写明授权文件依据。未配置的事项不能提交审批。复核登记固定由供应商管理员完成。</p></div></div>
+{% for key, label, steps in chains %}<section class="panel"><div class="panel-heading"><div><h2>{{ label }}</h2><p>主办部门发起 → 供应商管理员复核登记 → {% for s in steps %}{{ s.label }}{% if not forloop.last %} → {% endif %}{% empty %}<span class="amber">尚未配置审批层级</span>{% endfor %}</p></div></div><div class="panel-body">
+{% if steps %}<ol class="approval-steps">{% for s in steps %}<li class="done"><strong>{{ s.order }}. {{ s.label }}</strong><span class="row-meta">岗位组：{{ s.group_name }} · 依据：{{ s.authority }}</span></li>{% endfor %}</ol>{% endif %}
+{% if can %}<form method="post" class="filters">{% csrf_token %}<input type="hidden" name="matter" value="{{ key }}"><label>环节名称<input name="label" placeholder="如：主办部门分管副总经理审核" required></label>
+<label>岗位组<select name="group">{% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% empty %}<option value="">（请先在用户与权限中建立岗位组）</option>{% endfor %}</select></label>
+<label>授权文件依据<input name="authority_reference" placeholder="文件名称及条款" required></label><button class="button secondary compact">增加一级</button></form>
+{% if steps %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="matter" value="{{ key }}"><input type="hidden" name="action" value="clear"><button class="button ghost compact">清空重配</button></form>{% endif %}{% endif %}
+</div></section>{% endfor %}{% if not can %}<p class="muted">只有管理员可以配置。</p>{% endif %}{% endblock %}

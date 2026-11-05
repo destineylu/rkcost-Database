@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from . import intake_views
 from . import assistant_views
+from . import supplier_mgmt_views as smv
 from . import machine_catalog_views
 from . import pdf_release_readiness_views
 from . import pdf_source_link_views
@@ -40,6 +41,23 @@ from . import simulation_views, repair_views, summary_views
 from . import analysis_views, framework_control_views, data_completion_views, framework_agreement_views, source_preview_views, contract_search_views
 app_name='workbench'
 urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
+    path('suppliers/records/',smv.records,name='supplier_records'),
+    path('suppliers/records/<uuid:supplier_id>/',smv.record,name='supplier_record'),
+    path('suppliers/records/<uuid:supplier_id>/action/',smv.record_action,name='supplier_record_action'),
+    path('suppliers/admissions/',smv.admissions,name='supplier_admissions'),
+    path('suppliers/admissions/new/',smv.admission,name='supplier_admission_new'),
+    path('suppliers/admissions/<uuid:admission_id>/',smv.admission,name='supplier_admission'),
+    path('suppliers/performance/',smv.performance,name='supplier_performance'),
+    path('suppliers/performance/<uuid:contract_id>/',smv.contract_performance,name='supplier_contract_performance'),
+    path('suppliers/evaluations/',smv.evaluations,name='supplier_evaluations'),
+    path('suppliers/evaluations/new/',smv.evaluation_new,name='supplier_evaluation_new'),
+    path('suppliers/evaluations/<uuid:evaluation_id>/',smv.evaluation,name='supplier_evaluation'),
+    path('suppliers/ratings/new/',smv.rating,name='supplier_rating'),
+    path('suppliers/risk/',smv.approvals,name='supplier_approvals'),
+    path('suppliers/risk/<uuid:approval_id>/',smv.approval,name='supplier_approval'),
+    path('suppliers/risk/settings/',smv.approval_settings,name='supplier_approval_settings'),
+    path('suppliers/risk/cleanup/',smv.cleanup,name='supplier_cleanup'),
+    path('suppliers/ledger/',smv.ledger_page,name='supplier_ledger'),
     path('analysis/',analysis_views.reference,name='analysis_reference'),
     path('business/data-completion/',data_completion_views.index,name='data_completion'),
     path('contract-search/',contract_search_views.index,name='contract_search'),

@@ -1,0 +1,16 @@
+{% extends 'workbench/base.html' %}{% load supplier_tags %}{% block title %}供应商档案{% endblock %}{% block breadcrumb %}供应商档案{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>供应商档案</h1><p>一企一档：按统一社会信用代码（无代码的用内部唯一编码）建档；一个供应商可有多个品类资格，各自记录风险、状态、服务区域和主办部门。状态与履约等级分开记录。</p></div>
+<div class="actions">{% if perms.suppliers.initiate_supplier_matters or perms.suppliers.manage_supplier_records %}<a class="button primary" href="{% url 'workbench:supplier_admission_new' %}">新供应商准入</a>{% endif %}<a class="button secondary" href="{% url 'workbench:supplier_ledger' %}">台账导入导出</a></div></div>
+<section class="panel"><div class="panel-body"><form method="get" class="filters"><label class="search-field">名称 / 信用代码 / 编码<input name="q" value="{{ q }}"></label>
+<label>状态<select name="status"><option value="">全部</option>{% for key, label in statuses %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>品类<select name="category"><option value="">全部</option>{% for c in categories %}<option value="{{ c.code }}" {% if c.code == category %}selected{% endif %}>{{ c.code }} {{ c.level1 }} / {{ c.level2 }}</option>{% endfor %}</select></label>
+<button class="button secondary">筛选</button></form>
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>供应商</th><th>统一社会信用代码</th><th>品类资格与状态</th><th>最近年度等级</th><th>证照提醒</th></tr></thead><tbody>
+{% for r in page %}<tr data-href="{% url 'workbench:supplier_record' r.supplier.pk %}"><td><a href="{% url 'workbench:supplier_record' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a><span class="row-meta">{{ r.supplier.supplier_code }}{% if r.blacklisted %} · <span class="status danger">黑名单</span>{% endif %}</span></td>
+<td class="mono">{{ r.supplier.unified_credit_code|default:'—（须核查或使用内部编码）' }}</td>
+<td>{% for q in r.qualifications %}<span class="status {{ q.status|tone }}">{{ q.category.level2 }} · {{ q.get_status_display }}</span> {% empty %}<span class="muted small">未登记品类资格</span>{% endfor %}</td>
+<td>{% if r.grade %}{{ r.grade.year }} {{ r.grade.get_grade_display }}{% else %}<span class="muted">—</span>{% endif %}</td>
+<td>{% if r.reminders %}<span class="status warn">{{ r.reminders }} 张需关注</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted">没有供应商档案。新供应商请走“准入管理”，存量供应商可按附件5台账导入。</td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination"><span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页 · 共 {{ page.paginator.count }} 个</span><div>{% if page.has_previous %}<a class="button secondary compact" href="?q={{ q|urlencode }}&status={{ status }}&category={{ category }}&page={{ page.previous_page_number }}">上一页</a>{% endif %}{% if page.has_next %}<a class="button secondary compact" href="?q={{ q|urlencode }}&status={{ status }}&category={{ category }}&page={{ page.next_page_number }}">下一页</a>{% endif %}</div></div>
+</div></section>{% endblock %}

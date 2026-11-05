@@ -55,9 +55,12 @@ TABS = {
                   ('按协议汇总', 'workbench:framework_summary', 'core.view_business_settlement', False, []),
                   ('协议资料台账', 'workbench:framework_agreements', None, False, []),
                   ('价格确认', 'workbench:integration_reviews', None, False, ['/business/price-batches/', '/price-review/'])],
-    'suppliers': [('供应商看板', 'workbench:supplier_dashboard', None, False, []),
-                  ('合同台账', 'workbench:supplier_contracts', None, False, []),
-                  ('项目台账', 'workbench:projects', None, False, [])],
+    'suppliers': [('供应商总览', 'workbench:supplier_dashboard', None, False, []),
+                  ('供应商档案', 'workbench:supplier_records', None, False, []),
+                  ('准入管理', 'workbench:supplier_admissions', None, False, []),
+                  ('合同与履约', 'workbench:supplier_performance', None, False, ['/suppliers/contracts/', '/projects/']),
+                  ('评价与评级', 'workbench:supplier_evaluations', None, False, ['/suppliers/ratings/']),
+                  ('风险与审批', 'workbench:supplier_approvals', None, False, ['/suppliers/risk/', '/suppliers/ledger/'])],
     'data': [('资料检索', 'workbench:contract_search', None, False, []),
              ('上传资料', 'workbench:intake_upload', None, False, ['/prices/unified/upload/']),
              ('待处理', 'workbench:intake_pending', None, False, PENDING_PREFIXES),
@@ -71,6 +74,24 @@ TABS = {
                ('使用指南', 'workbench:help', None, False, []),
                ('历史专项工具', 'workbench:legacy_entry', None, False, [])],
 }
+# Card menu: icon and one-line description for each tab, by module and tab label.
+TAB_INFO = {
+    'reference': {'AI 助手': ('spark', '自然语言查价、读原件、出报价草稿'), '分析报告': ('file', '可保存、可导出的造价分析报告'),
+                  '价格搜索': ('search', '历史价格检索，追溯到原表行'), '造价指标': ('chart', '指标统计与价格分布')},
+    'framework': {'协议与结算': ('stamp', '维修提报、核量、计价、结算'), '按协议汇总': ('sum', '按协议统计结算金额'),
+                  '协议资料台账': ('folder', '框架协议原件与价格清单'), '价格确认': ('check', '按合同批次一人确认发布')},
+    'suppliers': {'供应商总览': ('grid', '数量、合同金额、风险及待办'), '供应商档案': ('idcard', '主体信息、品类及证照'),
+                  '准入管理': ('clipboard', '资格预审、核验、试用转正'), '合同与履约': ('file', '合同、项目、履约记录'),
+                  '评价与评级': ('chart', '履约评分、年度等级'), '风险与审批': ('shield', '整改、暂停、申诉、审批')},
+    'data': {'上传资料': ('upload', '价格表、台账、合同自动识别入库'), '待处理': ('inbox', '所有需要人处理的事项'),
+             '资料台账': ('database', '逐文件登记与解析状态'), '资料检索': ('search', '按名称找原件和文件夹'),
+             '数据进度': ('trend', '入库与业务进度'), '台账导入': ('table', '供应商、合同台账模板导入')},
+    'system': {'系统设置': ('gear', '上传参数、模型连接、AI 助手'), '用户与权限': ('users', '账号与授权范围'),
+               '操作审计': ('list', '全部业务操作记录'), '运行状态': ('activity', '服务与数据运行状况'),
+               '使用指南': ('book', '各功能操作说明'), '历史专项工具': ('archive', '旧入口与专项工具')},
+}
+# The card menu's heading where it differs from the sidebar label.
+MODULE_TITLES = {'suppliers': '供应商管理'}
 LABELS = {key: label for key, label, *_ in MODULES}
 
 
@@ -116,5 +137,12 @@ def build(request):
         tab['active'] = best in tab['prefixes']
         del tab['prefixes']
     page = next((t['label'] for t in tabs if t['active']), '')
+    info = TAB_INFO.get(current, {})
+    for index, tab in enumerate(tabs):
+        tab['icon'], tab['desc'] = info.get(tab['label'], ('grid', ''))
+        tab['tone'] = index % 6 + 1
+    # The module's own front page shows the full card grid; deeper pages a compact strip.
+    full = bool(tabs) and path == tabs[0]['url']
     return {'nav_groups': [g for g in groups if g['items']], 'nav_module': modules.get(current) or {'label': LABELS.get(current, '')},
-            'nav_tabs': tabs if len(tabs) > 1 else [], 'nav_page': page}
+            'nav_tabs': tabs if len(tabs) > 1 else [], 'nav_page': page, 'nav_cards_full': full,
+            'nav_title': MODULE_TITLES.get(current) or (modules.get(current) or {}).get('label', LABELS.get(current, ''))}

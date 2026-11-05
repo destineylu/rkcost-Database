@@ -1,0 +1,114 @@
+{% extends 'workbench/base.html' %}{% load supplier_tags %}{% block title %}{{ supplier.name }}{% endblock %}{% block breadcrumb %}供应商档案 / {{ supplier.name }}{% endblock %}{% block content %}
+{% with can_manage=perms.suppliers.manage_supplier_records can_init=perms.suppliers.initiate_supplier_matters %}
+<div class="page-heading"><div><h1>{{ supplier.name }}{% if profile.blacklisted %} <span class="status danger">黑名单{% if profile.blacklist_until %}至 {{ profile.blacklist_until }}{% endif %}</span>{% endif %}</h1>
+<p class="mono">{{ supplier.unified_credit_code|default:'无统一社会信用代码' }} · 编码 {{ supplier.supplier_code }} · 最近合作 {{ last_cooperation|default:'无记录' }}</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:supplier_detail' supplier.pk %}">合同统计</a><a class="button secondary" href="{% url 'workbench:supplier_prices' supplier.pk %}">历史价格（{{ price_sources }} 个来源）</a><a class="button ghost" href="/assistant/?q={{ '请汇总供应商“'|urlencode }}{{ supplier.name|urlencode }}{{ '”的全部合同、历史价格、证照、履约评价和风险线索，并给出出处。'|urlencode }}">问 AI</a></div></div>
+{% if cooperation %}<div class="notice {% if cooperation.level == 'dormant' %}warning{% else %}neutral{% endif %}">{{ cooperation.text }}</div>{% endif %}
+
+<div class="supplier-grid">
+<section class="panel"><div class="panel-heading"><div><h2>主体主档</h2><p>变更须按附件6审批，批准后更新并保留历史版本。</p></div></div><div class="panel-body"><dl class="facts">
+<dt>法定代表人</dt><dd>{{ profile.legal_representative|default:'—' }}</dd><dt>实际控制人</dt><dd>{{ profile.actual_controller|default:'—' }}</dd>
+<dt>注册地址</dt><dd>{{ profile.registered_address|default:'—' }}</dd><dt>办公地址</dt><dd>{{ profile.office_address|default:'—' }}</dd>
+<dt>成立时间</dt><dd>{{ profile.established_on|default:'—' }}</dd><dt>联系人</dt><dd>{{ supplier.contact_name|default:'—' }} {{ supplier.contact_phone }}</dd>
+<dt>来源 / 推荐人</dt><dd>{{ profile.get_source_display|default:'—' }} {{ profile.recommender }}</dd><dt>关联关系</dt><dd>{{ profile.related_parties|default:'—'|linebreaksbr }}</dd>
+<dt>税务及收款</dt><dd>{% if sensitive %}{{ profile.tax_info|default:'—' }} {{ profile.bank_name }} <span class="mono">{{ profile.bank_account }}</span>{% else %}<span class="muted">受限资料，需敏感资料查看权限</span>{% endif %}</dd></dl>
+{% if can_manage or can_init %}<details><summary class="small">申请信息变更</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="change">
+<div class="form-grid"><label>名称<input name="name" value="{{ supplier.name }}"></label><label>统一社会信用代码<input name="unified_credit_code" value="{{ supplier.unified_credit_code }}" maxlength="18"></label>
+<label>法定代表人<input name="legal_representative" value="{{ profile.legal_representative }}"></label><label>实际控制人<input name="actual_controller" value="{{ profile.actual_controller }}"></label>
+<label>注册地址<input name="registered_address" value="{{ profile.registered_address }}"></label><label>联系人<input name="contact_name" value="{{ supplier.contact_name }}"></label><label>联系电话<input name="contact_phone" value="{{ supplier.contact_phone }}"></label>
+<label>关联关系<input name="related_parties" value="{{ profile.related_parties }}"></label>{% if sensitive %}<label>开户行<input name="bank_name" value="{{ profile.bank_name }}"></label><label>收款账户<input name="bank_account" value="{{ profile.bank_account }}"></label>{% endif %}</div>
+<label>变更事实及依据（供应商提交的变更资料）<textarea name="facts" rows="2" required minlength="8"></textarea></label><button class="button secondary compact">提交变更审批</button></form></details>{% endif %}
+</div></section>
+
+<section class="panel"><div class="panel-heading"><div><h2>品类资格</h2><p>每项资格分别准入、评价和调整；某一品类暂停或退出不影响其他品类。</p></div></div><div class="panel-body">
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>品类</th><th>风险</th><th>状态</th><th>服务区域 / 主办部门</th><th>日期</th></tr></thead><tbody>
+{% for q in qualifications %}<tr><td><strong>{{ q.category.level2 }}</strong><span class="row-meta">{{ q.category.code }} {{ q.category.level1 }}</span></td><td>{{ q.get_risk_level_display }}</td>
+<td><span class="status {{ q.status|tone }}">{{ q.get_status_display }}</span>{% if q.exception_until %}<span class="row-meta">例外准入至 {{ q.exception_until }}</span>{% endif %}{% if q.documents_due %}<span class="row-meta">补正期限 {{ q.documents_due }}</span>{% endif %}</td>
+<td>{{ q.service_area|default:'—' }}<span class="row-meta">{{ q.lead_department }}</span></td><td class="small">{% if q.trial_since %}试用 {{ q.trial_since }}{% endif %}{% if q.effective_since %}<br>有效 {{ q.effective_since }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted">未登记品类资格</td></tr>{% endfor %}</tbody></table></div>
+{% for q, check in trial_checks %}<div class="check-box"><strong>{{ q.category.level2 }}：试用转有效条件（制度4.5）</strong><ul class="checklist">{% for ok, text in check.1 %}<li class="{% if ok %}ok{% else %}no{% endif %}">{{ text }}</li>{% endfor %}</ul></div>{% endfor %}
+{% if can_manage or can_init %}<details><summary class="small">申请状态事项（试用转有效、暂停、休眠、再启用、退出、黑名单…）</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="status">
+<div class="form-grid"><label>事项<select name="kind">{% for key, v in status_actions.items %}<option value="{{ key }}">{{ v.1 }}</option>{% endfor %}</select></label>
+<fieldset class="inline-checks"><legend>适用品类</legend>{% for q in qualifications %}<label><input type="checkbox" name="qualifications" value="{{ q.pk }}"> {{ q.category.level2 }}</label>{% endfor %}</fieldset>
+<label>黑名单期限（不填为无期限，须说明理由）<input type="date" name="blacklist_until"></label><label>黑名单适用主体及关联主体<input name="blacklist_scope"></label></div>
+<label>事实、证据及处理建议（暂停、退出、黑名单须写明调查情况、供应商说明和专业意见）<textarea name="facts" rows="3" required minlength="8"></textarea></label>
+{% if can_manage %}<label><input type="checkbox" name="temporary" value="yes"> 紧急情况：先行临时暂停，同时补办审批（制度8.2，仅限暂停）</label>{% endif %}
+<button class="button secondary compact">提交审批</button><p class="small muted">AI 和系统只提供线索，状态变更须经审批后才生效。</p></form></details>
+<details><summary class="small">申请增加品类资格</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="qualification">
+<div class="form-grid"><label>品类<select name="category">{% for c in categories %}<option value="{{ c.code }}">{{ c.code }} {{ c.level1 }} / {{ c.level2 }}（默认{{ c.get_default_risk_display }}风险）</option>{% endfor %}</select></label>
+<label>风险等级<select name="risk_level"><option value="">按品类默认</option>{% for k, v in risks %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label><label>服务区域<input name="service_area"></label></div>
+<label>依据（资质、业绩、考察或替代核验情况）<textarea name="facts" rows="2" required minlength="8"></textarea></label><button class="button secondary compact">提交审批</button></form></details>{% endif %}
+</div></section>
+</div>
+
+<section class="panel" id="licenses"><div class="panel-heading"><div><h2>资质证照</h2><p>逐张登记；关键资质到期前90/60/30/7日提醒，非关键证照到期前30日提醒。到期未更新只登记风险，限制或暂停须审批。</p></div></div><div class="panel-body">
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>证照</th><th>编号 / 发证机关</th><th>适用品类</th><th>有效期</th><th>提醒</th><th>核验</th></tr></thead><tbody>
+{% for l, r in licenses %}<tr><td><strong>{{ l.license_type }}</strong>{% if l.is_key %} <span class="status info">关键</span>{% endif %}<span class="row-meta">{{ l.file_reference }}</span></td><td class="small">{{ l.number }}<br>{{ l.issuer }}</td>
+<td class="small">{% for c in l.categories.all %}{{ c.level2 }}{% if not forloop.last %}、{% endif %}{% empty %}全部{% endfor %}</td><td class="small">{{ l.issued_on|default:'' }} ～ {{ l.expires_on|default:'长期' }}</td>
+<td>{% if r %}<span class="status {% if r.level == 'expired' %}danger{% elif r.level == 'urgent' %}warn{% else %}info{% endif %}">{{ r.stage }}</span><span class="row-meta">{{ r.action }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+<td class="small">{{ l.get_review_state_display }}{% if l.verified_on %} {{ l.verified_on }}{% endif %}{% if l.source_note %}<br><span class="muted">{{ l.source_note }}</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">未登记证照</td></tr>{% endfor %}</tbody></table></div>
+{% if can_manage %}<details><summary class="small">登记证照</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="license">
+<div class="form-grid"><label>证照名称<input name="license_type" required></label><label>编号<input name="number"></label><label>发证机关<input name="issuer"></label><label>签发日<input type="date" name="issued_on"></label><label>到期日<input type="date" name="expires_on"></label>
+<label>存档位置<input name="file_reference"></label><label><input type="checkbox" name="is_key" value="yes"> 关键资质</label><label><input type="checkbox" name="verified" value="yes"> 已对照原件核验</label></div>
+<fieldset class="inline-checks"><legend>适用品类（不选为全部）</legend>{% for q in qualifications %}<label><input type="checkbox" name="categories" value="{{ q.category.code }}"> {{ q.category.level2 }}</label>{% endfor %}</fieldset>
+<button class="button secondary compact">登记</button></form></details>{% endif %}
+</div></section>
+
+<section class="panel"><div class="panel-heading"><div><h2>合同与项目</h2><p>{{ contracts|length }} 份合同，{{ projects|length }} 个项目。</p></div></div><div class="panel-body"><div class="table-scroll"><table class="compact-table"><thead><tr><th>合同</th><th>项目</th><th>金额</th><th>签订</th><th>履约登记</th><th>评价</th></tr></thead><tbody>
+{% for c in contracts %}<tr><td><a href="{% url 'workbench:supplier_contract_performance' c.pk %}"><strong>{{ c.contract_number }}</strong></a><span class="row-meta">{{ c.title }}</span></td><td class="small">{{ c.project.name }}</td><td class="num">{{ c.base_amount }}</td><td class="small">{{ c.signed_date|default:'—' }}</td>
+<td class="small">{% if c.performance %}{{ c.performance.start_date|default:'' }}～{{ c.performance.end_date|default:'' }}{% if c.performance.warranty_until %}<br>质保至 {{ c.performance.warranty_until }}{% endif %}{% else %}<span class="muted">未登记</span>{% endif %}</td>
+<td>{% for e in c.evaluations.all %}<a href="{% url 'workbench:supplier_evaluation' e.pk %}" class="status {{ e.state|tone }}">{{ e.total }} {{ e.grade }}</a> {% empty %}<span class="muted small">无</span>{% endfor %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">没有合同记录</td></tr>{% endfor %}</tbody></table></div></div></section>
+
+<div class="supplier-grid">
+<section class="panel"><div class="panel-heading"><div><h2>履约评价与年度等级</h2><p>等级反映履约表现，与生命周期状态分开。</p></div></div><div class="panel-body"><ul class="list-rows">
+{% for r in ratings %}<li><div class="row-main"><strong>{{ r.year }} 年度 · {{ r.get_grade_display }}</strong><span class="row-meta">{{ r.qualification.category|default:'主体' }} · {{ r.get_method_display }} · {{ r.score|default:'—' }} 分 · {{ r.get_state_display }}</span></div></li>{% endfor %}
+{% for e in evaluations %}<li><div class="row-main"><a href="{% url 'workbench:supplier_evaluation' e.pk %}"><strong>{{ e.contract.contract_number }} · {{ e.get_eval_type_display }}</strong></a><span class="row-meta">{{ e.period }} · {{ e.total }} 分 · {{ e.grade }} · {{ e.get_state_display }}</span></div></li>
+{% empty %}{% if not ratings %}<li class="muted small">无评价数据，年度按N级管理</li>{% endif %}{% endfor %}</ul></div></section>
+
+<section class="panel" id="events"><div class="panel-heading"><div><h2>履约事件</h2><p>质量、安全、进度、响应、投诉、验收、违约，重大问题不得只留在聊天或邮件中。</p></div></div><div class="panel-body"><ul class="list-rows">
+{% for e in events %}<li><div class="row-main"><strong>{{ e.occurred_on }} · {{ e.get_kind_display }}{% if e.severity == 'major' %} <span class="status warn">重大</span>{% endif %}{% if e.redline %} <span class="status danger">红线线索</span>{% endif %}</strong><span class="row-meta">{{ e.description|truncatechars:80 }} · 证据：{{ e.evidence|truncatechars:40 }}</span></div></li>{% empty %}<li class="muted small">无</li>{% endfor %}</ul>
+{% if can_manage or can_init or perms.suppliers.evaluate_supplier %}<details><summary class="small">登记履约事件</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="event">
+<div class="form-grid"><label>类型<select name="kind"><option value="quality">质量</option><option value="safety">安全</option><option value="progress">进度</option><option value="response">响应</option><option value="complaint">投诉</option><option value="acceptance">验收</option><option value="breach">违约</option><option value="other">其他</option></select></label>
+<label>日期<input type="date" name="occurred_on" required value="{{ today|date:'Y-m-d' }}"></label><label>合同<select name="contract"><option value="">—</option>{% for c in contracts %}<option value="{{ c.pk }}">{{ c.contract_number }}</option>{% endfor %}</select></label>
+<label>程度<select name="severity"><option value="general">一般</option><option value="major">重大</option></select></label><label><input type="checkbox" name="redline" value="yes"> 红线线索（围串标、贿赂、重大造假、重大安全质量事故）</label></div>
+<label>经过<textarea name="description" rows="2" required></textarea></label><label>证据索引（合同、验收、照片、工单、记录编号）<input name="evidence" required></label><button class="button secondary compact">登记</button></form></details>{% endif %}
+</div></section>
+</div>
+
+<section class="panel" id="rectifications"><div class="panel-heading"><div><h2>整改</h2><p>一般整改期原则上不超过30日；逾期、未通过或同类问题重复发生的，升级管理措施。</p></div></div><div class="panel-body">
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>问题</th><th>要求 / 期限</th><th>责任人 / 复核人</th><th>结论</th></tr></thead><tbody>
+{% for r in rectifications %}<tr><td><strong>{{ r.get_source_display }}</strong><span class="row-meta">{{ r.facts|truncatechars:60 }}</span></td><td class="small">{{ r.requirement|truncatechars:50 }}<br>期限 {{ r.deadline }}{% if not r.closed_at and r.deadline < today %} <span class="status danger">逾期</span>{% endif %}</td>
+<td class="small">{{ r.responsible }} / {{ r.reviewer }}</td><td>{% if r.review_conclusion %}<span class="status {% if r.review_conclusion == 'passed' %}ok{% elif r.review_conclusion == 'failed' %}danger{% else %}warn{% endif %}">{{ r.get_review_conclusion_display }}</span>{% else %}<span class="muted">待复核</span>{% endif %}
+{% if not r.closed_at and r.reviewer_id == request.user.pk %}<form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="review_rectification"><input type="hidden" name="rectification" value="{{ r.pk }}">
+<select name="conclusion"><option value="passed">通过</option><option value="more">限期补充</option><option value="failed">不通过</option></select><input name="note" placeholder="复核意见" required><input name="reply" placeholder="供应商整改回复"><button class="button secondary compact">复核</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">无整改记录</td></tr>{% endfor %}</tbody></table></div>
+{% if can_manage or can_init or perms.suppliers.evaluate_supplier %}<details><summary class="small">开具整改要求</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="rectification">
+<div class="form-grid"><label>来源<select name="source"><option value="evaluation">履约评价</option><option value="license">资质维护</option><option value="complaint">投诉</option><option value="inspection">检查</option><option value="breach">违约</option><option value="other">其他</option></select></label>
+<label>关联评价<select name="evaluation"><option value="">—</option>{% for e in evaluations %}<option value="{{ e.pk }}">{{ e.contract.contract_number }} {{ e.total }}分</option>{% endfor %}</select></label>
+<label>期限<input type="date" name="deadline" required></label><label>供应商责任人<input name="responsible" required></label><label>复核人<select name="reviewer">{% for u in users %}<option value="{{ u.pk }}">{{ u.username }}</option>{% endfor %}</select></label></div>
+<label>问题事实及影响<textarea name="facts" rows="2" required></textarea></label><label>证据索引<input name="evidence" required></label><label>整改要求及措施<textarea name="requirement" rows="2" required></textarea></label><button class="button secondary compact">开具</button></form></details>{% endif %}
+</div></section>
+
+<div class="supplier-grid">
+<section class="panel"><div class="panel-heading"><div><h2>状态变更记录</h2><p>不覆盖、不删除。</p></div></div><div class="panel-body"><ul class="list-rows">
+{% for c in changes %}<li><div class="row-main"><strong>{{ c.qualification.category.level2|default:'主体' }}：{{ c.from_status|status_label }} → <span class="status {{ c.to_status|tone }}">{{ c.to_status|status_label }}</span>{% if c.temporary %} <span class="status warn">临时</span>{% endif %}</strong><span class="row-meta">{{ c.created_at|date:'Y-m-d H:i' }} · {{ c.actor }} · {{ c.reason|truncatechars:60 }}</span></div></li>{% empty %}<li class="muted small">无</li>{% endfor %}</ul></div></section>
+<section class="panel"><div class="panel-heading"><div><h2>审批与申诉</h2></div></div><div class="panel-body"><ul class="list-rows">
+{% for a in approvals %}<li><div class="row-main"><a href="{% url 'workbench:supplier_approval' a.pk %}"><strong>{{ a.title|truncatechars:50 }}</strong></a><span class="row-meta"><span class="status {{ a.state|tone }}">{{ a.get_state_display }}</span> {{ a.created_at|date:'Y-m-d' }}</span></div></li>{% empty %}<li class="muted small">无</li>{% endfor %}
+{% for ap in appeals %}<li><div class="row-main"><strong>申诉 {{ ap.submitted_on }}{% if ap.late %} <span class="status warn">逾期提出</span>{% endif %}</strong><span class="row-meta">{{ ap.request|truncatechars:60 }}</span></div></li>{% endfor %}</ul>
+{% if can_manage or can_init %}<details><summary class="small">登记申诉</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="appeal">
+<div class="form-grid"><label>针对审批事项<select name="target_approval"><option value="">—</option>{% for a in approvals %}<option value="{{ a.pk }}">{{ a.title|truncatechars:40 }}</option>{% endfor %}</select></label><label>或针对评价<select name="target_evaluation"><option value="">—</option>{% for e in evaluations %}<option value="{{ e.pk }}">{{ e.contract.contract_number }} {{ e.total }}分</option>{% endfor %}</select></label>
+<label>收到通知日期<input type="date" name="notified_on" required></label><label>提出日期<input type="date" name="submitted_on" required value="{{ today|date:'Y-m-d' }}"></label></div>
+<label>申诉请求<textarea name="request" rows="2" required></textarea></label><label>证据<input name="evidence"></label><button class="button secondary compact">登记并提交复核</button><p class="small muted">五个工作日内提出；复核由非原评价、原审批人员处理。</p></form></details>{% endif %}
+</div></section>
+</div>
+
+<section class="panel" id="invitations"><div class="panel-heading"><div><h2>采购邀请及响应</h2><p>合理拒投不计入有效邀请；年度响应率低于50%的，年度等级最高为B。</p></div></div><div class="panel-body"><ul class="list-rows">
+{% for i in invitations %}<li><div class="row-main"><strong>{{ i.invited_on }} · {{ i.project }}</strong><span class="row-meta">{{ i.category.level2 }} · {% if not i.effective %}非有效邀请{% elif i.reasonable_refusal %}合理拒投：{{ i.refusal_reason }}{% elif i.responded %}已应邀{% else %}未应邀{% endif %}</span></div></li>{% empty %}<li class="muted small">无</li>{% endfor %}</ul>
+{% if can_manage or can_init %}<details><summary class="small">登记邀请</summary><form method="post" action="{% url 'workbench:supplier_record_action' supplier.pk %}" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="invitation">
+<div class="form-grid"><label>品类<select name="category">{% for q in qualifications %}<option value="{{ q.category_id }}">{{ q.category.level2 }}</option>{% endfor %}</select></label><label>采购项目<input name="project" required></label><label>邀请日期<input type="date" name="invited_on" required></label>
+<label>有效邀请<select name="effective"><option value="yes">是</option><option value="no">否（形式化邀约）</option></select></label><label>应邀<select name="responded"><option value="no">否</option><option value="yes">是（书面确认、下载文件或递交投标）</option></select></label>
+<label><input type="checkbox" name="reasonable_refusal" value="yes"> 合理拒投（经主办部门确认）</label><label>拒投原因<input name="refusal_reason"></label></div><button class="button secondary compact">登记</button></form></details>{% endif %}
+</div></section>
+{% endwith %}{% endblock %}

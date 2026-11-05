@@ -1,0 +1,10 @@
+{% extends 'workbench/base.html' %}{% block title %}存量清理{% endblock %}{% block breadcrumb %}风险与审批 / 存量清理{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>存量供应商清理（制度11.2）</h1><p>90日过渡期内完成名录合并、主体去重、编号和责任人补录，补齐关键资质和在执行合同。系统按材料和合作情况给出建议；勾选后按附件6提交审批，批准后才改状态。正在履约但材料不完整的，不得未经评估立即停用。</p></div></div>
+<form method="post">{% csrf_token %}<section class="panel"><div class="panel-body"><div class="table-scroll"><table class="compact-table"><thead><tr><th>选</th><th>供应商</th><th>统一社会信用代码 / 重复</th><th>品类资格</th><th>关键资质</th><th>最近合作</th><th>建议</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{% if r.kind %}<input type="checkbox" name="selected" value="{{ r.supplier.pk }}"><input type="hidden" name="kind_{{ r.supplier.pk }}" value="{{ r.kind }}">{% endif %}</td>
+<td><a href="{% url 'workbench:supplier_record' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a><span class="row-meta">{{ r.supplier.supplier_code }}</span></td>
+<td class="small">{{ r.supplier.unified_credit_code|default:'缺代码' }}{% if r.duplicate %} <span class="status warn">须查重</span>{% endif %}</td><td class="small">{% for q in r.qualifications %}{{ q.category.level2 }}（{{ q.get_status_display }}）{% if not forloop.last %}、{% endif %}{% empty %}<span class="amber">未登记</span>{% endfor %}</td>
+<td>{% if r.key_ok %}<span class="status ok">齐全</span>{% else %}<span class="status warn">待补</span>{% endif %}</td><td class="small">{{ r.last|default:'无记录' }}{% if r.months is not None %}（{{ r.months }}个月）{% endif %}</td><td class="small">{{ r.suggestion }}</td></tr>
+{% empty %}<tr><td colspan="7" class="muted">没有供应商记录。存量名录可先按附件5台账导入。</td></tr>{% endfor %}</tbody></table></div>
+{% if perms.suppliers.manage_supplier_records or perms.suppliers.initiate_supplier_matters %}<label>统一说明（可不填）<input name="facts" placeholder="制度第11.2条存量清理：按清理表核对材料与合作情况后提出"></label><button class="button primary">为所选提交过渡处理审批</button>{% endif %}
+</div></section></form>{% endblock %}

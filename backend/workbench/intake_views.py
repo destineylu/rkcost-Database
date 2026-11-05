@@ -141,6 +141,7 @@ def pending(request):
     """Everything that needs a person, in one place; each line links to where it is handled."""
     user = request.user
     from .home_data import my_todos
+    from backend.suppliers.todo import supplier_todos
     sources = NativeExcelSource.objects.filter(parsing_state__in=list(PARSE_PROBLEMS)).order_by('-created_at')
     context = {
         'todos': my_todos(user, limit=50),
@@ -148,6 +149,7 @@ def pending(request):
         'amount_mismatches': NativeExcelPriceCandidate.objects.filter(amount_check='MONEY_MISMATCH_REVIEW')
             .exclude(technical_resolution__disposition__in=['COST_ANALYSIS_NOT_BOQ', 'COLUMN_ALIGNED_ARITHMETIC']).count(),
         'can_master': user.has_perm('suppliers.review_business_master'),
+        'supplier_todos': supplier_todos(user),
     }
     if context['can_master']:
         try:

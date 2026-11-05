@@ -51,8 +51,9 @@ class NavigationTests(TestCase):
         response = self.client.get('/suppliers/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['nav_module']['label'], '供应商看板')
-        self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['供应商看板', '合同台账', '项目台账'])
-        self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['供应商看板'])
+        self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['供应商总览', '供应商档案', '准入管理', '合同与履约', '评价与评级', '风险与审批'])
+        self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['供应商总览'])
+        self.assertEqual(navigation.active_module('/suppliers/contracts/'), 'suppliers')
         self.assertEqual(navigation.active_module('/suppliers/import/'), 'data')
 
     def test_shell_groups_modules_and_marks_active_tab(self):
@@ -65,7 +66,8 @@ class NavigationTests(TestCase):
             self.assertIn(label, sidebar)
         for retired in ('审核中心', '历史价格库', '造价指标库', '资料检索'):
             self.assertNotIn(retired, sidebar)
-        self.assertContains(response, 'class="active" aria-current="page">使用指南')
+        self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['使用指南'])
+        self.assertContains(response, 'class="menu-card tone-5 active" aria-current="page"')
         self.assertNotContains(response, 'style="')
 
     def test_reader_without_price_rights_sees_no_restricted_modules(self):

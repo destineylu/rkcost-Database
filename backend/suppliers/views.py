@@ -75,6 +75,8 @@ def dashboard(request):
                                  'contract':BusinessMasterCandidate.objects.filter(kind='contract').count()}
     peak=max([p['amount'] for p in metrics.get('trend',[])] or [0])
     for point in metrics.get('trend',[]):point['w']=round(point['amount']*10/peak) if peak else 0
+    from backend.workbench.supplier_mgmt_views import overview_summary
+    context.update(overview_summary(request.user))
     return render(request,'suppliers/dashboard.html',context)
 
 @require_GET

@@ -177,3 +177,349 @@ class BusinessMasterDecision(models.Model):
         if not self._state.adding:raise ValidationError('审核记录不可覆盖')
         self.full_clean();return super().save(*args,**kwargs)
     def delete(self,*args,**kwargs):raise ValidationError('审核记录不可删除')
+
+
+# --- 供应商管理制度 RKWT-WL-ZD001 V2.0 -------------------------------------------------------
+# Status (can the supplier be used) and rating (how it performed) are kept apart (制度 7.5).
+STATUSES = [('applying', '申请中'), ('pending_fix', '待补正'), ('trial', '试用'), ('effective', '有效'),
+            ('rectifying', '限期整改'), ('suspended', '暂停使用'), ('dormant', '休眠'), ('exited', '退出'), ('blacklisted', '黑名单')]
+RISKS = [('high', '高'), ('medium', '中'), ('low', '低')]
+GRADES = [('A', 'A 优选'), ('B', 'B 合格'), ('C', 'C 条件合格'), ('D', 'D 不合格'), ('N', 'N 未评级')]
+SOURCES = [('previous', '既往合作'), ('internal', '内部推荐'), ('qualified_list', '合格库'), ('procurement', '采购响应'), ('other', '其他')]
+# 附件6 的六类事项
+MATTERS = [('admission', '新供应商入库'), ('exception', '现场替代核验或例外准入'),
+           ('qualification', '试用转有效、待补正转正及品类资格调整（含信息变更）'), ('rating', '年度评级及整改措施'),
+           ('status', '暂停、休眠、再启用、退出、黑名单'), ('appeal', '申诉复核')]
+EVALUATION_TABLES = [('4.1', '物资及设备采购类'), ('4.2', '工程施工类'), ('4.3', '设备维保及技术服务类'),
+                     ('4.4', '设计咨询类'), ('4.5', '营销策划类'), ('4.6', '行政人事及其他专业服务类')]
+
+
+class SupplierProfile(models.Model):
+    """Entity-level facts of one supplier (一企一档); the original Supplier row stays as it is."""
+    supplier = models.OneToOneField(Supplier, on_delete=models.PROTECT, related_name='profile')
+    legal_representative = models.CharField(max_length=100, blank=True)
+    actual_controller = models.CharField(max_length=200, blank=True)
+    registered_address = models.CharField(max_length=300, blank=True)
+    office_address = models.CharField(max_length=300, blank=True)
+    established_on = models.DateField(null=True, blank=True)
+    source = models.CharField(max_length=20, choices=SOURCES, blank=True)
+    recommender = models.CharField(max_length=200, blank=True)
+    related_parties = models.TextField(blank=True)
+    # Restricted fields (制度 9.3): shown only with view_supplier_sensitive.
+    tax_info = models.TextField(blank=True)
+    bank_name = models.CharField(max_length=200, blank=True)
+    bank_account = models.CharField(max_length=60, blank=True)
+    # Entity-wide blacklist (制度 8.4); per-category status lives on the qualification.
+    blacklisted = models.BooleanField(default=False)
+    blacklist_until = models.DateField(null=True, blank=True)
+    blacklist_scope = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        permissions = [('manage_supplier_records', '供应商管理员：维护供应商库、复核登记'),
+                       ('initiate_supplier_matters', '主办部门经办：发起准入、变更、评价和状态事项'),
+                       ('evaluate_supplier', '填写和确认履约评价'),
+                       ('view_supplier_sensitive', '查看收款账户、税务等敏感资料'),
+                       ('configure_supplier_approvals', '按公司授权配置审批流程')]
+
+
+class SupplierCategory(models.Model):
+    """附件1 三级分类目录；编码取消后不复用。"""
+    code = models.CharField(max_length=10, unique=True)
+    level1_code = models.CharField(max_length=4)
+    level1 = models.CharField(max_length=60)
+    level2 = models.CharField(max_length=60)
+    level3 = models.CharField(max_length=200)
+    default_risk = models.CharField(max_length=10, choices=RISKS)
+    evaluation_table = models.CharField(max_length=4, choices=EVALUATION_TABLES)
+    lead_department = models.CharField(max_length=120)
+    key_documents = models.TextField(blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['code']
+
+    def __str__(self):
+        return f'{self.level1} / {self.level2}'
+
+
+class SupplierQualification(models.Model):
+    """One category qualification of one supplier, approved, evaluated and adjusted on its own (制度 3.2)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='qualifications')
+    category = models.ForeignKey(SupplierCategory, on_delete=models.PROTECT, related_name='qualifications')
+    service_area = models.CharField(max_length=200, blank=True)
+    lead_department = models.CharField(max_length=120, blank=True)
+    risk_level = models.CharField(max_length=10, choices=RISKS)
+    status = models.CharField(max_length=15, choices=STATUSES, default='applying')
+    admission_conclusion = models.TextField(blank=True)
+    trial_since = models.DateField(null=True, blank=True)
+    effective_since = models.DateField(null=True, blank=True)
+    # Exception admission is valid only for the approved matter and period (制度 4.7).
+    exception_scope = models.TextField(blank=True)
+    exception_until = models.DateField(null=True, blank=True)
+    documents_due = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['supplier__name', 'category__code']
+        constraints = [models.UniqueConstraint(fields=['supplier', 'category'], name='supplier_one_qualification_per_category')]
+
+
+class SupplierLicense(models.Model):
+    """Each licence on its own record (制度 5.3)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='licenses')
+    categories = models.ManyToManyField(SupplierCategory, blank=True, related_name='licenses')
+    license_type = models.CharField(max_length=120)
+    number = models.CharField(max_length=120, blank=True)
+    issuer = models.CharField(max_length=200, blank=True)
+    issued_on = models.DateField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    is_key = models.BooleanField(default=False)
+    file_reference = models.CharField(max_length=500, blank=True)
+    verified_on = models.DateField(null=True, blank=True)
+    review_state = models.CharField(max_length=12, choices=[('pending', '待核验'), ('verified', '已核验'), ('rejected', '不符')], default='pending')
+    responsible = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    source_note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['expires_on', 'license_type']
+
+
+class SupplierApprovalStep(models.Model):
+    """Approval chain per 附件6 matter, set by an administrator from the company's authorisation; nothing is preset."""
+    matter = models.CharField(max_length=20, choices=MATTERS)
+    order = models.PositiveSmallIntegerField()
+    label = models.CharField(max_length=100)
+    group = models.ForeignKey('auth.Group', on_delete=models.PROTECT, related_name='+')
+    authority_reference = models.CharField(max_length=300)
+
+    class Meta:
+        ordering = ['matter', 'order']
+        constraints = [models.UniqueConstraint(fields=['matter', 'order'], name='supplier_approval_step_order')]
+
+
+class SupplierApproval(models.Model):
+    """One matter going through its approval chain; the change it carries is applied only after the last step."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    matter = models.CharField(max_length=20, choices=MATTERS)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name='approvals')
+    qualification = models.ForeignKey(SupplierQualification, on_delete=models.PROTECT, null=True, blank=True, related_name='approvals')
+    title = models.CharField(max_length=300)
+    payload = models.JSONField(default=dict)
+    facts = models.TextField()
+    state = models.CharField(max_length=12, choices=[('pending', '审批中'), ('approved', '已批准'), ('rejected', '未批准'), ('withdrawn', '已撤回')], default='pending')
+    steps = models.JSONField(default=list)  # chain snapshot taken when submitted
+    current_step = models.PositiveSmallIntegerField(default=0)
+    initiated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    notify_supplier = models.BooleanField(default=True)
+    notified_on = models.DateField(null=True, blank=True)
+    applied = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class SupplierApprovalAction(models.Model):
+    approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, related_name='actions')
+    step = models.PositiveSmallIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    decision = models.CharField(max_length=10, choices=[('review', '复核登记'), ('approve', '同意'), ('reject', '不同意'), ('withdraw', '撤回')])
+    comment = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+
+class SupplierStatusChange(models.Model):
+    """Every status change, never edited or deleted (制度 9.4)."""
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='status_changes')
+    qualification = models.ForeignKey(SupplierQualification, on_delete=models.PROTECT, null=True, blank=True, related_name='status_changes')
+    from_status = models.CharField(max_length=15, blank=True)
+    to_status = models.CharField(max_length=15)
+    reason = models.TextField()
+    temporary = models.BooleanField(default=False)
+    approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='status_changes')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class SupplierAdmission(models.Model):
+    """附件2 准入资格预审及现场核验表."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name='admissions')
+    name = models.CharField(max_length=200)
+    unified_credit_code = models.CharField(max_length=18, blank=True)
+    basic = models.JSONField(default=dict)
+    categories = models.ManyToManyField(SupplierCategory, related_name='admissions')
+    prequal = models.JSONField(default=dict)
+    verification = models.JSONField(default=dict)
+    exception = models.JSONField(default=dict)
+    risk_level = models.CharField(max_length=10, choices=RISKS, blank=True)
+    conclusion = models.CharField(max_length=12, choices=[('trial', '同意试用入库'), ('pending_fix', '待补正'), ('rejected', '不予准入')], blank=True)
+    documents_due = models.DateField(null=True, blank=True)
+    checks = models.JSONField(default=dict)
+    ai_extraction = models.JSONField(default=dict, blank=True)
+    state = models.CharField(max_length=12, choices=[('draft', '草稿'), ('submitted', '审批中'), ('approved', '已入库'), ('rejected', '未通过')], default='draft')
+    approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='admissions')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class ContractPerformance(models.Model):
+    """制度 6.1 contract registration facts, kept beside the original contract row."""
+    contract = models.OneToOneField(SupplierContract, on_delete=models.PROTECT, related_name='performance')
+    qualification = models.ForeignKey(SupplierQualification, on_delete=models.PROTECT, null=True, blank=True, related_name='contracts')
+    service_scope = models.TextField(blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    warranty_until = models.DateField(null=True, blank=True)
+    owner_name = models.CharField(max_length=100, blank=True)
+    evaluation_due = models.DateField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PerformanceEvent(models.Model):
+    """履约事实 (制度 6.2): not left in chats, mail or personal sheets."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='performance_events')
+    contract = models.ForeignKey(SupplierContract, on_delete=models.PROTECT, null=True, blank=True, related_name='performance_events')
+    kind = models.CharField(max_length=12, choices=[('quality', '质量'), ('safety', '安全'), ('progress', '进度'), ('response', '响应'),
+                                                    ('complaint', '投诉'), ('acceptance', '验收'), ('breach', '违约'), ('other', '其他')])
+    occurred_on = models.DateField()
+    description = models.TextField()
+    evidence = models.TextField()
+    severity = models.CharField(max_length=8, choices=[('general', '一般'), ('major', '重大')], default='general')
+    redline = models.BooleanField(default=False)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-occurred_on']
+
+
+class SupplierEvaluation(models.Model):
+    """附件3 单次履约评价：70 通用 + 30 专项；分数由程序计算，人工确认。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='evaluations')
+    contract = models.ForeignKey(SupplierContract, on_delete=models.PROTECT, related_name='evaluations')
+    qualification = models.ForeignKey(SupplierQualification, on_delete=models.PROTECT, null=True, blank=True, related_name='evaluations')
+    table = models.CharField(max_length=4, choices=EVALUATION_TABLES)
+    eval_type = models.CharField(max_length=10, choices=[('milestone', '关键节点'), ('periodic', '季度/周期'), ('completion', '合同完结'), ('special', '专项')])
+    period = models.CharField(max_length=100)
+    items = models.JSONField(default=list)
+    redistribution_reason = models.TextField(blank=True)
+    general_score = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    special_score = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    total = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    grade = models.CharField(max_length=1, choices=GRADES, blank=True)
+    redline = models.BooleanField(default=False)
+    redline_note = models.TextField(blank=True)
+    strengths = models.TextField(blank=True)
+    problems = models.TextField(blank=True)
+    duplicate_note = models.TextField(blank=True)
+    # Year amounts for the annual rating (附件4): settlement accepted in the rated year, or workload.
+    rated_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    settlement_in_year = models.DecimalField(max_digits=20, decimal_places=2, null=True, blank=True)
+    workload = models.DecimalField(max_digits=20, decimal_places=2, null=True, blank=True)
+    ai_suggestion = models.JSONField(default=dict, blank=True)
+    state = models.CharField(max_length=10, choices=[('draft', '草稿'), ('confirmed', '已确认')], default='draft')
+    evaluator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class Rectification(models.Model):
+    """整改要求 (制度 6.7、附件4 第三节)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='rectifications')
+    evaluation = models.ForeignKey(SupplierEvaluation, on_delete=models.PROTECT, null=True, blank=True, related_name='rectifications')
+    event = models.ForeignKey(PerformanceEvent, on_delete=models.PROTECT, null=True, blank=True, related_name='rectifications')
+    source = models.CharField(max_length=12, choices=[('evaluation', '履约评价'), ('license', '资质维护'), ('complaint', '投诉'), ('inspection', '检查'), ('breach', '违约'), ('other', '其他')])
+    facts = models.TextField()
+    evidence = models.TextField()
+    requirement = models.TextField()
+    deadline = models.DateField()
+    responsible = models.CharField(max_length=100)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    supplier_reply = models.TextField(blank=True)
+    review_conclusion = models.CharField(max_length=12, choices=[('passed', '通过'), ('more', '限期补充'), ('failed', '不通过')], blank=True)
+    review_note = models.TextField(blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['deadline']
+
+
+class SupplierInvitation(models.Model):
+    """采购邀请及响应 (制度 5.1)."""
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='invitations')
+    category = models.ForeignKey(SupplierCategory, on_delete=models.PROTECT, related_name='+')
+    project = models.CharField(max_length=250)
+    invited_on = models.DateField()
+    effective = models.BooleanField(default=True)
+    responded = models.BooleanField(default=False)
+    reasonable_refusal = models.BooleanField(default=False)
+    refusal_reason = models.CharField(max_length=300, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-invited_on']
+
+
+class AnnualRating(models.Model):
+    """附件4 年度综合评级：程序计算、人工提报、按授权审批。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='annual_ratings')
+    qualification = models.ForeignKey(SupplierQualification, on_delete=models.PROTECT, null=True, blank=True, related_name='annual_ratings')
+    year = models.PositiveSmallIntegerField()
+    method = models.CharField(max_length=10, choices=[('amount', '合同金额加权'), ('workload', '工作量加权'), ('equal', '等权'), ('single', '直接采用该次分数'), ('none', '无有效数据')])
+    calculation = models.JSONField(default=dict)
+    score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    grade = models.CharField(max_length=1, choices=GRADES)
+    risk_adjustment = models.CharField(max_length=8, choices=[('keep', '维持'), ('up', '上调'), ('down', '下调')], default='keep')
+    facts = models.TextField(blank=True)
+    approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='ratings')
+    state = models.CharField(max_length=10, choices=[('draft', '草稿'), ('submitted', '审批中'), ('approved', '已生效'), ('rejected', '未批准')], default='draft')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-year', 'supplier__name']
+
+
+class SupplierAppeal(models.Model):
+    """申诉 (制度 8.6)：收到通知五个工作日内，由非原评价人员复核。"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='appeals')
+    target_approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='appeals')
+    target_evaluation = models.ForeignKey(SupplierEvaluation, on_delete=models.PROTECT, null=True, blank=True, related_name='appeals')
+    notified_on = models.DateField()
+    submitted_on = models.DateField()
+    request = models.TextField()
+    evidence = models.TextField(blank=True)
+    late = models.BooleanField(default=False)
+    approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='appeal_reviews')
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
