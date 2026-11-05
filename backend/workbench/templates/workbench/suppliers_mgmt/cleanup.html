@@ -4,7 +4,7 @@
 {% for r in rows %}<tr><td>{% if r.kind %}<input type="checkbox" name="selected" value="{{ r.supplier.pk }}"><input type="hidden" name="kind_{{ r.supplier.pk }}" value="{{ r.kind }}">{% endif %}</td>
 <td><a href="{% url 'workbench:supplier_record' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a><span class="row-meta">{{ r.supplier.supplier_code }}</span></td>
 <td class="small">{{ r.supplier.unified_credit_code|default:'缺代码' }}{% if r.duplicate %} <span class="status warn">须查重</span>{% endif %}</td><td class="small">{% for q in r.qualifications %}{{ q.category.level2 }}（{{ q.get_status_display }}）{% if not forloop.last %}、{% endif %}{% empty %}<span class="amber">未登记</span>{% endfor %}</td>
-<td>{% if r.key_ok %}<span class="status ok">齐全</span>{% else %}<span class="status warn">待补</span>{% endif %}</td><td class="small">{{ r.last|default:'无记录' }}{% if r.months is not None %}（{{ r.months }}个月）{% endif %}</td><td class="small">{{ r.suggestion }}</td></tr>
+<td>{% if r.key_ok %}<span class="status ok">齐全</span>{% else %}<span class="status warn">待补</span>{% endif %}</td><td class="small">{{ r.last|date:'Y-m-d'|default:'无记录' }}{% if r.months is not None %}（{{ r.months }}个月）{% endif %}</td><td class="small">{{ r.suggestion }}</td></tr>
 {% empty %}<tr><td colspan="7" class="muted">没有供应商记录。存量名录可先按附件5台账导入。</td></tr>{% endfor %}</tbody></table></div>
 {% if perms.suppliers.manage_supplier_records or perms.suppliers.initiate_supplier_matters %}<label>统一说明（可不填）<input name="facts" placeholder="制度第11.2条存量清理：按清理表核对材料与合作情况后提出"></label><button class="button primary">为所选提交过渡处理审批</button>{% endif %}
 </div></section></form>{% endblock %}

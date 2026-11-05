@@ -160,9 +160,13 @@ def import_workbook(actor, upload):
             if not supplier or not row.get('证照名称'):
                 report['skipped'].append(f'证照记录第{n}行：' + ('找不到供应商' if not supplier else '缺证照名称'))
                 continue
+            expires = parse_date(row.get('到期日'))
+            if SupplierLicense.objects.filter(supplier=supplier, license_type=row['证照名称'][:120], number=row.get('证照编号', '')[:120], expires_on=expires).exists():
+                report['skipped'].append(f"证照记录第{n}行：{supplier.name} 已登记相同证照（{row['证照名称'][:20]} {row.get('证照编号', '')}），未重复登记")
+                continue
             license = SupplierLicense.objects.create(supplier=supplier, license_type=row['证照名称'][:120], number=row.get('证照编号', '')[:120],
                                                      issuer=row.get('发证机关', '')[:200], issued_on=parse_date(row.get('签发日')),
-                                                     expires_on=parse_date(row.get('到期日')), is_key=row.get('关键性') == '关键',
+                                                     expires_on=expires, is_key=row.get('关键性') == '关键',
                                                      file_reference=row.get('证照附件/存档位置', '')[:500], source_note='附件5导入，待核验')
             codes = [c for c in row.get('适用品类编码', '').replace('，', '、').replace(',', '、').split('、') if c]
             license.categories.set(SupplierCategory.objects.filter(code__in=codes))

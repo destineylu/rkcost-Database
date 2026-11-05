@@ -1,7 +1,7 @@
 {% extends 'workbench/base.html' %}{% load supplier_tags %}{% block title %}{{ supplier.name }}{% endblock %}{% block breadcrumb %}供应商档案 / {{ supplier.name }}{% endblock %}{% block content %}
 {% with can_manage=perms.suppliers.manage_supplier_records can_init=perms.suppliers.initiate_supplier_matters %}
 <div class="page-heading"><div><h1>{{ supplier.name }}{% if profile.blacklisted %} <span class="status danger">黑名单{% if profile.blacklist_until %}至 {{ profile.blacklist_until }}{% endif %}</span>{% endif %}</h1>
-<p class="mono">{{ supplier.unified_credit_code|default:'无统一社会信用代码' }} · 编码 {{ supplier.supplier_code }} · 最近合作 {{ last_cooperation|default:'无记录' }}</p></div>
+<p class="mono">{{ supplier.unified_credit_code|default:'无统一社会信用代码' }} · 编码 {{ supplier.supplier_code }} · 最近合作 {{ last_cooperation|date:'Y-m-d'|default:'无记录'  }}</p></div>
 <div class="actions"><a class="button secondary" href="{% url 'workbench:supplier_detail' supplier.pk %}">合同统计</a><a class="button secondary" href="{% url 'workbench:supplier_prices' supplier.pk %}">历史价格（{{ price_sources }} 个来源）</a><a class="button ghost" href="/assistant/?q={{ '请汇总供应商“'|urlencode }}{{ supplier.name|urlencode }}{{ '”的全部合同、历史价格、证照、履约评价和风险线索，并给出出处。'|urlencode }}">问 AI</a></div></div>
 {% if cooperation %}<div class="notice {% if cooperation.level == 'dormant' %}warning{% else %}neutral{% endif %}">{{ cooperation.text }}</div>{% endif %}
 
@@ -44,7 +44,7 @@
 <section class="panel" id="licenses"><div class="panel-heading"><div><h2>资质证照</h2><p>逐张登记；关键资质到期前90/60/30/7日提醒，非关键证照到期前30日提醒。到期未更新只登记风险，限制或暂停须审批。</p></div></div><div class="panel-body">
 <div class="table-scroll"><table class="compact-table"><thead><tr><th>证照</th><th>编号 / 发证机关</th><th>适用品类</th><th>有效期</th><th>提醒</th><th>核验</th></tr></thead><tbody>
 {% for l, r in licenses %}<tr><td><strong>{{ l.license_type }}</strong>{% if l.is_key %} <span class="status info">关键</span>{% endif %}<span class="row-meta">{{ l.file_reference }}</span></td><td class="small">{{ l.number }}<br>{{ l.issuer }}</td>
-<td class="small">{% for c in l.categories.all %}{{ c.level2 }}{% if not forloop.last %}、{% endif %}{% empty %}全部{% endfor %}</td><td class="small">{{ l.issued_on|default:'' }} ～ {{ l.expires_on|default:'长期' }}</td>
+<td class="small">{% for c in l.categories.all %}{{ c.level2 }}{% if not forloop.last %}、{% endif %}{% empty %}全部{% endfor %}</td><td class="small">{{ l.issued_on|date:'Y-m-d'|default:''  }} ～ {{ l.expires_on|date:'Y-m-d'|default:'长期'  }}</td>
 <td>{% if r %}<span class="status {% if r.level == 'expired' %}danger{% elif r.level == 'urgent' %}warn{% else %}info{% endif %}">{{ r.stage }}</span><span class="row-meta">{{ r.action }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
 <td class="small">{{ l.get_review_state_display }}{% if l.verified_on %} {{ l.verified_on }}{% endif %}{% if l.source_note %}<br><span class="muted">{{ l.source_note }}</span>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="6" class="muted">未登记证照</td></tr>{% endfor %}</tbody></table></div>
@@ -56,8 +56,8 @@
 </div></section>
 
 <section class="panel"><div class="panel-heading"><div><h2>合同与项目</h2><p>{{ contracts|length }} 份合同，{{ projects|length }} 个项目。</p></div></div><div class="panel-body"><div class="table-scroll"><table class="compact-table"><thead><tr><th>合同</th><th>项目</th><th>金额</th><th>签订</th><th>履约登记</th><th>评价</th></tr></thead><tbody>
-{% for c in contracts %}<tr><td><a href="{% url 'workbench:supplier_contract_performance' c.pk %}"><strong>{{ c.contract_number }}</strong></a><span class="row-meta">{{ c.title }}</span></td><td class="small">{{ c.project.name }}</td><td class="num">{{ c.base_amount }}</td><td class="small">{{ c.signed_date|default:'—' }}</td>
-<td class="small">{% if c.performance %}{{ c.performance.start_date|default:'' }}～{{ c.performance.end_date|default:'' }}{% if c.performance.warranty_until %}<br>质保至 {{ c.performance.warranty_until }}{% endif %}{% else %}<span class="muted">未登记</span>{% endif %}</td>
+{% for c in contracts %}<tr><td><a href="{% url 'workbench:supplier_contract_performance' c.pk %}"><strong>{{ c.contract_number }}</strong></a><span class="row-meta">{{ c.title }}</span></td><td class="small">{{ c.project.name }}</td><td class="num">{{ c.base_amount }}</td><td class="small">{{ c.signed_date|date:'Y-m-d'|default:'—'  }}</td>
+<td class="small">{% if c.performance %}{{ c.performance.start_date|date:'Y-m-d'|default:''  }}～{{ c.performance.end_date|date:'Y-m-d'|default:''  }}{% if c.performance.warranty_until %}<br>质保至 {{ c.performance.warranty_until }}{% endif %}{% else %}<span class="muted">未登记</span>{% endif %}</td>
 <td>{% for e in c.evaluations.all %}<a href="{% url 'workbench:supplier_evaluation' e.pk %}" class="status {{ e.state|tone }}">{{ e.total }} {{ e.grade }}</a> {% empty %}<span class="muted small">无</span>{% endfor %}</td></tr>
 {% empty %}<tr><td colspan="6" class="muted">没有合同记录</td></tr>{% endfor %}</tbody></table></div></div></section>
 

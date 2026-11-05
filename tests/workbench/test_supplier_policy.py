@@ -276,6 +276,16 @@ class LifecycleTests(TestCase):
         self.assertEqual(report['created'], ['新公司'])
         self.assertTrue(any('未覆盖' in s for s in report['skipped']))
         self.assertEqual(Supplier.objects.get(pk=supplier.pk).name, '庚公司')
+        licenses = upload.create_sheet('证照记录')
+        licenses.append(ledger.SHEETS['证照记录'])
+        licenses.append(['N1', '新公司', '安全生产许可证', 'AQ-1', '住建厅', '03-01', '2024-01-01', '2027-01-01', '关键'] + [''] * 5)
+        for _ in range(2):
+            again = io.BytesIO()
+            upload.save(again)
+            again.seek(0)
+            second = ledger.import_workbook(self.manager, again)
+        self.assertEqual(SupplierLicense.objects.filter(supplier__name='新公司').count(), 1)
+        self.assertTrue(any('未重复登记' in s for s in second['skipped']))
         q = SupplierQualification.objects.get(supplier__name='新公司')
         self.assertEqual(q.status, 'applying')
         self.assertIn('导入建议状态：有效', q.admission_conclusion)
@@ -321,6 +331,7 @@ class PageTests(TestCase):
         inner = self.client.get(f'/suppliers/records/{self.supplier.pk}/')
         self.assertFalse(inner.context['nav_cards_full'])
         self.assertContains(inner, '到期前30日内')
+        self.assertContains(inner, (date.today() + timedelta(days=20)).isoformat())   # dates as YYYY-MM-DD, not "Sept. 8"
         self.assertContains(self.client.get('/data/pending/'), '特种设备安装改造维修许可证')
 
     def test_reader_without_rights_cannot_open_or_change(self):
