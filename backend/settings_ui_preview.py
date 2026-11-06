@@ -24,4 +24,17 @@ SESSION_COOKIE_NAME = 'cost_preview_session'
 CSRF_COOKIE_NAME = 'cost_preview_csrf'
 FRAMEWORK_AGREEMENT_ROOT = os.environ.get('FRAMEWORK_AGREEMENT_ROOT') or None
 DEBUG = False
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '[::1]', 'nexus.tail449d27.ts.net']
+CSRF_TRUSTED_ORIGINS = [
+    'https://nexus.tail449d27.ts.net',
+    'https://nexus.tail449d27.ts.net:8443',
+]
+# Tailscale Serve terminates TLS and forwards to 127.0.0.1:8899.
+# Keep runserver bound to loopback. WorkbenchHeaders is first in MIDDLEWARE
+# and rejects non-loopback peers before any forwarded header is consumed.
+# Local processes are part of this trust boundary.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Both local HTTP debugging and tailnet HTTPS must retain working sessions.
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_SSL_REDIRECT = False
