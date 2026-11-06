@@ -9,9 +9,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 from backend.core.models import NativeExcelPriceCandidate, NativeExcelSource
 from backend.suppliers import master_data
 from backend.suppliers.models import BusinessMasterCandidate
-from backend.suppliers.spreadsheet_import import detect_kind, import_file
+from backend.suppliers.spreadsheet_import import KIND_LABELS, batch_allowed, detect_kind, import_file
 
-LEDGER_LABELS = {'supplier': '供应商档案', 'project': '合作项目', 'contract': '主合同台账', 'adjustment': '补充协议金额调整', 'quotation': 'Excel报价来源关联'}
+LEDGER_LABELS = dict(KIND_LABELS)
 PARSE_PROBLEMS = {'NO_SAFE_PRICED_ROWS': '没有识别出价格行，可能不是价格表或表头特殊'}
 
 
@@ -43,6 +43,9 @@ def upload(request):
         for upload_file, kind in zip(files, kinds):
             if not kind:
                 continue
+            if not batch_allowed(request.user):
+                ledgers.append({'name': upload_file.name, 'kind': '台账（' + LEDGER_LABELS[kind] + '）', 'status': '未导入：限定供应商范围的账号不能执行跨供应商批量导入', 'failed': True})
+                continue
             try:
                 outcome = import_file(upload_file, kind, request.user)
                 ledgers.append({'name': upload_file.name, 'kind': '台账（' + LEDGER_LABELS[kind] + '）', 'status': f"新增 {outcome['created']} 条，原有记录未覆盖"})
@@ -50,7 +53,7 @@ def upload(request):
                 ledgers.append({'name': upload_file.name, 'kind': '台账（' + LEDGER_LABELS[kind] + '）', 'status': '未导入：' + str(exc)[:180], 'failed': True})
         if not files and not documents:
             error = '请选择要上传的文件'
-    return render(request, 'workbench/intake_upload.html', {'results': results, 'ledgers': ledgers, 'error': error,
+    return render(request, 'workbench/intake_upload.html', {'results': results, 'ledgers': ledgers, 'error': error, 'ledger_kinds': KIND_LABELS,
                                                              'batch_limit': batch_limit, 'file_mb': file_mb})
 
 

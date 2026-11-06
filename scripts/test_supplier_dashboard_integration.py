@@ -76,7 +76,7 @@ def main():
         assert dashboard_stats(effective_contracts({'region':'上海'}))['contract_count']==0
         paths=['/suppliers/','/suppliers/?year=2025&category=engineering&region=%E5%8C%97%E4%BA%AC&project_type=office',
                '/suppliers/'+str(s.pk)+'/','/suppliers/contracts/','/suppliers/contracts/?show=draft',
-               '/suppliers/contracts/'+str(c1.pk)+'/','/suppliers/new/quotation/','/suppliers/import/']
+               '/suppliers/contracts/'+str(c1.pk)+'/','/suppliers/new/quotation/','/suppliers/ledger/']
         for path in paths:
             res=client.get(path);print('PAGE',path,res.status_code,len(res.content));assert res.status_code==200,(path,res.content[:300])
         content=client.get('/suppliers/'+str(s.pk)+'/').content.decode('utf8')
@@ -94,8 +94,8 @@ def main():
         # CSV bulk import must default contracts to draft, not trust claimed verified.
         csv_text='合同编号,合同名称,供应商编号,项目编号,签订日期,合同金额,业务类别,合同状态,来源依据\nTEST-C-005,批量导入测试,TEST-S-001,TEST-P-001,2025-03-12,1200,engineering,completed,MOCK-REF\n'
         uploaded=SimpleUploadedFile('contract.csv',csv_text.encode('utf-8-sig'),content_type='text/csv')
-        imported=client.post('/suppliers/import/',{'kind':'contract','file':uploaded})
-        assert imported.status_code==200
+        imported=client.post('/suppliers/ledger/',{'action':'business','kind':'contract','file':uploaded})
+        assert imported.status_code==302
         c5=SupplierContract.objects.get(contract_number='TEST-C-005')
         assert c5.record_state=='draft'
         assert dashboard_stats(effective_contracts())['contract_count']==2

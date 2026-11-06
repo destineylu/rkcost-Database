@@ -55,7 +55,6 @@ class ContractSearchTests(TestCase):
         self.assertContains(response, 'A座合同签字扫描.pdf')
         self.assertNotContains(response, 'B座施工合同.docx')
         self.assertContains(response, '本机打开原件')
-        self.assertEqual(navigation.active_module('/business/data-completion/'), 'data')
         self.assertIn('资料检索', [t['label'] for t in response.context['nav_tabs'] if t['active']])
         for kind, name in (
             ('pdf', 'A座合同签字扫描.pdf'),
@@ -69,14 +68,14 @@ class ContractSearchTests(TestCase):
             self.assertContains(result, name)
             self.assertGreaterEqual(result.context['page'].paginator.count, 1)
         self.assertEqual(self.client.get('/contract-search/', {'q': '不存在的合同'}).context['page'].paginator.count, 0)
-        self.assertEqual(self.client.get('/business/data-completion/?kind=pdf').context['page'].paginator.count, 1)
+        self.assertEqual(self.client.get('/contract-search/?kind=pdf').context['page'].paginator.count, 1)
 
     def test_native_open_preserves_contract_search_return_and_hash_verification(self):
         records = self.write_coverage()
         row = next(r for r in ledger_rows(self.actor) if r['path'] == records[0]['path'])
-        target = '/business/data-completion/open/' + row['file_key'] + '/'
+        target = '/contract-search/files/' + row['file_key'] + '/open/'
         back = '/contract-search/?q=A%E5%BA%A7&kind=pdf'
-        with patch('backend.workbench.data_completion_views.native_open') as opener:
+        with patch('backend.workbench.contract_search_views.native_open') as opener:
             response = self.client.post(target, {'return_to': back}, HTTP_HOST='127.0.0.1:8899')
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response.url, back)
@@ -84,7 +83,7 @@ class ContractSearchTests(TestCase):
             self.assertEqual(opener.call_args.args[1], records[0]['sha256'])
 
         Path(records[0]['path']).write_bytes(b'altered')
-        with patch('backend.workbench.data_completion_views.native_open') as opener:
+        with patch('backend.workbench.contract_search_views.native_open') as opener:
             self.assertEqual(self.client.post(target, {'return_to': back}, HTTP_HOST='127.0.0.1:8899').status_code, 302)
             opener.assert_not_called()
 
@@ -112,8 +111,8 @@ class ContractSearchTests(TestCase):
         self.assertContains(result, 'A座合同签字扫描.pdf')
         self.assertNotContains(result, 'B座施工合同.docx')
         row = ledger_rows(reader)[0]
-        target = '/business/data-completion/open/' + row['file_key'] + '/'
-        with patch('backend.workbench.data_completion_views.native_open') as opener:
+        target = '/contract-search/files/' + row['file_key'] + '/open/'
+        with patch('backend.workbench.contract_search_views.native_open') as opener:
             self.assertEqual(self.client.post(target,
                 {'return_to': '/contract-search/'}, HTTP_HOST='127.0.0.1:8899').status_code, 302)
             opener.assert_called_once()
@@ -172,7 +171,7 @@ class ContractSearchTests(TestCase):
             missing = self.client.get('/contract-search/', {'q': '未登记合同'},
                                       HTTP_HOST='127.0.0.1:8899')
             self.assertContains(missing, '未登记合同.doc')
-            self.assertContains(missing, '原件可查询（尚未登记入库）')
+            self.assertContains(missing, '未登记入库')
             unregistered = next(r for r in missing.context['page'] if r['file_name'] == '未登记合同.doc')
             target = f"/contract-search/unregistered/{unregistered['file_key']}/open/"
             with patch('backend.workbench.contract_search_views.native_open') as opener:
@@ -248,7 +247,7 @@ class ContractSearchTests(TestCase):
         self.assertFalse(item.exists())
         receipt = json.loads((receipts / (token + '.json')).read_text(encoding='utf8'))
         self.assertEqual(receipt['status'], 'accepted')
-        from backend.workbench.data_completion_views import wait_open_receipt
+        from backend.workbench.contract_search_views import wait_open_receipt
         with override_settings(WORKBENCH_ROOT=self.root):
             result_dir = self.root / 'desktop-opener' / 'results'
             result_dir.mkdir(parents=True)

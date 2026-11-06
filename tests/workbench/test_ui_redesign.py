@@ -39,8 +39,8 @@ class NavigationTests(TestCase):
                  '/analytics/': 'reference', '/framework/agreements/': 'framework',
                  '/business/work-orders/x/': 'framework', '/suppliers/contracts/': 'suppliers',
                  '/prices/unified/': 'reference', '/prices/unified/upload/': 'data', '/review-center/': 'framework',
-                 '/business/price-batches/x/': 'framework', '/business/master-data/': 'data', '/suppliers/import/': 'data',
-                 '/business/data-completion/': 'data', '/contract-search/': 'data', '/data/pending/': 'data',
+                 '/business/price-batches/x/': 'framework', '/business/master-data/': 'data',
+                 '/contract-search/': 'data', '/data/pending/': 'data',
                  '/system/settings/': 'system'}
         for path, module in cases.items():
             self.assertEqual(navigation.active_module(path), module, path)
@@ -64,7 +64,6 @@ class NavigationTests(TestCase):
         self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['供应商总览', '供应商档案', '准入管理', '合同与履约', '评价与评级', '风险与审批'])
         self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['供应商总览'])
         self.assertEqual(navigation.active_module('/suppliers/contracts/'), 'suppliers')
-        self.assertEqual(navigation.active_module('/suppliers/import/'), 'data')
 
     def test_shell_groups_modules_and_marks_active_tab(self):
         admin = User.objects.create_superuser('ui-admin', password='fixture-only')

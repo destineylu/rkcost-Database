@@ -10,6 +10,8 @@ from django.utils import timezone
 from datetime import datetime
 import json
 
+from backend.workbench.data_progress import source_statistics
+
 
 @require_GET
 def health(request):
@@ -38,4 +40,6 @@ def status(request):
     except (KeyError,ValueError,TypeError):fresh=False
     return render(request,'workbench/operations_status.html',{'nav':'system_settings','probe':probe,
         'fresh':fresh,'backup':backup,'paused':(root/'paused.flag').exists(),
-        'backup_alert':read('backup-alert.json'),'maintenance_alert':read('maintenance-alert.json')})
+        'backup_alert':read('backup-alert.json'),'maintenance_alert':read('maintenance-alert.json'),
+        # Former 资料中心 · 数据进度 figures, for the administrator only.
+        'source_stats':source_statistics(request)})

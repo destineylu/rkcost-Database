@@ -10,57 +10,59 @@ from backend.suppliers.models import Supplier, SupplierAccess
 
 
 @override_settings(WORKBENCH_MODE='registry')
-class DataProgressTests(TestCase):
+class SourceRegistryTests(TestCase):
+    """资料检索 carries the former 资料台账: registration, parsing status, price rows, export, local open."""
     setUp = fixture.FunctionIntegrationTests.setUp
 
-    def test_navigation_tabs_legacy_and_indicators(self):
-        for url in ('/business/data-completion/', '/business/data-completion/progress/', '/business/dashboard/'):
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.context['nav_module']['key'], 'data')
-            self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['资料检索', '上传资料', '待处理', '资料台账', '数据进度', '台账导入'])
-            self.assertEqual(sum(t['active'] for t in response.context['nav_tabs']), 1)
+    def test_data_centre_has_three_tabs_and_the_old_pages_are_gone(self):
+        response = self.client.get('/contract-search/')
+        self.assertEqual(response.context['nav_module']['key'], 'data')
+        self.assertEqual([t['label'] for t in response.context['nav_tabs']], ['资料检索', '上传资料', '待处理'])
+        self.assertEqual(sum(t['active'] for t in response.context['nav_tabs']), 1)
+        for url in ('/business/data-completion/', '/business/data-completion/progress/', '/business/dashboard/', '/suppliers/import/'):
+            self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(navigation.active_module('/analytics/'), 'reference')
         self.assertEqual(len(navigation.MODULES), 7)
-        self.assertNotIn('数据覆盖与进展', str(navigation.TABS['reference']))
 
-    def test_live_counts_and_no_personal_quotes(self):
-        response = self.client.get('/business/data-completion/progress/')
-        stats = response.context['data_stats']
+    def test_ingestion_figures_moved_to_the_admin_status_page(self):
+        response = self.client.get('/ops/status/')
+        stats = response.context['source_stats']
         self.assertEqual(stats['已登记Excel文件（路径数）'], 1)
         self.assertEqual(stats['已提取完整价格候选（行）'], 2)
         self.assertEqual(stats['技术校验通过（行）'] + stats['待处理技术异常（行）'], 2)
-        self.assertNotContains(response, '我的报价草稿')
-        self.assertNotContains(response, '我的费用完整报价')
-        self.assertEqual(response.context['business_stats']['当前可用正式原生价格（行）'], 0)
-        self.assertContains(response, '当前待处理事项')
-        self.assertNotContains(response, 'name="business_confirmed"')
+        self.assertContains(response, '资料入库统计')
         self.assertEqual(NativeExcelPriceCandidate.objects.count(), 2)
 
     def test_ledger_filters_details_export_use_same_database_rows(self):
         ExcelIntegrationRun.objects.create(source=self.source, parser_version='QA', status='ERROR', findings={'error':'Synthetic parser issue'})
-        response = self.client.get('/business/data-completion/?kind=excel')
+        response = self.client.get('/contract-search/?kind=excel&state=priced')
         self.assertEqual(response.context['page'].paginator.count, 1)
         self.assertContains(response, '查看价格明细')
         self.assertContains(response, 'Synthetic parser issue')
-        self.assertNotContains(response, '新增完整 / 缺字段记录')
-        self.assertEqual(self.client.get('/business/data-completion/?q=nonexistent').context['page'].paginator.count, 0)
-        exported = self.client.get('/business/data-completion/?kind=excel&export=xlsx')
+        self.assertContains(response, '导出登记清单')
+        self.assertEqual(self.client.get('/contract-search/?kind=excel&state=error').context['page'].paginator.count, 1)
+        self.assertEqual(self.client.get('/contract-search/?kind=excel&state=no_price').context['page'].paginator.count, 0)
+        self.assertEqual(self.client.get('/contract-search/?q=nonexistent').context['page'].paginator.count, 0)
+        exported = self.client.get('/contract-search/?kind=excel&state=priced&export=xlsx')
         book = load_workbook(io.BytesIO(exported.content))
         self.assertEqual(book.active.max_row, 2)
-        self.assertEqual(book.active['F2'].value, '2')
+        self.assertEqual(book.active['G2'].value, '2')
+        self.assertEqual(book.active['N2'].value, 'Synthetic parser issue')
 
     def test_permissions_do_not_expand(self):
         user = get_user_model().objects.create_user('progress-reader')
         self.client.force_login(user)
-        urls = ['/business/data-completion/', '/business/data-completion/progress/', '/business/dashboard/']
+        urls = ['/contract-search/', '/contract-search/?export=xlsx']
         for url in urls: self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get('/ops/status/').status_code, 403)
         codes = ['view_nativeexcelpricecandidate', 'view_nativeexcelpartialpriceevidence', 'view_excelpriceintake', 'view_machinepriceintake']
         user.user_permissions.add(*Permission.objects.filter(content_type__app_label='core', codename__in=codes))
-        response = self.client.get(urls[1])
+        response = self.client.get(urls[0])
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn('已确认主合同（份）', response.context['business_stats'])
-        self.assertNotContains(response, '合同及供应商确权</a>')
+        # No source grants: nothing to list or export, and no 未登记 originals for a non-administrator.
+        self.assertEqual(response.context['scoped_total'], 0)
+        self.assertNotIn('unregistered', dict(response.context['states']))
+        self.assertEqual(load_workbook(io.BytesIO(self.client.get(urls[1]).content)).active.max_row, 1)
         supplier = Supplier.objects.create(supplier_code='SCOPE', name='Scoped supplier')
         SupplierAccess.objects.create(user=user, supplier=supplier)
         for url in urls: self.assertEqual(self.client.get(url).status_code, 403)
@@ -124,21 +126,21 @@ class DataProgressTests(TestCase):
                 path=str(document), sha256=sha, suffix='.pdf', registry_present=True,
                 technical_status='PDF_EXISTING_EVIDENCE_OR_UNEXTRACTED_NO_NEW_OCR')]), encoding='utf8')
         entry = next(r for r in ledger_rows(self.actor) if r['display_path'] == str(document))
-        url = '/business/data-completion/open/' + entry['file_key'] + '/'
-        self.assertContains(self.client.get('/business/data-completion/'), '本机打开')
+        url = '/contract-search/files/' + entry['file_key'] + '/open/'
+        self.assertContains(self.client.get('/contract-search/'), '本机打开原件')
         self.assertEqual(self.client.get(url).status_code, 405)
-        with patch('backend.workbench.data_completion_views.native_open') as launcher:
-            result = self.client.post(url, {'return_to': '/business/data-completion/?kind=pdf'}, HTTP_HOST='127.0.0.1:8899')
+        with patch('backend.workbench.contract_search_views.native_open') as launcher:
+            result = self.client.post(url, {'return_to': '/contract-search/?kind=pdf'}, HTTP_HOST='127.0.0.1:8899')
             self.assertEqual(result.status_code, 302)
-            self.assertEqual(result.url, '/business/data-completion/?kind=pdf')
+            self.assertEqual(result.url, '/contract-search/?kind=pdf')
             launcher.assert_called_once()
             self.assertEqual(str(launcher.call_args.args[0]), str(document.resolve()))
         # Content is no longer identical to the registered hash.
         document.write_bytes(b'changed')
-        with patch('backend.workbench.data_completion_views.native_open') as launcher:
+        with patch('backend.workbench.contract_search_views.native_open') as launcher:
             self.assertEqual(self.client.post(url, HTTP_HOST='127.0.0.1:8899').status_code, 302)
             launcher.assert_not_called()
-        with patch('backend.workbench.data_completion_views.native_open') as launcher:
+        with patch('backend.workbench.contract_search_views.native_open') as launcher:
             self.assertEqual(self.client.post(url, REMOTE_ADDR='192.168.0.10', HTTP_HOST='127.0.0.1:8899').status_code, 403)
             launcher.assert_not_called()
 
@@ -152,12 +154,12 @@ class DataProgressTests(TestCase):
             registry_id='record-one', original_path=str(document))
         grant = SourceGrant.objects.create(user=reader, occurrence=occurrence)
         self.client.force_login(reader)
-        with patch('backend.workbench.data_completion_views.native_open') as launcher:
+        with patch('backend.workbench.contract_search_views.native_open') as launcher:
             self.assertEqual(self.client.post(url, HTTP_HOST='127.0.0.1:8899').status_code, 302)
             launcher.assert_not_called()  # still hash-mismatched
         grant.revoked_at = timezone.now()
         grant.save()
-        with patch('backend.workbench.data_completion_views.native_open') as launcher:
+        with patch('backend.workbench.contract_search_views.native_open') as launcher:
             self.assertEqual(self.client.post(url, HTTP_HOST='127.0.0.1:8899').status_code, 404)
             launcher.assert_not_called()
 
@@ -166,7 +168,7 @@ class DataProgressTests(TestCase):
         import json
         import time
         from pathlib import Path
-        from backend.workbench.data_completion_views import native_open
+        from backend.workbench.contract_search_views import native_open
 
         folder = self.root / 'desktop-opener'
         folder.mkdir()
@@ -203,10 +205,10 @@ class DataProgressTests(TestCase):
         (folder / 'main-coverage.json').write_text(json.dumps([dict(
             path=old, sha256='f' * 64, suffix='.pdf', registry_present=True,
             technical_status='CONTRACT_SOURCE_IDENTITY_PENDING')]), encoding='utf8')
-        response = self.client.get('/business/data-completion/?kind=pdf')
+        response = self.client.get('/contract-search/?kind=pdf')
         self.assertContains(response, str(SOURCE_HOME))
         self.assertNotContains(response, old)
         workbook = load_workbook(io.BytesIO(
-            self.client.get('/business/data-completion/?kind=pdf&export=xlsx').content))
+            self.client.get('/contract-search/?kind=pdf&export=xlsx').content))
         self.assertIn(str(SOURCE_HOME), workbook.active['A2'].value)
         self.assertNotIn(old, workbook.active['A2'].value)

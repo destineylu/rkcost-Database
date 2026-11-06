@@ -118,7 +118,7 @@ class CostAnalysisTests(Fixture):
         self.assertEqual(line.reference_snapshot['status'],'USER_SELECTED_REFERENCE_UNAPPROVED')
 
     def test_new_pages_enforce_auth_and_render_real_empty_states(self):
-        for path in ['/analysis/','/analytics/','/business/dashboard/',f'/analysis/quotations/{self.quote.pk}/']:
+        for path in ['/analysis/','/analytics/',f'/analysis/quotations/{self.quote.pk}/']:
             self.assertEqual(self.client.get(path).status_code,200,path)
         self.client.logout();self.assertEqual(self.client.get('/analysis/').status_code,302)
 

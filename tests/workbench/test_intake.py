@@ -201,3 +201,40 @@ class PendingBatchTests(TestCase):
         ctx = {'actor': self.user, 'allowed_pdf': [], 'records': set(), 'files_read': set(), 'files': [], 'can_sql': False}
         text = tools.run('read_file', ctx, {'path': p['files'][0]})['text']
         self.assertIn('合同金额：人民币56000元', text)
+
+
+@override_settings(WORKBENCH_MODE='registry')
+class BusinessLedgerImportTests(TestCase):
+    """Project and contract ledgers are kept in 供应商管理 → 台账; 上传资料 still recognises them by header."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('ledger-importer', password='fixture-only')
+        for codename in ('view_supplier', 'add_supplier', 'add_supplierproject', 'add_suppliercontract', 'add_nativeexcelsource'):
+            self.user.user_permissions.add(Permission.objects.get(codename=codename))
+        self.client.force_login(self.user)
+
+    def test_templates_import_validation_and_rollback(self):
+        page = self.client.get('/suppliers/ledger/')
+        self.assertContains(page, '项目、合同等业务台账导入')
+        for kind in ('supplier', 'project', 'contract', 'adjustment', 'quotation'):
+            self.assertContains(page, f'/suppliers/import/template/{kind}/')
+            self.assertEqual(self.client.get(f'/suppliers/import/template/{kind}/').status_code, 200)
+        self.client.post('/suppliers/ledger/', {'action': 'business', 'kind': 'supplier',
+                                                'file': csv_upload('供应商编号,供应商名称,业务类别\nS-101,北京测试幕墙有限公司,engineering\n')})
+        self.assertTrue(Supplier.objects.filter(supplier_code='S-101').exists())
+        # The second row names a supplier that does not exist: the whole batch is rolled back, the first row included.
+        response = self.client.post('/suppliers/ledger/', {'action': 'business', 'kind': 'supplier',
+                                                           'file': csv_upload('供应商编号,供应商名称,业务类别\nS-102,北京测试石材有限公司,engineering\nS-101,重复编号有限公司,engineering\n')}, follow=True)
+        self.assertContains(response, '整批已回滚')
+        self.assertFalse(Supplier.objects.filter(supplier_code='S-102').exists())
+        self.assertEqual(Supplier.objects.get(supplier_code='S-101').name, '北京测试幕墙有限公司')   # never overwritten
+
+    def test_an_account_limited_to_some_suppliers_cannot_batch_import(self):
+        from backend.suppliers.models import SupplierAccess
+        SupplierAccess.objects.create(user=self.user, supplier=Supplier.objects.create(supplier_code='OWN', name='本人供应商'))
+        response = self.client.post('/suppliers/ledger/', {'action': 'business', 'kind': 'supplier',
+                                                           'file': csv_upload('供应商编号,供应商名称,业务类别\nS-201,北京测试玻璃有限公司,engineering\n')})
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post('/data/upload/', {'files': [csv_upload('供应商编号,供应商名称,业务类别\nS-202,北京测试门窗有限公司,engineering\n')]})
+        self.assertContains(response, '不能执行跨供应商批量导入')
+        self.assertFalse(Supplier.objects.filter(supplier_code__in=['S-201', 'S-202']).exists())

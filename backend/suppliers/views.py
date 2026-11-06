@@ -215,27 +215,6 @@ def restrict_form(form,actor):
     if 'project' in form.fields:
         form.fields['project'].queryset=SupplierProject.objects.filter(supplier_contracts__supplier__in=scoped_suppliers(actor)).distinct()
 
-@require_http_methods(['GET','POST'])
-@login_required
-def import_ledger(request):
-    require_view(request.user)
-    if settings.WORKBENCH_MODE!='registry' or not request.user.has_perm('suppliers.add_suppliercontract'):
-        raise PermissionDenied('需要供应商合同台账写入权限')
-    if supplier_scope(request.user) is not None:raise PermissionDenied('限定供应商身份不能执行跨供应商批量导入')
-    result=None;error=None
-    if request.method=='POST':
-        try:
-            from .spreadsheet_import import import_file
-            uploaded=request.FILES.get('file')
-            if uploaded is None:raise ValueError('请选择Excel或CSV台账')
-            result=import_file(uploaded,request.POST.get('kind',''),request.user)
-            messages.success(request,'导入成功：'+str(result['created'])+'条新业务台账；原有记录未被覆盖。')
-        except Exception as exc:
-            error=str(exc)
-    return render(request,'suppliers/import.html',{'nav':'supplier_dashboard',
-        'result':result,'error':error,'kinds':[('supplier','供应商档案'),('project','合作项目'),
-            ('contract','主合同台账'),('adjustment','补充协议金额调整'),('quotation','Excel报价来源关联')]})
-
 @require_GET
 @login_required
 def download_template(request,kind):

@@ -182,6 +182,17 @@ def import_file(upload,kind,actor):
             result.append(str(obj.pk))
     return {'created':len(result),'kind':kind,'records':result[:10]}
 
+# The business ledgers this importer takes, in the order they must be imported.
+KIND_LABELS = (('supplier', '供应商档案'), ('project', '合作项目'), ('contract', '主合同台账'),
+               ('adjustment', '补充协议金额调整'), ('quotation', 'Excel报价来源关联'))
+
+
+def batch_allowed(actor):
+    """A batch spans suppliers, so an account limited to some suppliers may not run one."""
+    from .services import supplier_scope
+    return supplier_scope(actor) is None
+
+
 def detect_kind(upload):
     """The ledger template a file follows, or None when it is not a ledger (a price list)."""
     try:rows=read_rows(upload)

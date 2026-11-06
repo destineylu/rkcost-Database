@@ -1,8 +1,7 @@
 """Read-only projections of existing records; no parallel progress store."""
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from django.db.models import Count
-from django.urls import reverse
 from backend.core.models import (NativeExcelSource, NativeExcelPriceCandidate,
     NativeExcelPartialPriceEvidence, ExcelPriceIntake, MachinePriceIntake, SourceOccurrence, ExcelIntegrationRun)
 from .review_queue import technical_summary
@@ -168,17 +167,13 @@ def navigation_ledger_rows(actor):
     return [dict(row) for row in rows]
 
 
-def overview(request):
+def source_statistics(request):
+    """File registration and extraction figures for the administrator's 运行状态 page.
+
+    Path counts, SHA256 contents and native source records use different bases;
+    candidates and technical passes are never counted as approved prices.
+    """
     actor = request.user
-    from backend.pricing.contract_release import confirmed_native_prices
-    from backend.analysis.indicators import accessible
-    from backend.settlement import services as settlement
-    from backend.suppliers.models import SupplierContract, BusinessMasterCandidate
-    from backend.suppliers.master_data import latest
-    from backend.suppliers.services import scoped_suppliers
-    from .business_views import contract_queryset, work_queryset
-    from .review_queue import batch_queue
-    from .home_data import my_todos, is_simulated_contract
     rows = ledger_rows(actor)
     source_ids = {sid for r in rows for sid in r['native_source_ids']}
     native_sources = NativeExcelSource.objects.all()
@@ -196,51 +191,13 @@ def overview(request):
             'Excel去重内容（SHA256数）': len({r['sha256'] for r in excel}),
             '原生Excel来源记录（条）': native_sources.count(), '已提取完整价格候选（行）': full.count(),
             '技术校验通过（行）': technical['clean'], '待处理技术异常（行）': technical['exceptions'],
-            '独立单价及不完整价格证据（行）': partial.count(),
-            '原生Excel有提取记录（文件内容数）': len(set(full.values_list('source__source_sha256', flat=True)) | set(partial.values_list('source__source_sha256', flat=True)))}
+            '独立单价及不完整价格证据（行）': partial.count()}
     from .unified_price_views import pdf_scope
     allowed = pdf_scope(request)
     pdf = MachinePriceIntake.objects.all()
-    if allowed is not None: pdf = pdf.filter(source_sha256__in=allowed)
+    if allowed is not None:
+        pdf = pdf.filter(source_sha256__in=allowed)
     if not actor.is_superuser:
         pdf = pdf.filter(source_sha256__in={r['sha256'] for r in rows})
     data['历史PDF候选归档（行）'] = pdf.count()
-    published = confirmed_native_prices(actor, limit=100000, include_simulation=False)
-    business = {'当前可用正式原生价格（行）': published['matched_count']}
-    todos = []
-    def todo(label, count, name, query=''):
-        if count: todos.append({'title': label, 'what': f'{count} 项待处理', 'url': reverse(name)+query})
-    if actor.has_perm('suppliers.view_supplier'):
-        ledgers = SupplierContract.objects.filter(record_state='verified', supplier__in=scoped_suppliers(actor))
-        business.update({'已确认主合同（份）': ledgers.count(), '已确认合同涉及供应商（家）': ledgers.values('supplier_id').distinct().count()})
-    if actor.has_perm('suppliers.review_business_master'):
-        pending = 0
-        for candidate in BusinessMasterCandidate.objects.filter(kind='contract'):
-            decision = latest(candidate)
-            if decision is None or decision.outcome != 'confirmed':
-                pending += 1
-        todo('合同及供应商确权', pending, 'workbench:business_master_index', '?kind=contract')
-    workstates = Counter(); settlementstates = Counter()
-    if actor.has_perm('core.view_business_settlement'):
-        contracts = [c for c in contract_queryset(actor) if not is_simulated_contract(c)]
-        queue = batch_queue(actor, contract_queryset(actor).filter(pk__in=[c.pk for c in contracts]), '')
-        business['当前账号可处理价格批次（批）'] = len(queue)
-        business['可见合同版本（个）'] = len(contracts)
-        framework = [c for c in contracts if c.cluster.kind == 'framework']
-        business['可见框架协议版本（个）'] = len(framework)
-        business['框架协议已发布单价（行）'] = sum(1 for r in published['records'] if r['contract_version_id'] in {str(c.pk) for c in framework})
-        todo('价格批次审核与发布', len(queue), 'workbench:integration_reviews')
-        pending = [c for c in contracts if c.authority_state != 'confirmed' or not c.applicability_confirmed]
-        if actor.has_perm('core.confirm_contract_authority'):
-            todos.extend({'title': c.name, 'what': '合同或协议身份、适用范围待确认', 'url': reverse('workbench:business_contract', args=[c.pk])} for c in pending)
-        for w in work_queryset(actor):
-            if not w.source_snapshot.get('simulated_business'): workstates[settlement.state('work_order', w.pk)] += 1
-        for d in settlement.authorized_drafts(actor):
-            if not d.snapshot.get('simulated_business'): settlementstates[settlement.state('settlement', d.pk)] += 1
-        business['已批准正式造价指标（个）'] = len(accessible(actor, confirmed_only=True))
-        for t in my_todos(actor):
-            if t['url_name'] != 'workbench:business_price_batch':
-                todos.append({**t, 'url': reverse(t['url_name'], args=[t['arg']])})
-    todo('技术异常回查', technical['exceptions'], 'workbench:integration_reviews', '?mode=exceptions')
-    return dict(data_stats=data, business_stats=business, workstates=dict(workstates),
-                settlementstates=dict(settlementstates), todos=todos)
+    return data

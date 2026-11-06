@@ -527,6 +527,9 @@ def ledger_page(request):
         response['Content-Disposition'] = f'attachment; filename="supplier-ledger-{date.today()}.xlsx"'
         return response
     report = None
+    if request.method == 'POST' and request.POST.get('action') == 'business':
+        business_import(request)
+        return redirect('workbench:supplier_ledger')
     if request.method == 'POST':
         try:
             upload = request.FILES.get('file')
@@ -536,4 +539,26 @@ def ledger_page(request):
             messages.success(request, f"导入完成：新建主体 {len(report['created'])} 个、品类资格 {report['qualifications']} 项、证照 {report['licenses']} 张。")
         except EXPECTED as exc:
             messages.error(request, issue(exc))
-    return render(request, 'workbench/suppliers_mgmt/ledger.html', {'report': report, 'sheets': ledger.SHEETS, 'categories': SupplierCategory.objects.all()})
+    from backend.suppliers.spreadsheet_import import KIND_LABELS
+    return render(request, 'workbench/suppliers_mgmt/ledger.html', {'report': report, 'sheets': ledger.SHEETS, 'categories': SupplierCategory.objects.all(),
+                                                                    'business_kinds': KIND_LABELS})
+
+
+def business_import(request):
+    """Supplier, project, contract, supplement and quotation-link ledgers from the Excel/CSV templates.
+
+    Validated row by row in one transaction: any bad row rolls back the whole batch. Existing
+    records are never overwritten, imported contracts start as drafts, every record is logged.
+    """
+    from backend.suppliers.spreadsheet_import import KIND_LABELS, batch_allowed, import_file
+    if not batch_allowed(request.user):
+        raise PermissionDenied('限定供应商范围的账号不能执行跨供应商批量导入')
+    kind = request.POST.get('kind', '')
+    upload = request.FILES.get('file')
+    try:
+        if upload is None:
+            raise ValueError('请选择 .xlsx 或 .csv 台账')
+        result = import_file(upload, kind, request.user)
+        messages.success(request, f"{dict(KIND_LABELS)[kind]}导入成功：新增 {result['created']} 条，原有记录未被覆盖。")
+    except Exception as exc:  # The importer reports every validation problem as an exception; nothing was saved.
+        messages.error(request, f'导入失败：{str(exc)[:300]}。整批已回滚，没有保存任何记录。')

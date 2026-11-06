@@ -32,7 +32,7 @@ from backend.suppliers import integration_views as supplier_integration_views
 from . import business_views
 from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
-from . import analysis_views, framework_control_views, data_completion_views, framework_agreement_views, source_preview_views, contract_search_views
+from . import analysis_views, framework_control_views, framework_agreement_views, source_preview_views, contract_search_views
 app_name='workbench'
 urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
     path('suppliers/records/',smv.records,name='supplier_records'),
@@ -53,12 +53,10 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('suppliers/risk/cleanup/',smv.cleanup,name='supplier_cleanup'),
     path('suppliers/ledger/',smv.ledger_page,name='supplier_ledger'),
     path('analysis/',analysis_views.reference,name='analysis_reference'),
-    path('business/data-completion/',data_completion_views.index,name='data_completion'),
     path('contract-search/',contract_search_views.index,name='contract_search'),
     path('contract-search/folders/<str:folder_key>/open/',contract_search_views.open_folder,name='contract_folder_open'),
     path('contract-search/unregistered/<str:file_key>/open/',contract_search_views.open_unregistered_file,name='contract_unregistered_open'),
-    path('business/data-completion/open/<str:file_key>/',data_completion_views.open_file,name='data_file_open'),
-    path('business/data-completion/progress/',data_completion_views.progress,name='data_progress'),
+    path('contract-search/files/<str:file_key>/open/',contract_search_views.open_file,name='contract_file_open'),
     path('assistant/',assistant_views.index,name='assistant'),
     path('assistant/c/<uuid:conversation>/',assistant_views.index,name='assistant_conversation'),
     path('assistant/turns/<uuid:turn_id>/quote/',assistant_views.to_quote,name='assistant_to_quote'),
@@ -79,7 +77,6 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('analytics/groups/<str:group_id>/',analysis_views.indicator_group,name='cost_indicator_group'),
     path('analytics/settlements/<uuid:draft_id>/prepare/',analysis_views.indicator_prepare,name='indicator_prepare'),
     path('analytics/indicators/<uuid:candidate_id>/',analysis_views.indicator_detail,name='indicator_detail'),
-    path('business/dashboard/',data_completion_views.legacy_progress,name='business_dashboard'),
     path('assets/business-selection.js',business_views.selection_javascript,name='business_selection_js'),
     path('business/master-data/',business_views.master_index,name='business_master_index'),
     path('business/master-data/<uuid:candidate_id>/',business_views.master_detail,name='business_master_detail'),
@@ -118,7 +115,6 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('suppliers/contracts/<uuid:contract_id>/',supplier_views.contract_detail,name='supplier_contract_detail'),
     path('suppliers/new/<str:kind>/',supplier_views.edit,name='supplier_new'),
     path('suppliers/edit/<str:kind>/<uuid:object_id>/',supplier_views.edit,name='supplier_edit'),
-    path('suppliers/import/',supplier_views.import_ledger,name='supplier_import'),
     path('suppliers/import/template/<str:kind>/',supplier_views.download_template,name='supplier_import_template'),
     path('machine-catalog/readiness/',pdf_release_readiness_views.overview,name='pdf_release_readiness'),path('machine-catalog/release-batches/',pdf_release_batches_views.index,name='pdf_release_batches'),path('machine-catalog/release-batches/<uuid:batch_id>/',pdf_release_batches_views.detail,name='pdf_release_batch_detail'),path('machine-catalog/auto-review/',pdf_auto_review_views.overview,name='pdf_auto_review'),path('machine-catalog/auto-review/critical/',pdf_auto_review_views.critical_pages,name='pdf_auto_review_critical'),path('machine-catalog/auto-review/group/<str:group_key>/',pdf_auto_review_views.group_pages,name='pdf_auto_review_group'),path('machine-catalog/contract-groups/',pdf_contract_groups_views.index,name='pdf_contract_groups'),path('machine-catalog/contract-groups/<str:group_key>/propose/',pdf_contract_groups_views.propose_group,name='pdf_contract_group_propose'),path('machine-catalog/contract-groups/<str:group_key>/',pdf_contract_groups_views.detail,name='pdf_contract_group_detail'),path('machine-catalog/',machine_catalog_views.index,name='machine_catalog'),path('machine-catalog/source-pages/',machine_catalog_views.source_pages,name='machine_source_pages'),path('machine-catalog/source/<str:sha>/pdf/',machine_catalog_views.original_source_pdf,name='machine_source_pdf'),path('machine-catalog/source/<str:sha>/controlled-pdf/',machine_catalog_views.controlled_source_pdf,name='machine_controlled_source_pdf'),path('machine-catalog/source/<str:sha>/link-propose/',pdf_source_link_views.propose,name='pdf_source_link_propose'),path('machine-catalog/source/<str:sha>/page/<int:page>/attest/',machine_catalog_views.attest_source_page,name='machine_source_attest'),path('machine-catalog/source/<str:sha>/page/<int:page>/sign/',machine_catalog_views.sign_page_rows,name='machine_source_sign'),path('machine-catalog/source/<str:sha>/page/<int:page>/',machine_catalog_views.source_page,name='machine_source_page'),path('machine-catalog/<str:kind>/<path:record_id>/publish/',pdf_formal_publication_views.publication,name='pdf_formal_publication'),path('machine-catalog/<str:kind>/<path:record_id>/',machine_catalog_views.detail,name='machine_catalog_detail'),
     path('',views.home,name='home'),path('catalog/',views.catalog,name='catalog'),path('login/',views.sign_in,name='login'),

@@ -1,9 +1,0 @@
-{% extends 'workbench/base.html' %}{% block title %}供应商与合同Excel导入{% endblock %}{% block breadcrumb %}台账导入{% endblock %}{% block content %}
-<div class="page-heading"><div><h1>Excel / CSV台账批量导入</h1><p>业务数据由管理员提供，不再识别扫描PDF。</p></div><a href="{% url 'workbench:supplier_dashboard' %}" class="button secondary">返回供应商看板 →</a></div>
-<div class="notice neutral"><strong>正确的导入顺序：</strong>供应商 → 项目 → 主合同 → 补充协议 → Excel报价来源关联。导入的合同与补充协议统一先记为“待核实”，不会自动增加经营看板金额；确认真实证据后方可计入。</div>
-<section class="panel quote-panel"><h2>下载Excel空模板</h2><p>使用模板填写真实供应商和合同数据后上传，不需要重新设计表头。</p><p>{% for kind,title in kinds %}<a class="button secondary" href="{% url 'workbench:supplier_import_template' kind %}">{{ title }}模板 ↓</a> {% endfor %}</p><h2>选择台账并导入</h2>{% if error %}<div class="notice warning" role="alert">导入失败：{{ error }}。整批已回滚，没有产生半批合同。</div>{% endif %}
-{% if result %}<div class="notice success">已保存{{ result.created }}条{{ result.kind }}台账记录。</div>{% endif %}
-<form method="post" enctype="multipart/form-data">{% csrf_token %}<label>台账类型<select name="kind" required>{% for k,title in kinds %}<option value="{{ k }}">{{ title }}</option>{% endfor %}</select></label>
-<label>选择.xlsx或.csv文件 <input type="file" name="file" accept=".xlsx,.csv" required></label><p class="small muted">第一行必须为字段标题；单批最多1,000行、8MB。支持以下中文列名：供应商编号/供应商名称/统一社会信用代码/业务类别/地区；项目编号/项目名称/地区/项目类型；合同编号/合同名称/供应商编号/项目编号/签订日期/合同金额/合同状态/来源依据；主合同编号/补充协议编号/生效日期/变更金额/来源依据；Excel来源编号/供应商编号/项目编号/报价阶段。</p>
-<button type="submit" class="button primary">校验后整批导入</button></form></section>
-{% endblock %}
