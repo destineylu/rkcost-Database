@@ -27,7 +27,11 @@ class WorkbenchHeaders:
 def security_headers(response):
     response['Cache-Control']='no-store, private'
     response['Pragma']='no-cache'
-    response['Referrer-Policy']='no-referrer'
+    # Keep referrer information within the same origin when explicitly enabled.
+    # The UI preview uses HTTPS through Tailscale Serve: no-referrer turns a
+    # normal browser form POST into Origin: null, which Django CSRF must reject.
+    from django.conf import settings
+    response['Referrer-Policy'] = getattr(settings, 'WORKBENCH_REFERRER_POLICY', 'no-referrer')
     response['X-Content-Type-Options']='nosniff'
     response['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
     response['Permissions-Policy']='camera=(), microphone=(), geolocation=()'

@@ -29,6 +29,10 @@ CSRF_TRUSTED_ORIGINS = [
     'https://nexus.tail449d27.ts.net',
     'https://nexus.tail449d27.ts.net:8443',
 ]
+# Keep Referer/Origin for same-origin HTTPS login/forms without sending any
+# referrer to other sites. The former no-referrer policy caused Origin: null
+# on browser form POSTs, and Django correctly rejected those with HTTP 403.
+WORKBENCH_REFERRER_POLICY = 'same-origin'
 # Tailscale Serve terminates TLS and forwards to 127.0.0.1:8899.
 # Keep runserver bound to loopback. WorkbenchHeaders is first in MIDDLEWARE
 # and rejects non-loopback peers before any forwarded header is consumed.

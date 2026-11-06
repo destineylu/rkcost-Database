@@ -116,6 +116,37 @@ class WebTests(TestCase):
         response=client.post('/login/',{'username':self.actor.username,'password':'fixture-only-password','csrfmiddlewaretoken':token},HTTP_ORIGIN='null',HTTP_HOST='127.0.0.1')
         self.assertEqual(response.status_code,302)
 
+    @override_settings(
+        WORKBENCH_REFERRER_POLICY='same-origin',
+        ALLOWED_HOSTS=['127.0.0.1', 'localhost', 'nexus.tail449d27.ts.net'],
+        CSRF_TRUSTED_ORIGINS=['https://nexus.tail449d27.ts.net:8443'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    )
+    def test_tailscale_https_login_preserves_csrf_checks(self):
+        from django.conf import settings
+        proxy = {'HTTP_HOST': 'nexus.tail449d27.ts.net:8443',
+                 'HTTP_X_FORWARDED_PROTO': 'https', 'REMOTE_ADDR': '127.0.0.1'}
+        client = Client(enforce_csrf_checks=True)
+        response = client.get('/login/', **proxy)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Referrer-Policy'], 'same-origin')
+        token = client.cookies[settings.CSRF_COOKIE_NAME].value
+        credentials = {'username': self.actor.username, 'password': 'fixture-only-password',
+                       'csrfmiddlewaretoken': token}
+        # A genuine same-origin HTTPS browser form succeeds.
+        response = client.post('/login/', credentials,
+                               HTTP_ORIGIN='https://nexus.tail449d27.ts.net:8443', **proxy)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/')
+        self.assertIn(settings.SESSION_COOKIE_NAME, client.cookies)
+
+        # A valid token is not sufficient for null or foreign origins.
+        for origin in ('null', 'https://untrusted.invalid'):
+            outsider = Client(enforce_csrf_checks=True)
+            outsider.get('/login/', **proxy)
+            credentials['csrfmiddlewaretoken'] = outsider.cookies[settings.CSRF_COOKIE_NAME].value
+            self.assertEqual(outsider.post('/login/', credentials, HTTP_ORIGIN=origin, **proxy).status_code, 403)
+
     def test_valid_csrf_token_cannot_authorize_foreign_origin(self):
         client=Client(enforce_csrf_checks=True);client.get('/login/')
         token=client.cookies['cost_test_csrf'].value
