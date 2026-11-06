@@ -252,7 +252,7 @@ def admission(request, admission_id=None):
                 messages.success(request, '已保存。' + (f"还缺 {len(checks['missing'])} 项，见下方检查结果。" if checks['missing'] else '检查通过，可以提交审批。'))
             return redirect('workbench:supplier_admission', admission_id=item.pk)
         except EXPECTED as exc:
-            messages.error(request, issue(exc))
+            messages.error(request, issue(exc), extra_tags='model' if action == 'ai' else '')
             if item is not None and not item._state.adding:
                 return redirect('workbench:supplier_admission', admission_id=item.pk)
             item = None
@@ -373,7 +373,7 @@ def evaluation(request, evaluation_id):
             item, result = lifecycle.save_evaluation(request.user, item, evaluation_inputs(request, item.table), request.POST)
             messages.success(request, '已保存并试算。' + ('还有问题需要处理，见下方。' if result['errors'] else '可以交由负责人确认。'))
         except EXPECTED as exc:
-            messages.error(request, issue(exc))
+            messages.error(request, issue(exc), extra_tags='model' if action == 'ai' else '')
     stored = {row['code']: row for row in item.items}
     rows = []
     for row in policy.indicator_rows(item.table):

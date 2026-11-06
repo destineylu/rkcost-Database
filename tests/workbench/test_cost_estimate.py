@@ -201,7 +201,8 @@ def model_report():
 
 
 # infer reads the model connection from system settings; these tests run without a database.
-CONNECTION = {'endpoint': 'https://example.invalid/v1', 'model': 'fake-model', 'ai_key_env': ''}
+# The built-in endpoint: the project key file (read_text is patched) may only go there.
+CONNECTION = {'endpoint': model_runtime.ENDPOINT, 'model': 'fake-model', 'ai_key_env': ''}
 
 
 @override_settings(ANALYSIS_MODEL_FULL_DATA=False)

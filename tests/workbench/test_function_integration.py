@@ -132,7 +132,7 @@ class FunctionIntegrationTests(TestCase):
 
     def test_settings_admin_and_parameters_are_real(self):
         data={'action':'save','version':'1','upload_batch_limit':'2','upload_file_mb':'1',
-              'ai_endpoint':'https://example.invalid/v1','ai_model':'fixture','ai_key_env':'FIXTURE_API_KEY','quote_template_title':'合成报价模板'}
+              'new_label':'fixture','new_endpoint':'https://example.invalid/v1','new_model':'fixture','new_key_env':'FIXTURE_API_KEY','quote_template_title':'合成报价模板'}
         self.assertEqual(self.client.post('/system/settings/',data).status_code,200)
         config=SystemConfiguration.objects.get();self.assertFalse(config.values['ai_inference_enabled'])
         self.assertEqual(config.values['upload_batch_limit'],2)

@@ -1,5 +1,5 @@
 <section class="panel" id="qa"><div class="panel-heading"><div><h2>向 AI 提问</h2><p>AI 读取本报告的全部历史价格资料来回答，回答中的 R 编号可点开原记录；AI 写出的算式由系统复算，无法核对的数字会单独标出。问题和报告数据会发送至 deepseek-v4.1-flash。</p></div></div>
-<div class="panel-body">{% if qa_error %}<div class="notice warning" role="alert">{{ qa_error }}</div>{% endif %}
+<div class="panel-body">{% if qa_error %}<div class="notice warning" role="alert">{{ qa_error }}</div>{% include 'workbench/_model_error.html' with text=qa_error %}{% endif %}
 <form method="post" action="{% url 'workbench:analysis_report_ask' report.pk %}" class="ask-box">{% csrf_token %}<label for="question" class="sr-only">问题</label>
 <textarea id="question" name="question" rows="2" minlength="2" maxlength="500" required placeholder="例如：石膏板吊顶为什么建议取 155 元？如果改用双层石膏板，单价会怎么变？"></textarea>
 <div class="ask-row"><span class="small muted">每次回答约 20–60 秒。</span><button class="button primary">提问</button></div></form>

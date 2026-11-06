@@ -1,4 +1,4 @@
-{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}造价参考分析报告{% endblock %}{% block breadcrumb %}分析报告{% endblock %}{% block content %}
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}造价参考分析报告{% endblock %}{% block breadcrumb %}分析报告{% endblock %}{% block content %}{% if model_failures %}{% include 'workbench/_model_error.html' with title='大模型分析部分失败' text='以下步骤调用大模型失败，报告中对应部分已改用程序本地分析：' items=model_failures %}{% endif %}
 <a class="back-link" href="{% url 'workbench:analysis_reference' %}">← 智能造价参考</a>
 <div class="page-heading"><div><h1>造价参考分析报告</h1><p class="requirement-quote">“{{ report.requirement }}”</p><p class="small">生成于 {{ report.created_at|date:'Y-m-d H:i' }} · {{ request.user.username }}</p></div>
 <div class="actions"><a class="button secondary" href="{{ change_url }}">修改条件重新分析</a>{% if qa_enabled and p.estimate.work_items %}<a class="button secondary" href="#qa">向 AI 提问</a>{% endif %}<a class="button primary" href="?export=xlsx">导出Excel报告</a></div></div>

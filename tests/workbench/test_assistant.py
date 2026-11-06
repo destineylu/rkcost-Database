@@ -261,3 +261,117 @@ class AssistantRunTests(TestCase):
         content, finish, _ = llm.read_stream(io.BytesIO(b''.join(lines)), seen.append)
         self.assertEqual((content, finish), ('{"answer":"ok"}', 'stop'))
         self.assertEqual(seen[-1], '{"answer":"ok"}')
+
+
+class ModelConnectionTests(TestCase):
+    """Several model connections: one default, the others tried in order when it fails."""
+
+    def models(self):
+        return [{'id': 'a', 'label': '默认模型', 'endpoint': 'https://a.example/v1', 'model': 'm-a', 'key_env': 'KEY_A', 'enabled': True},
+                {'id': 'b', 'label': '备用模型', 'endpoint': 'https://b.example/v1', 'model': 'm-b', 'key_env': 'KEY_B', 'enabled': True},
+                {'id': 'c', 'label': '停用模型', 'endpoint': 'https://c.example/v1', 'model': 'm-c', 'key_env': 'KEY_C', 'enabled': False}]
+
+    def test_order_is_default_first_then_enabled_fallbacks(self):
+        from backend.assistant import config
+        SystemConfiguration.objects.update_or_create(key='workbench', defaults={'values': {'ai_models': self.models(), 'ai_active': 'b'}})
+        current = config.current()
+        self.assertEqual([c['id'] for c in current['connections']], ['b', 'a'])
+        self.assertEqual((current['model'], current['endpoint']), ('m-b', 'https://b.example/v1'))
+        SystemConfiguration.objects.filter(key='workbench').update(values={'ai_endpoint': 'https://old.example/v1', 'ai_model': 'old', 'ai_key_env': 'OLD'})
+        self.assertEqual([c['model'] for c in config.current()['connections']], ['old'])   # an older single setting still works
+        SystemConfiguration.objects.filter(key='workbench').update(values={})
+        self.assertEqual(config.current()['connections'][0]['id'], 'builtin')
+
+    def test_a_failed_default_switches_to_the_next_model(self):
+        from backend.assistant import config, llm
+        SystemConfiguration.objects.update_or_create(key='workbench', defaults={'values': {'ai_models': self.models(), 'ai_active': 'a'}})
+        tried = []
+
+        def one(messages, connection, max_tokens=4000, on_text=None):
+            tried.append(connection['id'])
+            if connection['id'] == 'a':
+                raise ValidationError('模型服务返回错误（HTTP 503）')
+            return {'answer': 'ok'}, {'model': connection['model'], 'endpoint': connection['endpoint']}
+        with mock.patch.object(llm, 'call_one', one):
+            value, meta = llm.chat([], config.current())
+        self.assertEqual((tried, value, meta['model'], meta['label']), (['a', 'b'], {'answer': 'ok'}, 'm-b', '备用模型'))
+        self.assertIn('HTTP 503', meta['fallback'][0]['reason'])
+
+        def all_fail(messages, connection, max_tokens=4000, on_text=None):
+            raise ValidationError('连接失败')
+        with mock.patch.object(llm, 'call_one', all_fail):
+            with self.assertRaisesMessage(ValidationError, '所有已启用的大模型都调用失败'):
+                llm.chat([], config.current())
+
+        def too_long(messages, connection, max_tokens=4000, on_text=None):
+            tried.append('long-' + connection['id'])
+            raise llm.Truncated('太长')
+        with mock.patch.object(llm, 'call_one', too_long):
+            with self.assertRaises(llm.Truncated):
+                llm.chat([], config.current())
+        self.assertEqual(tried[-1], 'long-a')   # an over-long answer is not a connection problem
+
+    def test_the_project_key_file_only_goes_to_the_builtin_endpoint(self):
+        from backend.assistant import llm
+        with self.assertRaisesMessage(ValidationError, '未设置密钥环境变量名'):
+            llm.api_key({'endpoint': 'https://other.example/v1', 'ai_key_env': ''})
+        with mock.patch.dict('os.environ', {'OTHER_KEY': 'k' * 40}):
+            self.assertEqual(llm.api_key({'endpoint': 'https://other.example/v1', 'ai_key_env': 'OTHER_KEY'}), 'k' * 40)
+        with self.assertRaisesMessage(ValidationError, 'MISSING_KEY'):
+            llm.api_key({'endpoint': 'https://other.example/v1', 'ai_key_env': 'MISSING_KEY'})
+
+    def test_settings_form_parsing(self):
+        from django.http import QueryDict
+        from backend.assistant import model_settings
+        from backend.analysis.model_runtime import ENDPOINT
+        form = QueryDict(mutable=True)
+        form.setlist('model_id', ['builtin', 'x'])
+        form.setlist('model_label', ['内置', '通义'])
+        form.setlist('model_endpoint', [ENDPOINT, 'https://dashscope.example/v1'])
+        form.setlist('model_name', ['deepseek', 'qwen'])
+        form.setlist('model_key_env', ['', 'QWEN_API_KEY'])
+        form.setlist('model_enabled', ['x'])
+        for key, value in {'ai_active': 'builtin', 'new_label': '月之暗面', 'new_endpoint': 'https://kimi.example/v1', 'new_model': 'kimi', 'new_key_env': 'KIMI_KEY'}.items():
+            form[key] = value
+        models, active = model_settings.parse(form)
+        self.assertEqual([m['model'] for m in models], ['deepseek', 'qwen', 'kimi'])
+        self.assertEqual((active, models[0]['enabled'], models[2]['enabled']), ('builtin', True, True))
+        for field, value, message in (('model_endpoint', ['http://plain.example', ENDPOINT], 'HTTPS'),
+                                      ('model_key_env', ['', 'sk-123secret'], '环境变量名称'),
+                                      ('model_key_env', ['', ''], '须填写密钥环境变量名称')):
+            bad = form.copy()
+            bad.setlist(field, value)
+            bad['new_endpoint'], bad['new_model'] = '', ''
+            with self.assertRaisesMessage(ValueError, message):
+                model_settings.parse(bad)
+        form.setlist('model_delete', ['builtin', 'x'])
+        form['ai_active'] = 'new'
+        models, active = model_settings.parse(form)
+        self.assertEqual(([m['model'] for m in models], active), (['kimi'], models[0]['id']))
+
+    def test_settings_page_saves_models_and_tests_a_connection(self):
+        from backend.analysis.model_runtime import ENDPOINT
+        from backend.assistant import llm
+        admin = get_user_model().objects.create_superuser('model-admin', password='fixture-only')
+        self.client.force_login(admin)
+        page = self.client.get('/system/settings/')
+        self.assertContains(page, '测试连接')
+        self.assertContains(page, 'class="settings-form"')
+        response = self.client.post('/system/settings/', {
+            'action': 'save', 'version': 1, 'upload_batch_limit': 30, 'upload_file_mb': 40,
+            'model_id': ['builtin'], 'model_label': ['内置'], 'model_endpoint': [ENDPOINT], 'model_name': ['deepseek-v4.1-flash-1017'],
+            'model_key_env': [''], 'model_enabled': ['builtin'], 'ai_active': 'new',
+            'new_label': '备用', 'new_endpoint': 'https://backup.example/v1', 'new_model': 'backup-m', 'new_key_env': 'BACKUP_KEY',
+            'assistant_enabled': 'yes', 'assistant_data_scope': 'full', 'assistant_max_steps': 8})
+        self.assertEqual(response.status_code, 200)
+        values = SystemConfiguration.objects.get(key='workbench').values
+        self.assertEqual([m['model'] for m in values['ai_models']], ['deepseek-v4.1-flash-1017', 'backup-m'])
+        self.assertEqual(values['ai_active'], values['ai_models'][1]['id'])
+        with mock.patch.object(llm, 'call_one', side_effect=ValidationError('模型服务返回错误（HTTP 401）')):
+            failed = self.client.post('/system/settings/', {'action': 'test_model', 'model': values['ai_models'][1]['id']}, follow=True)
+        self.assertContains(failed, 'class="error-dialog"')
+        self.assertContains(failed, 'HTTP 401')
+        with mock.patch.object(llm, 'call_one', return_value=({'ok': True}, {})):
+            ok = self.client.post('/system/settings/', {'action': 'test_model', 'model': 'builtin'}, follow=True)
+        self.assertContains(ok, '连接正常')
+        self.assertNotContains(ok, 'class="error-dialog"')

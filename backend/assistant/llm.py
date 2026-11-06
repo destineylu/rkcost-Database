@@ -23,9 +23,15 @@ KEY_FILE = Path(__file__).resolve().parents[2] / 'runtime/registry/model-provide
 
 
 def api_key(config):
+    from backend.analysis.model_runtime import ENDPOINT
     env = config.get('ai_key_env')
     key = os.environ.get(env, '') if env else ''
+    if env and not key:
+        raise ValidationError(f'环境变量 {env} 中没有模型密钥')
     if not key:
+        # The project key file belongs to the built-in endpoint only; it is never sent anywhere else.
+        if config.get('endpoint', '').rstrip('/') != ENDPOINT:
+            raise ValidationError('该模型未设置密钥环境变量名')
         try:
             key = KEY_FILE.read_text(encoding='ascii').strip()
         except OSError as exc:
@@ -62,11 +68,32 @@ def read_stream(response, on_text):
 
 
 def chat(messages, config, *, max_tokens=4000, on_text=None):
-    """(parsed JSON object, call metadata).
+    """(parsed JSON object, call metadata) from the default model, or from the next enabled model when it fails.
 
-    With on_text the answer is streamed and on_text receives the text so far; it may raise
-    Cancelled to stop. A 5xx answer or a timeout is retried once.
+    config['connections'] is the ordered list from settings; a config without it is one connection.
+    A truncated answer or a cancel is not a connection problem and is not retried on another model.
+    meta['fallback'] lists the models that failed before the one that answered.
     """
+    connections = config.get('connections') or [config]
+    failures = []
+    for connection in connections:
+        try:
+            value, meta = call_one(messages, connection, max_tokens=max_tokens, on_text=on_text)
+        except (Truncated, Cancelled):
+            raise
+        except ValidationError as exc:
+            failures.append({'model': connection.get('label') or connection.get('model'), 'reason': '；'.join(exc.messages)[:200]})
+            continue
+        meta['label'] = connection.get('label') or connection.get('model')
+        meta['fallback'] = failures
+        return value, meta
+    if len(failures) == 1:
+        raise ValidationError(f"大模型调用失败（{failures[0]['model']}）：{failures[0]['reason']}")
+    raise ValidationError('所有已启用的大模型都调用失败：' + '；'.join(f"{f['model']}：{f['reason']}" for f in failures))
+
+
+def call_one(messages, config, *, max_tokens=4000, on_text=None):
+    """One model connection. With on_text the answer is streamed; a 5xx answer or a timeout is retried once."""
     if not config['endpoint'].startswith('https://'):
         raise ValidationError('模型地址必须是 HTTPS')
     body = json.dumps({'model': config['model'], 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens,

@@ -30,7 +30,7 @@ def reference(request):
         try:
             filters={k:request.POST.get(k,'') for k in ('query','project','building','year_from','year_to','unit','stage','category','override_filters')}
             report=services.analyze(request.user,request.POST.get('requirement',''),filters,pdf_scope(request),remote_authorized=request.POST.get('remote_authorized')=='yes')
-            return redirect('workbench:analysis_report',report_id=report.pk)
+            return redirect(reverse('workbench:analysis_report',args=[report.pk])+'?new=1')
         except EXPECTED as exc:error=issue(exc)
     reports=CostAnalysisReport.objects.filter(owner=request.user).order_by('-created_at')[:20]
     return render(request,'workbench/analysis/reference.html',{'issue':error,'reports':reports,'nav':'analysis','values':request.POST if request.method=='POST' else request.GET},status=400 if error else 200)
@@ -52,7 +52,12 @@ def report(request,report_id):
     change_url='/analysis/?'+urlencode({'requirement':value.requirement,**{k:v for k,v in value.payload['filters'].items() if isinstance(v,str)},'override_filters':'yes'})
     return render(request,'workbench/analysis/report.html',{'report':value,'p':value.payload,'change_url':change_url,'nav':'analysis','outdated':services.outdated_reason(value.payload),
         'facts':describe_requirement(value.requirement),'sections':case_sections(value.payload.get('rows',[])),
-        'qa_list':request.session.get(QA_KEY+str(value.pk),[]),'qa_error':request.session.pop(QA_KEY+'error',''),'qa_enabled':full_data()})
+        'qa_list':request.session.get(QA_KEY+str(value.pk),[]),'model_failures':model_failures(value) if request.GET.get('new') else [],'qa_error':request.session.pop(QA_KEY+'error',''),'qa_enabled':full_data()})
+
+def model_failures(report):
+    """Model stages that failed while this report was generated; shown once, right after it is created."""
+    run=(report.payload.get('estimate') or {}).get('model_run') or {}
+    return [f"{f.get('stage','')}：{f.get('reason','')}" for f in run.get('failures') or []]
 
 QA_KEY='analysis-qa-'
 QA_KEEP=10

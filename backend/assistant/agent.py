@@ -208,6 +208,10 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
             messages.append({'role': 'user', 'content': '上一次回答太长被截断。请直接给出最终回答，answer 控制在 1500 字以内，只保留结论、关键数据和出处，choices 每项最多 2 条。'})
             reply, meta = call(messages, settings_, **kwargs)
         turn.sent_chars += meta.get('sent_chars', 0)
+        for failed in meta.get('fallback') or []:
+            progress.event(f"{failed['model']} 调用失败（{failed['reason'][:60]}），已改用 {meta.get('label') or meta.get('model')}")
+        if meta.get('model'):
+            turn.model = meta['model']
         for key, value in (meta.get('usage') or {}).items():
             if isinstance(value, int):
                 usage[key] = usage.get(key, 0) + value

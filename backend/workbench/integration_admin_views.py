@@ -69,23 +69,15 @@ def settings_page(request):
             elif action=='save':
                 count=int(request.POST.get('upload_batch_limit','30'));size=int(request.POST.get('upload_file_mb','40'))
                 if not 1<=count<=30 or not 1<=size<=40:raise ValueError('上传参数超出安全上限：批次1至30，单文件1至40MB')
-                endpoint=request.POST.get('ai_endpoint','').strip();env=request.POST.get('ai_key_env','').strip()
-                if endpoint and (len(endpoint)>500 or not re.fullmatch(r'https?://[^\s]+',endpoint)):raise ValueError('API地址应为完整HTTP或HTTPS地址')
-                if endpoint:
-                    from urllib.parse import urlsplit
-                    parsed=urlsplit(endpoint)
-                    if parsed.username or parsed.password or parsed.query or parsed.fragment or not parsed.hostname:
-                        raise ValueError('API基础地址不可包含账号、密钥参数或片段')
-                if env and not re.fullmatch(r'[A-Z][A-Z0-9_]{1,79}',env):raise ValueError('API密钥只保存环境变量名称，不保存实际密钥')
-                values={'upload_batch_limit':count,'upload_file_mb':size,'ai_endpoint':endpoint,
-                    'ai_model':request.POST.get('ai_model','').strip()[:150],'ai_key_env':env,
+                from backend.assistant import model_settings
+                models,active=model_settings.parse(request.POST)
+                values={'upload_batch_limit':count,'upload_file_mb':size,'ai_models':models,'ai_active':active,
                     'quote_template_title':request.POST.get('quote_template_title','工程报价书').strip()[:100],
                     'ai_inference_enabled':False,
                     'assistant_enabled':request.POST.get('assistant_enabled')=='yes',
                     'assistant_data_scope':request.POST.get('assistant_data_scope') if request.POST.get('assistant_data_scope') in ('full','desensitized') else 'full',
                     'assistant_max_steps':min(max(int(request.POST.get('assistant_max_steps') or 8),2),12),
                     'assistant_log_payloads':request.POST.get('assistant_log_payloads')=='yes'}
-                if endpoint and not endpoint.startswith('https://'):raise ValueError('模型地址必须使用 HTTPS')
                 with transaction.atomic():
                     config,created=SystemConfiguration.objects.get_or_create(key='workbench')
                     if int(request.POST.get('version','1'))!=config.version:raise ValueError('设置已变化，请重新打开')
@@ -93,10 +85,21 @@ def settings_page(request):
                     AuditEvent.objects.create(actor=request.user,operation='system.configure',entity_type='SystemConfiguration',
                         entity_id=config.pk,idempotency_key=uuid.uuid4(),payload={'before':before,'after':values,'version':config.version})
                 messages.success(request,'设置已保存。')
+            elif action=='test_model':
+                from backend.assistant import config as model_config,model_settings
+                model=next((m for m in model_config.current()['models'] if m['id']==request.POST.get('model')),None)
+                if model is None:raise ValueError('请先保存该模型再测试')
+                ok,text=model_settings.test(model)
+                AuditEvent.objects.create(actor=request.user,operation='system.model_test',entity_type='SystemConfiguration',entity_id=config.pk if config else uuid.uuid4(),
+                    idempotency_key=uuid.uuid4(),payload={'model':model['model'],'endpoint':model['endpoint'],'ok':ok})
+                if ok:messages.success(request,text)
+                else:messages.error(request,text,extra_tags='model')
+                return redirect('workbench:integration_settings')
             else:raise ValueError('操作无效')
         except (ValueError,ValidationError,sqlite3.Error) as exc:issue=str(exc)
     from backend.assistant.config import current as assistant_settings
-    return render(request,'workbench/system_settings.html',{'config':config,'values':config.values if config else {},'assistant':assistant_settings(),
+    from backend.analysis.model_runtime import ENDPOINT as builtin_endpoint
+    return render(request,'workbench/system_settings.html',{'config':config,'values':config.values if config else {},'assistant':assistant_settings(),'builtin_endpoint':builtin_endpoint,
         'issue':issue,'backup_result':backup_result,'nav':'system_settings','database':str(settings.DATABASES['default']['NAME'])},status=400 if issue else 200)
 
 

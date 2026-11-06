@@ -744,3 +744,37 @@ details.tech{display:inline-block;max-width:100%;vertical-align:top}details.tech
 @media(max-width:560px){.module-cards-grid[class*=count-]{grid-template-columns:1fr}}
 /* Data tables in a scroll wrapper use the full width; key-value .compact-table elsewhere keeps its cap. */
 .table-scroll>.compact-table{max-width:none;width:100%}.table-scroll>.compact-table th{width:auto}
+/* ---------- Forms: label beside its field ----------
+   A label that wraps one field is laid out as a row: label text on the left, field on the right.
+   In single-column forms the label column has a fixed width so fields line up; inside filter
+   bars and multi-column grids the label takes only the width it needs. Phones stack again. */
+label:has(>input:not([type=checkbox]):not([type=radio]):not([type=hidden])),label:has(>select),label:has(>textarea){
+  display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:10px;row-gap:2px;margin:0 0 10px}
+label:has(>textarea){align-items:start}
+label:has(>textarea)>textarea{margin:0!important}
+label>input:not([type=checkbox]):not([type=radio]),label>select,label>textarea{margin-top:0}
+label:has(>input,>select,>textarea)>:not(input):not(select):not(textarea){grid-column:1/-1}
+form>label:has(>input:not([type=checkbox]):not([type=radio]),>select,>textarea),
+form>fieldset>label:has(>input:not([type=checkbox]):not([type=radio]),>select,>textarea),
+.panel-body>label:has(>input,>select,>textarea),.stack-form label:has(>input:not([type=checkbox]):not([type=radio]),>select,>textarea),
+.settings-form label:has(>input:not([type=checkbox]):not([type=radio]),>select,>textarea){
+  grid-template-columns:13em minmax(0,560px)}
+.form-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.form-grid label,.filters label{margin:0}
+.settings-form .field-note{margin:-4px 0 12px 13em;padding-left:10px}
+@media(max-width:640px){
+  label:has(>input:not([type=checkbox]):not([type=radio]),>select,>textarea),
+  form>label:has(>input,>select,>textarea),.stack-form label:has(>input,>select,>textarea),.settings-form label:has(>input,>select,>textarea){display:block}
+  label>input:not([type=checkbox]):not([type=radio]),label>select,label>textarea{margin-top:5px}
+  .settings-form .field-note{margin-left:0;padding-left:0}}
+/* Model connection table on the settings page */
+.model-table td{vertical-align:middle}.model-table input[type=text],.model-table input:not([type]){min-width:120px}
+.model-table .model-active{white-space:nowrap}
+.check-row{margin:0 0 10px}.inline-radio{display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:400}
+/* Model error dialog */
+.error-dialog{border:0;border-radius:14px;padding:22px 24px;max-width:520px;width:calc(100% - 32px);box-shadow:var(--shadow-lg);border-top:4px solid var(--danger)}
+.error-dialog::backdrop{background:rgba(15,23,42,.45)}
+.error-dialog h2{color:var(--danger);font-size:17px;margin:0 0 10px}
+.error-dialog p,.error-dialog li{font-size:13.5px;line-height:1.65;overflow-wrap:anywhere}
+.error-dialog ul{margin:0 0 10px 18px;padding:0}
+.error-dialog form,.error-dialog>button{margin-top:14px;display:flex;justify-content:flex-end}
