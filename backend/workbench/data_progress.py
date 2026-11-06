@@ -30,7 +30,7 @@ OPENABLE_SUFFIXES = frozenset({
 def source_identity(path, sha):
     """Match stored relative/legacy/current spellings without merging distinct paths."""
     from backend.ingestion.source_paths import local_original, PROJECT_ROOT
-    path = local_original(path)
+    path = local_original(path, consolidated=False)   # identity: never merged with the file it maps to
     if not path.is_absolute():
         path = PROJECT_ROOT / path
     import os
