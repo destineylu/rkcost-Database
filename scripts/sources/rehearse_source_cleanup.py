@@ -5,6 +5,8 @@
   quarantine  move each candidate's link out of the mirror into rehearsal/quarantine (same relative path) + manifest
   resolve     resolve every scanned reference through backend.ingestion.source_paths: exists and SHA-256 matches
   restore     move every quarantined link back from the manifest and check the mirror equals the original tree
+  consistency compare the mirror with the real tree (names, and that each mirror name is a link to the real file)
+  relink      recreate missing mirror links from the real files (adds a link; never changes a real file)
 
 Usage: python scripts/sources/rehearse_source_cleanup.py <step> [<scan folder> <references folder>]
 """
@@ -36,7 +38,11 @@ def link_tree(src, dst):
 
 
 def candidates(scan):
-    return list(csv.DictReader(open(scan / 'cleanup_candidates.csv', encoding='utf-8-sig')))
+    rows = list(csv.DictReader(open(scan / 'cleanup_candidates.csv', encoding='utf-8-sig')))
+    # SOURCE_CLEANUP_CLASS=safe limits the run to identical content at the same relative path (the 2,021 safe files).
+    if os.environ.get('SOURCE_CLEANUP_CLASS') == 'safe':
+        rows = [r for r in rows if r['match'] == 'same_path']
+    return rows
 
 
 def setup(scan, refs):
@@ -61,8 +67,33 @@ def verify(scan, refs):
     return {'candidates': len(candidates(scan)), 'sha256_rechecked': 2 * len(candidates(scan)), 'mismatches': bad}
 
 
+def consistency(scan=None, refs=None):
+    real = {p.relative_to(SOURCE).as_posix(): p for p in SOURCE.rglob('*') if p.is_file()}
+    mirror = {p.relative_to(MIRROR).as_posix(): p for p in MIRROR.rglob('*') if p.is_file()}
+    not_linked = [k for k in real.keys() & mirror.keys() if not os.path.samefile(real[k], mirror[k])]
+    return {'real': len(real), 'mirror': len(mirror), 'missing_in_mirror': sorted(real.keys() - mirror.keys()),
+            'extra_in_mirror': sorted(mirror.keys() - real.keys()), 'not_a_link_to_the_real_file': sorted(not_linked)}
+
+
+def relink(scan, refs):
+    gaps = consistency()
+    assert not gaps['extra_in_mirror'] and not gaps['not_a_link_to_the_real_file'], gaps
+    for rel in gaps['missing_in_mirror']:
+        target = MIRROR / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.link(SOURCE / rel, target)
+    after = consistency()
+    return {'relinked': gaps['missing_in_mirror'], 'consistent_after': not (after['missing_in_mirror'] or after['extra_in_mirror'] or after['not_a_link_to_the_real_file'])}
+
+
 def quarantine(scan, refs):
     assert not MANIFEST.exists(), 'already quarantined'
+    # Refuse to rehearse on a mirror that is not exactly the real tree: a missing name would hide a failure.
+    gaps = consistency()
+    assert not (gaps['missing_in_mirror'] or gaps['extra_in_mirror'] or gaps['not_a_link_to_the_real_file']), 'mirror differs from the real tree; run relink'
+    plan = {c['relative_path'] for c in candidates(scan)}
+    old_only = {r['relative_path'] for r in csv.DictReader(open(scan / 'files.csv', encoding='utf-8-sig')) if r['side'] == 'old' and r['content_in_new'] != 'True'}
+    assert not plan & old_only, 'a cleanup candidate is old-only content'
     moved = []
     nonempty_before = {d for d in (MIRROR / '融科').rglob('*') if d.is_dir() and any(d.iterdir())}
     for c in candidates(scan):
