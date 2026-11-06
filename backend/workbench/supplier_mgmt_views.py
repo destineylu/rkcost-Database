@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -82,11 +82,14 @@ def history_overview(user):
     amounts = {}
     for r in effective_contracts({'_supplier_scope': scope} if scope is not None else {}):
         amounts[r['contract'].supplier_id] = amounts.get(r['contract'].supplier_id, 0) + r['effective_amount']
+    from backend.suppliers import contract_amounts
+    extracted = dict(attributed.filter(amount_state__in=contract_amounts.EXTRACTED).values('supplier_id').annotate(s=Sum('extracted_amount')).values_list('supplier_id', 's'))
     for t in top:
         t['verified_amount'] = amounts.get(t['supplier_id'])
+        t['extracted_amount'] = extracted.get(t['supplier_id'])
     return {'history_counts': [(label, counts.get(key, 0), key) for key, label in HISTORY_STATES if counts.get(key)],
             'history_total': sum(counts.values()), 'history_suppliers': attributed.values('supplier_id').distinct().count(),
-            'history_top': top}
+            'history_top': top, 'history_amounts': contract_amounts.totals(rows.exclude(state__in=('excluded', 'income')))}
 
 
 # --- 供应商档案 ------------------------------------------------------------------------------------

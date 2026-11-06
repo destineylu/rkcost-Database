@@ -1,4 +1,5 @@
-"""Rebuild 历史合同归集 from the contract candidates already in the database (no file reading, no OCR)."""
+"""Rebuild 历史合同归集 from the contract candidates already in the database, then the contract amount candidates
+(the amount clauses of the linked contract documents, SHA256-checked; no OCR)."""
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
@@ -19,3 +20,4 @@ class Command(BaseCommand):
         for key in ('candidates', 'contracts', 'auto', 'confirmed', 'pending', 'conflict', 'unidentified', 'income', 'excluded',
                     'suppliers_created', 'kept_decided'):
             self.stdout.write(f'{key}: {counts.get(key, 0)}')
+        self.stdout.write(f"amounts: {counts.get('amounts', {})}")

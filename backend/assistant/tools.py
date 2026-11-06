@@ -360,7 +360,7 @@ def contracts(ctx, args):
 
 def suppliers(ctx, args):
     """Suppliers with their ledger contracts and the historical contracts grouped from the contract files."""
-    from backend.suppliers import history
+    from backend.suppliers import contract_amounts, history
     from backend.suppliers.models import BusinessMasterCandidate
     from backend.suppliers.services import effective_contracts, scoped_suppliers, supplier_scope
     term = text_arg(args, 'q', 150, True)
@@ -386,17 +386,22 @@ def suppliers(ctx, args):
                                     'url': f"/suppliers/contracts/{r['contract'].pk}/"} for r in verified][:20],
             'verified_amount_by_year': {str(k): str(v) for k, v in sorted(by_year.items())},
             'historical_contracts': [{'title': r.title, 'number': r.code, 'project': r.project_name, 'state': r.get_state_display(),
-                                      'signed_date_from_files': r.facts.get('signed_date', ''), 'amount_from_files': r.facts.get('amount', ''),
-                                      'amount_basis': r.facts.get('amount_basis', ''), 'folder': r.facts.get('folder_path', ''),
+                                      'signed_date_from_files': r.facts.get('signed_date', ''), 'year': r.amount_year,
+                                      'amount_state': r.get_amount_state_display(), 'extracted_amount_unverified': str(r.extracted_amount or ''),
+                                      'amount_clause': r.amount_evidence.get('snippet', '')[:120], 'folder': r.facts.get('folder_path', ''),
                                       'quote_files': [q.relative_path for q in r.quote_sources][:3], 'url': f'/suppliers/history/{r.pk}/'}
                                      for r in rows][:40],
-            'historical_contract_count': len(rows), 'projects': len({r.project_name for r in rows})})
+            'historical_contract_count': len(rows), 'projects': len({r.project_name for r in rows}),
+            'yearly': [{'year': y['year'], 'verified_amount': str(y['verified']), 'verified_contracts': y['verified_n'],
+                        'extracted_amount_unverified': str(y['extracted']), 'extracted_contracts': y['extracted_n'], 'amount_anomalies': y['anomaly_n']}
+                       for y in contract_amounts.yearly(s) if not year_from or (y['year'] or 0) >= year_from]})
     if scope is None:
         for c in BusinessMasterCandidate.objects.filter(kind='supplier', title__icontains=term)[:10]:
             files = list(dict.fromkeys(o.get('source_path') for o in c.payload.get('observations', [])))[:5]
             output['document_candidates'].append({'name': c.title, 'files': files})
-    output['note'] = ('金额只认 verified_contracts（已核实合同＋已核实补充协议）；historical_contracts 是从合同资料归集的历史合同，'
-                      '“自动关联”有合同文书证据但未经业务确认，其中的日期和金额是资料识别值，回答时须注明“未核实”。'
+    output['note'] = ('正式金额只认 verified_contracts / yearly.verified_amount（已核实合同＋已核实补充协议）；'
+                      'extracted_amount_unverified 是从合同正文条款提取的金额，回答时须单独列出并注明“提取金额，未核实”，绝不能与正式金额相加。'
+                      'historical_contracts 是从合同资料归集的历史合同，“供应商归属已确认”只确认了供应商是谁，不代表金额已核实。'
                       '回答中用 [名称](url) 给出供应商和合同的链接。')
     return output
 

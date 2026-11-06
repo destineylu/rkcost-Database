@@ -159,6 +159,9 @@ def pending(request):
         try:
             master_data.require(user)
             from backend.suppliers.models import HistoricalContract
+            from backend.suppliers import contract_amounts
+            context['amount_open'] = {'extracted': HistoricalContract.objects.filter(state='confirmed', contract__isnull=True, amount_state__in=contract_amounts.EXTRACTED).count(),
+                                      'anomaly': HistoricalContract.objects.exclude(state__in=('excluded', 'income')).filter(amount_state__in=contract_amounts.ANOMALIES).count()}
             context['history_open'] = dict(HistoricalContract.objects.filter(state__in=('auto', 'pending', 'conflict')).values_list('state').annotate(n=Count('id')))
             context['master_groups'] = master_problems()
             context['master_total'] = sum(g['count'] for g in context['master_groups'])

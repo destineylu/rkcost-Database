@@ -1,0 +1,50 @@
+{% extends 'workbench/base.html' %}{% load ui_labels %}{% block title %}合同金额{% endblock %}{% block breadcrumb %}合同与履约 / 历史合同归集 / 合同金额{% endblock %}{% block content %}
+<a class="back-link" href="{% url 'workbench:supplier_history' %}">← 历史合同归集</a>
+<div class="page-heading"><div><h1>合同金额</h1><p><strong>提取金额</strong>是从合同文本中自动提取、可追溯到原件段落的金额，<strong>未经核实</strong>；<strong>正式核实金额</strong>只来自合同台账中已核实的合同（含已核实补充协议）。两者分开统计，提取金额不计入任何正式合计。</p></div>
+<div class="actions">{% if request.user.is_superuser %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="rebuild"><input type="hidden" name="back" value="{{ request.get_full_path }}"><button class="button ghost" data-busy="正在提取…">重新提取金额</button></form>{% endif %}</div></div>
+
+<div class="metrics amount-metrics">
+<div class="formal"><span>正式核实金额（合同台账）</span><strong>{{ totals.verified|floatformat:"2g" }}</strong><small>{{ totals.verified_n }} 份已核实合同 · 计入正式合计</small></div>
+<div class="extracted"><span>提取金额（未核实）</span><strong>{{ totals.extracted|floatformat:"2g" }}</strong><small>{{ totals.extracted_n }} 份 · 不计入正式合计</small></div>
+<div><span>金额异常</span><strong>{{ totals.anomaly_n }}</strong><small>多个金额、仅报价表、缺失等，见异常批次</small></div>
+</div>
+
+<nav class="segmented" aria-label="合同金额"><a href="?tab=verify" class="{% if tab == 'verify' %}active{% endif %}">提取金额 · 待核实 {{ totals.extracted_n }}</a><a href="?tab=anomaly" class="{% if tab == 'anomaly' %}active{% endif %}">异常批次 {{ totals.anomaly_n }}</a><a href="?tab=verified" class="{% if tab == 'verified' %}active{% endif %}">正式核实 {{ totals.verified_n }}</a></nav>
+
+<section class="panel"><div class="panel-body">
+<form method="get" class="filters"><input type="hidden" name="tab" value="{{ tab }}">{% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+<label class="search-field">合同 / 编号 / 供应商<input name="q" value="{{ q }}" placeholder="如：冷机、RK-F-GC-2025、万泰荣达"></label>
+<label>合同年份<select name="year"><option value="">全部</option>{% for y in years %}<option value="{{ y }}" {% if year == y|stringformat:'d' %}selected{% endif %}>{{ y }}</option>{% endfor %}<option value="none" {% if year == 'none' %}selected{% endif %}>年份不明</option></select></label>
+{% if selected_supplier %}<input type="hidden" name="supplier" value="{{ selected_supplier.pk }}"><span class="tag">供应商：{{ selected_supplier.name }}</span>{% endif %}
+<div class="actions"><button class="button secondary">筛选</button><a class="button ghost" href="?tab={{ tab }}">清除</a></div></form>
+
+{% if tab == 'anomaly' %}
+<div class="chips anomaly-groups"><a class="tag {% if not group %}active{% endif %}" href="?tab=anomaly">全部 {{ totals.anomaly_n }}</a>{% for name, n in groups %}<a class="tag {% if group == name %}active{% endif %}" href="?tab=anomaly&group={{ name|urlencode }}">{{ name }} · {{ n }}</a>{% endfor %}</div>
+<p class="small muted">按原因成批处理：多个金额的合同在下方选定其中一个作为提取金额（仍未核实）；扫描件、只有表格或缺少金额条款的合同需打开原件，在合同页按原件填写金额。</p>
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>合同</th><th>供应商</th><th>原因</th><th>资料中的金额（含出处）</th></tr></thead><tbody>
+{% for r in page %}<tr><td><a href="{% url 'workbench:supplier_history_detail' r.pk %}"><strong class="wrap-any">{{ r.title }}</strong></a><small class="mono">{{ r.code|default:'无合同编号' }}{% if r.amount_year %} · {{ r.amount_year }}{% endif %}</small></td>
+<td class="small">{% if r.supplier %}<a href="{% url 'workbench:supplier_record' r.supplier.pk %}">{{ r.supplier.name }}</a>{% else %}<span class="muted">未确定</span>{% endif %}<small><span class="status {{ r.tone }}">{{ r.get_state_display }}</span></small></td>
+<td><span class="status {{ r.amount_tone }}">{{ r.get_amount_state_display }}</span><small>{{ r.amount_reason|truncatechars:90 }}</small></td>
+<td>{% if r.amount_candidates %}{% if reviewer and r.amount_state == 'multiple' or reviewer and r.amount_state == 'unclear' %}<form method="post" class="amount-choice">{% csrf_token %}<input type="hidden" name="action" value="choose"><input type="hidden" name="row" value="{{ r.pk }}"><input type="hidden" name="back" value="{{ request.get_full_path }}">{% endif %}
+<ul class="amount-candidates">{% for c in r.amount_candidates|slice:':6' %}<li>{% if reviewer and r.amount_state == 'multiple' or reviewer and r.amount_state == 'unclear' %}<label class="check-row"><input type="radio" name="amount" value="{{ c.amount }}" {% if forloop.first %}checked{% endif %}> <b>{{ c.amount }}</b></label>{% else %}<b>{{ c.amount }}</b>{% endif %}{% for t in c.tax %} <span class="tag">{% if t == 'excl' %}不含税{% elif t == 'tax' %}税额{% elif t == 'incl' %}含税{% elif t == 'part' %}付款额{% endif %}</span>{% endfor %}{% if c.upper %} <span class="tag">有大写</span>{% endif %}
+<small class="muted wrap-any">{{ c.evidence.0.path|filename }} · {{ c.evidence.0.locator }}{% if c.evidence.0.snippet %} · “{{ c.evidence.0.snippet|truncatechars:70 }}”{% endif %}</small></li>{% endfor %}</ul>
+{% if reviewer and r.amount_state == 'multiple' or reviewer and r.amount_state == 'unclear' %}<div class="actions"><input name="note" maxlength="200" placeholder="选择依据，如：协议书第三条合同总价" required><button class="button secondary compact">选定为提取金额</button></div></form>{% endif %}
+{% else %}<span class="muted small">资料中没有金额</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4"><div class="empty">没有金额异常的合同。</div></td></tr>{% endfor %}</tbody></table></div>
+
+{% else %}
+{% if tab == 'verify' %}<p class="small muted">提取金额按合同正文的“合同总价/合同金额”条款提取：有含税总价时取含税总价，不含税价和税额另列；同一文件夹有多份合同或大小写不一致的合同列入异常批次。勾选合同、核对金额并按协议书落款填写签订日期后点“核实入台账”，合同才作为已核实合同计入正式合计；不填日期的不会入账。{% if pending_attribution %}另有 {{ pending_attribution }} 份有提取金额但供应商归属未确认，需先<a href="{% url 'workbench:supplier_history' %}?state=pending">确认供应商</a>。{% endif %}</p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="back" value="{{ request.get_full_path }}"><input type="hidden" name="action" value="verify">
+<div class="result-head"><span>共 <b>{{ page.paginator.count }}</b> 份</span>{% if reviewer and tab == 'verify' %}<span class="actions"><input name="note" placeholder="核实说明（可选）" maxlength="300"><button class="button primary compact" data-confirm="所勾选并填写了签订日期的合同将作为已核实合同入台账，计入正式合计。继续？">核实入台账</button></span>{% endif %}</div>
+<div class="table-scroll"><table class="compact-table"><thead><tr>{% if reviewer and tab == 'verify' %}<th></th>{% endif %}<th>合同</th><th>供应商</th><th class="num">{% if tab == 'verified' %}正式核实金额（元）{% else %}提取金额（元，未核实）{% endif %}</th><th>出处</th>{% if reviewer and tab == 'verify' %}<th>签订日期（按协议书落款）</th>{% endif %}</tr></thead><tbody>
+{% for r in page %}<tr>{% if reviewer and tab == 'verify' %}<td>{% if r.ready %}<input type="checkbox" name="ids" value="{{ r.pk }}" aria-label="选择">{% endif %}</td>{% endif %}
+<td><a href="{% url 'workbench:supplier_history_detail' r.pk %}"><strong class="wrap-any">{{ r.title }}</strong></a><small class="mono">{{ r.code|default:'无合同编号' }}{% if r.amount_year %} · {{ r.amount_year }}{% endif %}</small></td>
+<td class="small">{% if r.supplier %}<a href="{% url 'workbench:supplier_record' r.supplier.pk %}">{{ r.supplier.name }}</a>{% else %}<span class="muted">未确定</span>{% endif %}{% if r.state != 'confirmed' %}<small><span class="status {{ r.tone }}">{{ r.get_state_display }}</span></small>{% endif %}</td>
+<td class="num nowrap">{% if tab == 'verified' %}{{ r.contract.base_amount|floatformat:2 }}<small><a href="{% url 'workbench:supplier_contract_detail' r.contract.pk %}">{{ r.contract.contract_number }}</a>{% if r.extracted_amount and r.extracted_amount != r.contract.base_amount %} · 提取 {{ r.extracted_amount }}{% endif %}</small>{% elif reviewer and r.ready %}<input class="amount-input" name="amount_{{ r.pk }}" value="{{ r.extracted_amount }}" inputmode="decimal" aria-label="合同金额"><small>{{ r.get_amount_state_display }}</small>{% else %}{{ r.extracted_amount|floatformat:2 }}<small>{{ r.get_amount_state_display }}</small>{% endif %}</td>
+<td class="small"><span class="wrap-any">{{ r.amount_evidence.path|filename }} · {{ r.amount_evidence.locator }}</span>{% if r.amount_evidence.snippet %}<small class="muted wrap-any">“{{ r.amount_evidence.snippet|truncatechars:80 }}”</small>{% endif %}<small class="muted">{{ r.amount_evidence.basis }}{% if r.amount_evidence.signed %} · {{ r.amount_evidence.signed }}{% endif %}</small></td>
+{% if reviewer and tab == 'verify' %}<td>{% if r.ready %}{% if not r.code %}<input class="date-input" name="number_{{ r.pk }}" placeholder="合同编号" maxlength="120">{% endif %}<input class="date-input" name="signed_{{ r.pk }}" placeholder="2025-09-01" aria-label="签订日期">{% else %}<small class="muted">先确认供应商</small>{% endif %}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="6"><div class="empty">没有符合条件的合同。</div></td></tr>{% endfor %}</tbody></table></div></form>
+{% endif %}
+<div class="pagination"><span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span><div>{% if page.has_previous %}<a class="button secondary compact" href="{% page_query page.previous_page_number %}">上一页</a>{% endif %}{% if page.has_next %}<a class="button secondary compact" href="{% page_query page.next_page_number %}">下一页</a>{% endif %}</div></div>
+</div></section>
+<p class="small muted">提取规则 CONTRACT-AMOUNT-1：先用已保存的合同正文金额，再读取已归集到该合同的 Word 合同文书中的金额条款（先核对文件指纹，不做 OCR）。每个金额保留原件路径、指纹、段落位置和条款原文。合同年份取合同编号中的年份，没有编号时取所在年度文件夹。</p>{% endblock %}

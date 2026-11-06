@@ -24,7 +24,7 @@ WEIGHT = {'DOCX_SAVED_PARAGRAPH': 3, 'BINARY_UTF16_NAME_HINT_UNVERIFIED': 2, 'NA
 DOCUMENT_METHODS = {'DOCX_SAVED_PARAGRAPH', 'BINARY_UTF16_NAME_HINT_UNVERIFIED'}
 
 STATES = [('auto', '自动关联'), ('pending', '待确认'), ('conflict', '冲突'), ('unidentified', '无法识别供应商'),
-          ('income', '收入合同（非供应商）'), ('confirmed', '已确认'), ('excluded', '已排除')]
+          ('income', '收入合同（非供应商）'), ('confirmed', '供应商归属已确认'), ('excluded', '已排除')]
 
 
 def clean_name(text):
@@ -301,6 +301,8 @@ def build(actor):
                 row = HistoricalContract.objects.create(key=key, **values)
             row.candidates.set(entry['candidates'])
             counts[state] += 1
+        from . import contract_amounts
+        counts['amounts'] = contract_amounts.build(actor)
         counts['contracts'] = len(groups)
         counts['candidates'] = len(candidates)
         AuditEvent.objects.create(actor=actor, operation='supplier.history.build', entity_type='HistoricalContract', entity_id=__import__('uuid').uuid5(__import__('uuid').NAMESPACE_URL, RULE),
@@ -401,33 +403,83 @@ def confirm(actor, row, *, supplier_name='', values=None, note='', ledger=True):
         # Dates read from the files are often a start or acceptance date, so only a person checking one contract
         # (ledger=True from the contract page) puts it into the ledger; a batch confirms attribution only.
         if ledger and contract is None and entered.get('signed_date') and complete(facts_):
-            number = facts_['contract_number']
-            if SupplierContract.objects.filter(contract_number=number).exists():
-                formal = '合同编号 %s 已在台账登记，未重复入账' % number
-            else:
-                candidate = next((c for c in row.candidates.all()
-                                  if facts_['evidence_path'] in {s.get('path') for s in c.payload.get('sources') or []}), None)
-                if candidate is None:
-                    raise ValidationError('依据文件不在该合同的资料中')
-                project_name = project_label(row)
-                data = {'supplier_name': supplier.name, 'supplier_id': str(supplier.pk), 'contract_number': number, 'title': row.title,
-                        'project_name': project_name, 'signed_date': signed_on(facts_['signed_date']).isoformat(),
-                        'amount': format(amount_of(facts_['amount']).quantize(Decimal('0.01')), 'f'), 'evidence_path': facts_['evidence_path'],
-                        'confirmed_from': 'supplier_history',
-                        'evidence_reference': (file_name(facts_['evidence_path']) + '（历史合同归集确认；金额依据：' + facts_['amount_basis'] + '）')[:300]}
-                project = SupplierProject.objects.filter(name=project_name).first()
-                if project:
-                    data['project_id'] = str(project.pk)
-                head = master_data.latest(candidate)
-                decision = master_data.decide(actor, candidate.pk, outcome='confirmed', data=data, expected_decision=str(head.pk) if head else '',
-                                              idempotency_key=uuid.uuid4(), reason=('历史合同归集确认：' + (note.strip() or '已核对原件，供应商与合同信息一致'))[:500])
-                contract, formal = decision.contract, '已作为已核实合同入台账'
+            contract, formal = enter_ledger(actor, row, supplier, facts_, note)
         row.state, row.supplier, row.contract = 'confirmed', supplier, contract
+        if contract is not None and contract.record_state == 'verified':
+            row.amount_state = 'verified'
         row.decided_by, row.decided_at, row.decision_note = actor, timezone.now(), (note.strip() or '确认供应商归属')[:500]
         row.facts = facts_
         row.save()
         log(actor, row, 'confirm', {'note': row.decision_note, 'formal': formal, 'entered': entered})
     return row, formal
+
+
+def enter_ledger(actor, row, supplier, facts_, note):
+    """(contract, message): the contract as a verified ledger contract through master_data.decide."""
+    import uuid
+    from django.core.exceptions import ValidationError
+    from . import master_data
+    from .models import SupplierContract, SupplierProject
+    number = facts_['contract_number']
+    if SupplierContract.objects.filter(contract_number=number).exists():
+        return None, '合同编号 %s 已在台账登记，未重复入账' % number
+    candidate = next((c for c in row.candidates.all() if facts_['evidence_path'] in {s.get('path') for s in c.payload.get('sources') or []}), None)
+    if candidate is None:
+        raise ValidationError('依据文件不在该合同的资料中')
+    project_name = project_label(row)
+    data = {'supplier_name': supplier.name, 'supplier_id': str(supplier.pk), 'contract_number': number, 'title': row.title,
+            'project_name': project_name, 'signed_date': signed_on(facts_['signed_date']).isoformat(),
+            'amount': format(amount_of(facts_['amount']).quantize(Decimal('0.01')), 'f'), 'evidence_path': facts_['evidence_path'],
+            'confirmed_from': 'supplier_history',
+            'evidence_reference': (file_name(facts_['evidence_path']) + '（历史合同归集确认；金额依据：' + facts_['amount_basis'] + '）')[:300]}
+    project = SupplierProject.objects.filter(name=project_name).first()
+    if project:
+        data['project_id'] = str(project.pk)
+    head = master_data.latest(candidate)
+    decision = master_data.decide(actor, candidate.pk, outcome='confirmed', data=data, expected_decision=str(head.pk) if head else '',
+                                  idempotency_key=uuid.uuid4(), reason=('历史合同归集确认：' + (note.strip() or '已核对原件，供应商与合同信息一致'))[:500])
+    return decision.contract, '已作为已核实合同入台账'
+
+
+def verify_amount(actor, row, *, amount, signed_date, contract_number='', note=''):
+    """A person checks the amount against the original and types the signing date: the contract whose supplier is
+    already confirmed goes into the ledger as a verified contract, and only then counts in formal totals."""
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+    from . import contract_amounts, master_data
+    from .models import HistoricalContract
+    actor = master_data.require(actor)
+    with transaction.atomic():
+        row = HistoricalContract.objects.select_for_update().select_related('supplier', 'contract').get(pk=row.pk)
+        if row.state != 'confirmed' or row.supplier is None:
+            raise ValidationError('“%s”的供应商归属尚未确认，请先确认供应商' % row.title[:40])
+        if row.contract_id:
+            raise ValidationError('“%s”已在合同台账登记（%s）' % (row.title[:40], row.contract.contract_number))
+        value, signed = amount_of(amount), signed_on(signed_date)
+        if value is None:
+            raise ValidationError('“%s”：金额应为大于0的数字' % row.title[:40])
+        if signed is None:
+            raise ValidationError('“%s”：请按协议书落款填写签订日期，如 2025-09-01' % row.title[:40])
+        number = str(contract_number or '').strip() or row.code or row.facts.get('contract_number', '')
+        if not number:
+            raise ValidationError('“%s”没有合同编号，请填写' % row.title[:40])
+        evidence = row.amount_evidence.get('path') or row.facts.get('evidence_path', '')
+        if not evidence:
+            raise ValidationError('“%s”没有金额依据文件，请在合同页处理' % row.title[:40])
+        same = row.extracted_amount is not None and value == row.extracted_amount
+        basis = '合同正文（提取金额经人工核对）' if same else '人工核对原件'
+        facts_ = {**row.facts, 'contract_number': number, 'amount': format(value, 'f'), 'signed_date': signed.isoformat(),
+                  'evidence_path': evidence, 'amount_basis': basis}
+        contract, formal = enter_ledger(actor, row, row.supplier, facts_, note or ('核对提取金额与原件一致' if same else '按原件填写金额'))
+        if contract is None:
+            raise ValidationError(formal)
+        row.contract, row.facts = contract, facts_
+        row.amount_state = 'verified'
+        row.amount_reason = ('合同台账已核实：%s，%s 元' % (number, contract_amounts.money(value)))[:300]
+        row.save()
+        log(actor, row, 'amount_verify', {'amount': format(value, 'f'), 'extracted': str(row.extracted_amount or ''), 'signed_date': signed.isoformat(),
+                                          'note': note.strip()[:200], 'formal': formal})
+    return row
 
 
 def exclude(actor, row, note):
@@ -481,8 +533,9 @@ def decorate(rows):
 
 def summary(supplier):
     """What the supplier page shows about its history: attributed contracts, projects, files and quotes."""
+    from . import contract_amounts
     rows = decorate(list(supplier.historical_contracts.exclude(state='excluded').select_related('contract')))
-    return {'rows': sorted(rows, key=lambda r: (str(r.facts.get('signed_date') or ''), r.code), reverse=True),
+    return {'yearly': contract_amounts.yearly(supplier),'rows': sorted(rows, key=lambda r: (str(r.facts.get('signed_date') or ''), r.code), reverse=True),
             'confirmed': sum(r.state == 'confirmed' for r in rows), 'auto': sum(r.state == 'auto' for r in rows),
             'projects': len({r.project_name for r in rows}), 'quotes': sum(len(r.quote_sources) for r in rows),
             'files': sum(len(r.sources) for r in rows), 'participation': participation(supplier)}

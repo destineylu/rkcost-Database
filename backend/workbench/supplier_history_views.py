@@ -5,13 +5,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from backend.suppliers import history
-from backend.suppliers.models import HISTORY_STATES, Supplier, SupplierChangeLog
+from backend.suppliers.models import AMOUNT_STATES as AMOUNT_LABELS, HISTORY_STATES, Supplier, SupplierChangeLog
 from backend.suppliers.services import supplier_scope
 
 from .supplier_mgmt_views import EXPECTED, issue, view_perm
@@ -55,7 +55,10 @@ def index(request):
     page = Paginator(rows, 50).get_page(request.GET.get('page'))
     for row in history.decorate(list(page.object_list)):
         row.tone = TONES[row.state]
+        row.amount_tone = AMOUNT_TONES.get(row.amount_state, 'muted')
+    from backend.suppliers import contract_amounts
     return render(request, 'workbench/suppliers_mgmt/history.html', {
+        'amount_totals': contract_amounts.totals(visible.exclude(state__in=('excluded', 'income'))),
         'page': page, 'state_cards': [(code, label, counts.get(code, 0)) for code, label in HISTORY_STATES], 'total': sum(counts.values()), 'states': HISTORY_STATES,
         'state': request.GET.get('state', ''), 'q': request.GET.get('q', ''), 'reviewer': reviewer, 'batches': batches[:40],
         'candidates': visible.aggregate(n=Sum('copies'))['n'] or 0, 'selected_supplier': names.get(request.GET.get('supplier'))
@@ -110,6 +113,16 @@ def detail(request, pk):
         if not reviewer:
             raise PermissionDenied('需要内部业务主数据审核权限')
         try:
+            if request.POST.get('action') == 'verify_amount':
+                history.verify_amount(request.user, row, amount=request.POST.get('amount', ''), signed_date=request.POST.get('signed_date', ''),
+                                      contract_number=request.POST.get('contract_number', ''), note=request.POST.get('note', ''))
+                messages.success(request, '已核实：合同作为已核实合同入台账，金额计入正式合计。')
+                return redirect('workbench:supplier_history_detail', pk=row.pk)
+            if request.POST.get('action') == 'choose_amount':
+                from backend.suppliers import contract_amounts
+                contract_amounts.choose_value(request.user, row, request.POST.get('amount', ''), request.POST.get('note', ''))
+                messages.success(request, '已选定提取金额（仍未核实，不计入正式合计）。')
+                return redirect('workbench:supplier_history_detail', pk=row.pk)
             if request.POST.get('action') == 'exclude':
                 history.exclude(request.user, row, request.POST.get('note', ''))
                 messages.success(request, '已排除，原因已记录。')
@@ -123,6 +136,109 @@ def detail(request, pk):
         return redirect('workbench:supplier_history_detail', pk=row.pk)
     history.decorate([row])
     row.tone = TONES[row.state]
+    row.amount_tone = AMOUNT_TONES.get(row.amount_state, 'muted')
+    row.ready = row.state == 'confirmed' and row.contract_id is None and row.supplier_id
     log = SupplierChangeLog.objects.filter(object_type='HistoricalContract', object_id=row.pk).select_related('actor').order_by('-created_at')
     return render(request, 'workbench/suppliers_mgmt/history_detail.html', {
         'row': row, 'reviewer': reviewer, 'tones': TONES, 'log': log, 'files': sorted(row.sources, key=lambda s: (s.get('extension') not in ('.doc', '.docx', '.pdf'), s['path']))})
+
+
+# --- 合同金额归集 ------------------------------------------------------------------------------------
+AMOUNT_TONES = {'verified': 'ok', 'extracted': 'info', 'chosen': 'info', 'multiple': 'danger', 'unclear': 'warn', 'sheet_only': 'warn',
+                'missing': 'muted', 'draft': 'warn', '': 'muted'}
+
+
+def amount_rows(request):
+    from backend.suppliers import contract_amounts
+    rows = history.visible(request.user).exclude(state__in=('excluded', 'income'))
+    supplier = request.GET.get('supplier', '')
+    if supplier:
+        rows = rows.filter(supplier_id=supplier)
+    year = request.GET.get('year', '')
+    if year.isdigit():
+        rows = rows.filter(amount_year=int(year))
+    elif year == 'none':
+        rows = rows.filter(amount_year__isnull=True)
+    for term in request.GET.get('q', '').split()[:5]:
+        rows = rows.filter(Q(title__icontains=term) | Q(code__icontains=term) | Q(folder__icontains=term) | Q(supplier__name__icontains=term))
+    return rows, contract_amounts
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def amounts(request):
+    """提取金额 next to the formal (verified) amounts, the contracts ready for amount verification and the anomaly batches."""
+    view_perm(request.user)
+    reviewer = can_review(request.user)
+    if request.method == 'POST':
+        if not reviewer:
+            raise PermissionDenied('需要内部业务主数据审核权限')
+        return amount_act(request)
+    rows, contract_amounts = amount_rows(request)
+    totals = contract_amounts.totals(rows)
+    tab = request.GET.get('tab') if request.GET.get('tab') in ('verify', 'anomaly', 'verified') else 'verify'
+    group = request.GET.get('group', '')
+    if tab == 'verify':
+        listed = rows.filter(amount_state__in=contract_amounts.EXTRACTED).order_by(F('amount_year').desc(nulls_last=True), F('supplier__name').asc(nulls_last=True), '-code')
+    elif tab == 'verified':
+        listed = rows.filter(amount_state='verified').order_by('-amount_year', 'supplier__name')
+    else:
+        listed = rows.filter(amount_state__in=contract_amounts.ANOMALIES).order_by('amount_state', '-amount_year', 'folder')
+        if group:
+            listed = [r for r in listed if contract_amounts.reason_group(r.amount_state, r.amount_reason) == group]
+    page = Paginator(listed, 50).get_page(request.GET.get('page'))
+    for row in page.object_list:
+        row.tone = TONES[row.state]
+        row.amount_tone = AMOUNT_TONES.get(row.amount_state, 'muted')
+        row.ready = row.state == 'confirmed' and row.contract_id is None and row.supplier_id
+    groups = sorted(totals['by_reason'].items(), key=lambda kv: -kv[1])
+    years = sorted({y for y in history.visible(request.user).values_list('amount_year', flat=True) if y}, reverse=True)
+    return render(request, 'workbench/suppliers_mgmt/history_amounts.html', {
+        'totals': totals, 'tab': tab, 'group': group, 'groups': groups, 'page': page, 'reviewer': reviewer, 'years': years,
+        'year': request.GET.get('year', ''), 'q': request.GET.get('q', ''),
+        'selected_supplier': Supplier.objects.filter(pk=request.GET.get('supplier') or None).first(),
+        'pending_attribution': rows.filter(amount_state__in=contract_amounts.EXTRACTED).exclude(state='confirmed').count()})
+
+
+def amount_act(request):
+    from backend.suppliers import contract_amounts
+    back = request.POST.get('back', '')
+    back = back if back.startswith('/suppliers/history/') else reverse('workbench:supplier_history_amounts')
+    rows = history.visible(request.user)
+    action = request.POST.get('action')
+    if action == 'choose':
+        row = get_object_or_404(rows, pk=request.POST.get('row'))
+        try:
+            contract_amounts.choose_value(request.user, row, request.POST.get('amount', ''), request.POST.get('note', ''))
+            messages.success(request, f'已为“{row.title[:30]}”选定提取金额 {row.extracted_amount} 元（仍未核实，不计入正式合计）。')
+        except EXPECTED as exc:
+            messages.error(request, issue(exc))
+        return redirect(back)
+    if action == 'rebuild':
+        if not request.user.is_superuser:
+            raise PermissionDenied('仅系统管理员可重新提取')
+        counts = contract_amounts.build(request.user)
+        messages.success(request, '已重新提取合同金额：' + '，'.join(f'{dict(AMOUNT_LABELS).get(k, k)} {v}' for k, v in sorted(counts.items())))
+        return redirect(back)
+    # Batch verification: only the ticked rows with a signing date typed from the original.
+    done, problems, skipped = 0, [], 0
+    for row in rows.filter(pk__in=request.POST.getlist('ids')):
+        signed = request.POST.get(f'signed_{row.pk}', '').strip()
+        if not signed:
+            skipped += 1
+            continue
+        try:
+            history.verify_amount(request.user, row, amount=request.POST.get(f'amount_{row.pk}', ''), signed_date=signed,
+                                  contract_number=request.POST.get(f'number_{row.pk}', ''), note=request.POST.get('note', ''))
+            done += 1
+        except EXPECTED as exc:
+            problems.append(issue(exc))
+    if done:
+        messages.success(request, f'已核实 {done} 份合同，作为已核实合同入台账，金额计入正式合计。')
+    if skipped:
+        messages.error(request, f'{skipped} 份勾选的合同没有填写签订日期，未核实。')
+    if not done and not skipped and not problems:
+        messages.error(request, '请先勾选要核实的合同')
+    for problem in problems[:10]:
+        messages.error(request, problem)
+    return redirect(back)

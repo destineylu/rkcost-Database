@@ -527,7 +527,9 @@ class SupplierAppeal(models.Model):
 
 # --- 历史合同归集 -----------------------------------------------------------------------------
 HISTORY_STATES = [('auto', '自动关联'), ('pending', '待确认'), ('conflict', '冲突'), ('unidentified', '无法识别供应商'),
-                  ('income', '收入合同（非供应商）'), ('confirmed', '已确认'), ('excluded', '已排除')]
+                  ('income', '收入合同（非供应商）'), ('confirmed', '供应商归属已确认'), ('excluded', '已排除')]
+AMOUNT_STATES = [('verified', '正式核实'), ('extracted', '提取金额'), ('chosen', '提取金额（人工选定）'), ('multiple', '多个不同金额'), ('unclear', '金额条款不明确'),
+                 ('sheet_only', '仅有报价表合计'), ('missing', '金额缺失'), ('draft', '仅有草稿或未定稿文本')]
 
 
 class HistoricalContract(models.Model):
@@ -556,11 +558,21 @@ class HistoricalContract(models.Model):
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_note = models.CharField(max_length=500, blank=True)
+    # Contract amount candidates (CONTRACT-AMOUNT-1): traceable values from the contract text, kept apart from the
+    # verified ledger amount. An extracted amount is never part of a formal total.
+    amount_state = models.CharField(max_length=12, choices=AMOUNT_STATES, blank=True)
+    extracted_amount = models.DecimalField(max_digits=20, decimal_places=2, null=True, blank=True)
+    amount_year = models.PositiveIntegerField(null=True, blank=True)
+    amount_evidence = models.JSONField(default=dict)    # {path, sha256, locator, snippet, method, basis}
+    amount_candidates = models.JSONField(default=list)  # every distinct value with its evidence and role
+    amount_reason = models.CharField(max_length=300, blank=True)
+    amount_chosen_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    amount_chosen_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-code', 'folder']
-        indexes = [models.Index(fields=['state']), models.Index(fields=['supplier', 'state'])]
+        indexes = [models.Index(fields=['state']), models.Index(fields=['supplier', 'state']), models.Index(fields=['amount_state'])]
 
     def __str__(self):
         return self.title

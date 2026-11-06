@@ -44,6 +44,7 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('suppliers/admissions/<uuid:admission_id>/',smv.admission,name='supplier_admission'),
     path('suppliers/performance/',smv.performance,name='supplier_performance'),
     path('suppliers/history/',supplier_history_views.index,name='supplier_history'),
+    path('suppliers/history/amounts/',supplier_history_views.amounts,name='supplier_history_amounts'),
     path('suppliers/history/<uuid:pk>/',supplier_history_views.detail,name='supplier_history_detail'),
     path('suppliers/performance/<uuid:contract_id>/',smv.contract_performance,name='supplier_contract_performance'),
     path('suppliers/evaluations/',smv.evaluations,name='supplier_evaluations'),
