@@ -155,7 +155,8 @@ def auto_plan(candidate):
     return data,None
 
 def pending_candidates():
-    return BusinessMasterCandidate.objects.filter(decisions__isnull=True).order_by('kind','title')
+    # A candidate whose historical contract a person already confirmed or excluded (as a whole) is not pending.
+    return BusinessMasterCandidate.objects.filter(decisions__isnull=True).exclude(historical_contracts__decided_by__isnull=False).order_by('kind','title')
 
 def auto_confirm(actor):
     """Confirms every pending candidate whose facts are unambiguous; returns (confirmed, problems by candidate id)."""

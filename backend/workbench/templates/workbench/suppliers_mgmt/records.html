@@ -5,8 +5,8 @@
 <label>状态<select name="status"><option value="">全部</option>{% for key, label in statuses %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>品类<select name="category"><option value="">全部</option>{% for c in categories %}<option value="{{ c.code }}" {% if c.code == category %}selected{% endif %}>{{ c.code }} {{ c.level1 }} / {{ c.level2 }}</option>{% endfor %}</select></label>
 <button class="button secondary">筛选</button></form>
-<div class="table-scroll"><table class="compact-table"><thead><tr><th>供应商</th><th>统一社会信用代码</th><th>品类资格与状态</th><th>最近年度等级</th><th>证照提醒</th></tr></thead><tbody>
-{% for r in page %}<tr data-href="{% url 'workbench:supplier_record' r.supplier.pk %}"><td><a href="{% url 'workbench:supplier_record' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a><span class="row-meta">{{ r.supplier.supplier_code }}{% if r.blacklisted %} · <span class="status danger">黑名单</span>{% endif %}</span></td>
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>供应商</th><th>历史合同</th><th>统一社会信用代码</th><th>品类资格与状态</th><th>最近年度等级</th><th>证照提醒</th></tr></thead><tbody>
+{% for r in page %}<tr data-href="{% url 'workbench:supplier_record' r.supplier.pk %}"><td><a href="{% url 'workbench:supplier_record' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a><span class="row-meta">{{ r.supplier.supplier_code }}{% if r.blacklisted %} · <span class="status danger">黑名单</span>{% endif %}{% if r.from_history %} · 由历史合同归集{% endif %}</span></td><td class="num">{{ r.history|default:"—" }}</td>
 <td class="mono">{{ r.supplier.unified_credit_code|default:'—（须核查或使用内部编码）' }}</td>
 <td>{% for q in r.qualifications %}<span class="status {{ q.status|tone }}">{{ q.category.level2 }} · {{ q.get_status_display }}</span> {% empty %}<span class="muted small">未登记品类资格</span>{% endfor %}</td>
 <td>{% if r.grade %}{{ r.grade.year }} {{ r.grade.get_grade_display }}{% else %}<span class="muted">—</span>{% endif %}</td>

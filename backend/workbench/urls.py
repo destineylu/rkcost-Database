@@ -32,6 +32,7 @@ from backend.suppliers import integration_views as supplier_integration_views
 from . import business_views
 from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
+from . import supplier_history_views
 from . import analysis_views, framework_control_views, framework_agreement_views, source_preview_views, contract_search_views
 app_name='workbench'
 urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
@@ -42,6 +43,8 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('suppliers/admissions/new/',smv.admission,name='supplier_admission_new'),
     path('suppliers/admissions/<uuid:admission_id>/',smv.admission,name='supplier_admission'),
     path('suppliers/performance/',smv.performance,name='supplier_performance'),
+    path('suppliers/history/',supplier_history_views.index,name='supplier_history'),
+    path('suppliers/history/<uuid:pk>/',supplier_history_views.detail,name='supplier_history_detail'),
     path('suppliers/performance/<uuid:contract_id>/',smv.contract_performance,name='supplier_contract_performance'),
     path('suppliers/evaluations/',smv.evaluations,name='supplier_evaluations'),
     path('suppliers/evaluations/new/',smv.evaluation_new,name='supplier_evaluation_new'),

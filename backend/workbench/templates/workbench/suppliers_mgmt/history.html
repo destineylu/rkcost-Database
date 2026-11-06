@@ -1,0 +1,25 @@
+{% extends 'workbench/base.html' %}{% block title %}历史合同归集{% endblock %}{% block breadcrumb %}合同与履约 / 历史合同归集{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>历史合同归集</h1><p>从已识别的合同资料中归集供应商和合同：同一合同的复制件、子文件夹和不同版本合并为一份；我方单位、银行账户和句子片段不算供应商。<strong>自动关联</strong>是有合同文书证据的可追溯关联，不是业务确认；合同金额只有经人确认并核实后才计入供应商看板。</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:supplier_performance' %}">← 合同与履约</a>{% if request.user.is_superuser %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="rebuild"><button class="button ghost" data-busy="正在归集…">重新归集</button></form>{% endif %}</div></div>
+<div class="metrics history-metrics">
+<a href="?"><span>合同（去重后）</span><strong>{{ total }}</strong><small>来自 {{ candidates }} 个资料包</small></a>
+{% for code,label,count in state_cards %}<a href="?state={{ code }}" class="{% if state == code %}active{% endif %}"><span>{{ label }}</span><strong>{{ count }}</strong></a>{% endfor %}
+</div>
+{% if reviewer and batches and not state or reviewer and batches and state == 'auto' %}<section class="panel"><div class="panel-heading"><div><h2>按供应商批量确认</h2><p>批量确认只确认供应商归属，确认后不再随重新归集变化。资料中识别的日期常是开工或验收日，所以合同金额要在单份合同页核对编号、金额和签订日期后才作为已核实合同入台账。</p></div></div><div class="panel-body"><div class="chips">
+{% for s,n in batches %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="confirm_supplier"><input type="hidden" name="supplier" value="{{ s.pk }}"><input type="hidden" name="back" value="{{ request.get_full_path }}"><a class="tag" href="?supplier={{ s.pk }}">{{ s.name }} · {{ n }}</a><button class="button ghost compact" data-confirm="确认 {{ s.name }} 的 {{ n }} 份自动关联合同？">确认</button></form>{% endfor %}
+</div></div></section>{% endif %}
+<section class="panel"><div class="panel-body">
+<form method="get" class="filters"><label class="search-field">合同名称 / 编号 / 文件夹 / 单位<input name="q" value="{{ q }}" placeholder="如：万泰荣达、RK-F-GC-2025、卫生间"></label><label>状态<select name="state"><option value="">全部</option>{% for code,label in states %}<option value="{{ code }}" {% if state == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% if selected_supplier %}<input type="hidden" name="supplier" value="{{ selected_supplier.pk }}"><span class="tag">供应商：{{ selected_supplier.name }}</span>{% endif %}<div class="actions"><button class="button secondary">筛选</button><a class="button ghost" href="?">清除</a></div></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="back" value="{{ request.get_full_path }}">
+<div class="result-head"><span>共 <b>{{ page.paginator.count }}</b> 份</span>{% if reviewer %}<span class="actions"><input name="note" placeholder="处理说明（排除时必填）" maxlength="300"><button class="button secondary compact" name="action" value="confirm">确认所选</button><button class="button ghost compact" name="action" value="exclude">排除所选</button></span>{% endif %}</div>
+<div class="table-scroll"><table class="compact-table"><thead><tr>{% if reviewer %}<th></th>{% endif %}<th>合同</th><th>供应商</th><th>日期 / 金额（资料识别，未核实）</th><th>资料</th><th>状态</th></tr></thead><tbody>
+{% for r in page %}<tr>{% if reviewer %}<td>{% if not r.decided_by_id and r.state != 'income' %}<input type="checkbox" name="ids" value="{{ r.pk }}" aria-label="选择">{% endif %}</td>{% endif %}
+<td><a href="{% url 'workbench:supplier_history_detail' r.pk %}"><strong class="wrap-any">{{ r.title }}</strong></a><small class="mono">{{ r.code }}</small><small class="muted">{{ r.project_name }}{% if r.copies > 1 %} · 合并 {{ r.copies }} 个资料包{% endif %}</small></td>
+<td>{% if r.supplier %}<a href="{% url 'workbench:supplier_record' r.supplier.pk %}">{{ r.supplier.name }}</a>{% elif r.parties %}<span class="muted">候选：{% for p in r.parties|slice:':3' %}{{ p.name }}{% if not forloop.last %}、{% endif %}{% endfor %}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+<td class="nowrap"><small>{{ r.facts.signed_date|default:'日期未识别' }}</small><small>{% if r.contract %}台账 {{ r.contract.base_amount }} 元（{{ r.contract.get_record_state_display }}）{% elif r.amount_text %}{{ r.amount_text }} 元 · {{ r.facts.amount_basis }}{% else %}金额未识别{% endif %}</small></td>
+<td class="nowrap"><small>原件 {{ r.sources|length }} 份</small><small>报价 {{ r.quote_sources|length }} 份</small></td>
+<td><span class="status {{ r.tone }}">{{ r.get_state_display }}</span><small class="muted">{{ r.reason|truncatechars:60 }}</small></td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty">没有符合条件的合同。</div></td></tr>{% endfor %}</tbody></table></div></form>
+<div class="pagination"><span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span><div>{% load ui_labels %}{% if page.has_previous %}<a class="button secondary compact" href="{% page_query page.previous_page_number %}">上一页</a>{% endif %}{% if page.has_next %}<a class="button secondary compact" href="{% page_query page.next_page_number %}">下一页</a>{% endif %}</div></div>
+</div></section>
+<p class="small muted">归集只使用已保存的识别结果（规则 SUPPLIER-HISTORY-1），不重新读取原件、不做 OCR。重新归集不改变已人工确认或排除的合同，也不覆盖合同台账。收款合同（RK-S 编号）的对方是客户，不归入供应商。</p>{% endblock %}

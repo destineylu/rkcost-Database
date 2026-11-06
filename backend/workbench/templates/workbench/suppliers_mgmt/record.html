@@ -60,6 +60,15 @@
 <td class="small">{% if c.performance %}{{ c.performance.start_date|date:'Y-m-d'|default:''  }}～{{ c.performance.end_date|date:'Y-m-d'|default:''  }}{% if c.performance.warranty_until %}<br>质保至 {{ c.performance.warranty_until }}{% endif %}{% else %}<span class="muted">未登记</span>{% endif %}</td>
 <td>{% for e in c.evaluations.all %}<a href="{% url 'workbench:supplier_evaluation' e.pk %}" class="status {{ e.state|tone }}">{{ e.total }} {{ e.grade }}</a> {% empty %}<span class="muted small">无</span>{% endfor %}</td></tr>
 {% empty %}<tr><td colspan="6" class="muted">没有合同记录</td></tr>{% endfor %}</tbody></table></div></div></section>
+<section class="panel" id="history"><div class="panel-heading"><div><h2>历史合同（从合同资料归集）</h2><p>{{ history.rows|length }} 份合同（已确认 {{ history.confirmed }}，自动关联 {{ history.auto }}），{{ history.projects }} 个项目，原件 {{ history.files }} 份，历史报价 {{ history.quotes }} 份。自动关联有合同文书证据，但未经业务确认；资料识别的金额不计入合同统计。</p></div><a class="button secondary compact" href="{% url 'workbench:supplier_history' %}?supplier={{ supplier.pk }}">归集明细</a></div><div class="panel-body">
+{% if history.rows %}<div class="table-scroll"><table class="compact-table"><thead><tr><th>合同</th><th>项目</th><th>日期（资料识别，未核实）</th><th>金额</th><th>状态</th><th>报价</th><th>原始资料</th></tr></thead><tbody>
+{% for r in history.rows %}<tr><td><a href="{% url 'workbench:supplier_history_detail' r.pk %}"><strong class="wrap-any">{{ r.title }}</strong></a><small class="mono">{{ r.code }}</small></td><td class="small">{{ r.project_name }}</td><td class="nowrap">{{ r.facts.signed_date|default:'—' }}</td>
+<td class="nowrap">{% if r.contract %}{{ r.contract.base_amount }} 元<small>{{ r.contract.get_record_state_display }}</small>{% elif r.amount_text %}{{ r.amount_text }} 元<small class="muted">资料识别，未核实</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+<td><span class="status {% if r.state == 'confirmed' %}ok{% else %}info{% endif %}">{{ r.get_state_display }}</span></td>
+<td class="small">{% for q in r.quote_sources|slice:':2' %}<a href="{% url 'workbench:native_excel_source_detail' q.pk %}">{{ q.rows }} 行</a>{% if not forloop.last %}、{% endif %}{% empty %}—{% endfor %}{% if r.quote_sources|length > 2 %} 等 {{ r.quote_sources|length }} 份{% endif %}</td>
+<td class="small"><a href="{% url 'workbench:contract_search' %}?q={{ r.project_name|urlencode }}">{{ r.sources|length }} 份 · 打开文件夹</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">没有从历史合同资料中归集到该供应商的合同。</p>{% endif %}
+{% if history.participation %}<p class="small">另有 {{ history.participation|length }} 份合同资料中出现该单位、但同时有其他单位，待确认归属：{% for r in history.participation|slice:':6' %}<a href="{% url 'workbench:supplier_history_detail' r.pk %}">{{ r.title|truncatechars:24 }}</a>{% if not forloop.last %}、{% endif %}{% endfor %}{% if history.participation|length > 6 %} 等{% endif %}</p>{% endif %}
+</div></section>
 
 <div class="supplier-grid">
 <section class="panel"><div class="panel-heading"><div><h2>履约评价与年度等级</h2><p>等级反映履约表现，与生命周期状态分开。</p></div></div><div class="panel-body"><ul class="list-rows">

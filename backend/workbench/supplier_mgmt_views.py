@@ -15,8 +15,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from backend.suppliers import ai, ledger, lifecycle, policy
-from backend.suppliers.models import (MATTERS, RISKS, STATUSES, AnnualRating, ContractPerformance, PerformanceEvent, Rectification, Supplier,
+from backend.suppliers import ai, history, ledger, lifecycle, policy
+from backend.suppliers.models import (HISTORY_STATES, MATTERS, RISKS, STATUSES, AnnualRating, ContractPerformance, PerformanceEvent, Rectification, Supplier,
                                       SupplierAdmission, SupplierAppeal, SupplierApproval, SupplierApprovalStep, SupplierCategory,
                                       SupplierContract, SupplierEvaluation, SupplierInvitation, SupplierLicense, SupplierProfile,
                                       SupplierQualification, SupplierStatusChange)
@@ -63,7 +63,30 @@ def overview_summary(user):
             'policy_suppliers': Supplier.objects.count(), 'policy_qualifications': sum(counts.values()),
             'policy_expiring': len(expiring), 'policy_pending_approvals': SupplierApproval.objects.filter(state='pending').count(),
             'policy_open_rectifications': Rectification.objects.filter(closed_at__isnull=True).count(),
-            'policy_todos': supplier_todos(user)[:8], 'policy_chain_missing': [label for key, label in MATTERS if not SupplierApprovalStep.objects.filter(matter=key).exists()]}
+            'policy_todos': supplier_todos(user)[:8], 'policy_chain_missing': [label for key, label in MATTERS if not SupplierApprovalStep.objects.filter(matter=key).exists()],
+            **history_overview(user)}
+
+
+def history_overview(user):
+    """历史合同归集 on the overview: counts by state and the suppliers with the most historical contracts.
+
+    Contract counts include automatic links (evidence-backed, not confirmed); amounts are only those of verified
+    ledger contracts with their verified supplements, exactly as the contract statistics below.
+    """
+    from backend.suppliers.services import effective_contracts, supplier_scope
+    rows = history.visible(user)
+    counts = dict(rows.values_list('state').annotate(n=Count('id')))
+    attributed = rows.filter(state__in=('auto', 'confirmed'))
+    top = list(attributed.values('supplier_id', 'supplier__name').annotate(n=Count('id')).order_by('-n', 'supplier__name')[:12])
+    scope = supplier_scope(user)
+    amounts = {}
+    for r in effective_contracts({'_supplier_scope': scope} if scope is not None else {}):
+        amounts[r['contract'].supplier_id] = amounts.get(r['contract'].supplier_id, 0) + r['effective_amount']
+    for t in top:
+        t['verified_amount'] = amounts.get(t['supplier_id'])
+    return {'history_counts': [(label, counts.get(key, 0), key) for key, label in HISTORY_STATES if counts.get(key)],
+            'history_total': sum(counts.values()), 'history_suppliers': attributed.values('supplier_id').distinct().count(),
+            'history_top': top}
 
 
 # --- 供应商档案 ------------------------------------------------------------------------------------
@@ -72,7 +95,10 @@ def overview_summary(user):
 def records(request):
     view_perm(request.user)
     q, status, category = request.GET.get('q', '').strip()[:100], request.GET.get('status', ''), request.GET.get('category', '')
-    suppliers = scoped_suppliers(request.user).prefetch_related('qualifications__category', 'licenses')
+    suppliers = scoped_suppliers(request.user).prefetch_related('qualifications__category', 'licenses').annotate(
+        history=Count('historical_contracts', filter=Q(historical_contracts__state__in=('auto', 'confirmed'))))
+    if request.GET.get('sort') != 'name':
+        suppliers = suppliers.order_by('-history', 'name')   # the suppliers we worked with most come first
     if q:
         suppliers = suppliers.filter(Q(name__icontains=q) | Q(unified_credit_code__icontains=q) | Q(supplier_code__icontains=q))
     if status:
@@ -84,6 +110,7 @@ def records(request):
     for s in suppliers:
         reminders = [r for r in (policy.license_reminder(l, today) for l in s.licenses.all()) if r]
         rows.append({'supplier': s, 'qualifications': list(s.qualifications.all()), 'reminders': len(reminders),
+                     'history': s.history, 'from_history': s.supplier_code.startswith('HIS-'),
                      'blacklisted': SupplierProfile.objects.filter(supplier=s, blacklisted=True).exists(),
                      'grade': AnnualRating.objects.filter(supplier=s, state='approved').order_by('-year').first()})
     return render(request, 'workbench/suppliers_mgmt/records.html', {'page': Paginator(rows, 30).get_page(request.GET.get('page')), 'q': q,
@@ -114,7 +141,8 @@ def record(request, supplier_id):
         'cooperation': policy.cooperation_warning(supplier, since=first.trial_since if first else None, today=today),
         'last_cooperation': policy.last_cooperation(supplier), 'categories': SupplierCategory.objects.all(), 'risks': RISKS,
         'status_actions': lifecycle.STATUS_ACTIONS, 'tones': STATUS_TONES, 'sensitive': request.user.has_perm('suppliers.view_supplier_sensitive'),
-        'users': get_user_model().objects.filter(is_active=True).order_by('username'), 'today': today})
+        'users': get_user_model().objects.filter(is_active=True).order_by('username'), 'today': today,
+        'history': history.summary(supplier)})
 
 
 @login_required

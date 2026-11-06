@@ -359,19 +359,69 @@ def contracts(ctx, args):
 
 
 def suppliers(ctx, args):
-    from backend.suppliers.models import BusinessMasterCandidate, Supplier
+    """Suppliers with their ledger contracts and the historical contracts grouped from the contract files."""
+    from backend.suppliers import history
+    from backend.suppliers.models import BusinessMasterCandidate
+    from backend.suppliers.services import effective_contracts, scoped_suppliers, supplier_scope
     term = text_arg(args, 'q', 150, True)
-    ledger = Supplier.objects.filter(Q(name__icontains=term) | Q(supplier_code__icontains=term))[:20]
-    names = BusinessMasterCandidate.objects.filter(kind='supplier', title__icontains=term)[:20]
-    output = {'ledger': [], 'document_candidates': []}
-    for s in ledger:
-        output['ledger'].append({'name': s.name, 'code': s.supplier_code, 'category': s.get_business_category_display(),
-                                 'contracts': [{'number': c.contract_number, 'title': c.title, 'amount': str(c.base_amount)} for c in s.contracts.all()[:10]]})
-    for c in names:
-        files = list(dict.fromkeys(o.get('source_path') for o in c.payload.get('observations', [])))[:8]
-        output['document_candidates'].append({'name': c.title, 'files': files})
-    output['note'] = '供应商名称线索来自合同文件，可能包含业主、租户或句子片段，需结合原文判断'
+    year_from = int_arg(args, 'year_from', 0, 0, 2100)
+    actor = ctx['actor']
+    scope = supplier_scope(actor)
+    found = scoped_suppliers(actor).filter(Q(name__icontains=term) | Q(supplier_code__icontains=term))[:8]
+    if not found:
+        key = history.alias_key(history.clean_name(term))
+        found = [s for s in scoped_suppliers(actor) if key and key in history.alias_key(s.name)][:8]
+    output = {'suppliers': [], 'document_candidates': []}
+    for s in found:
+        verified = effective_contracts({'supplier': s.pk, **({'_supplier_scope': scope} if scope is not None else {})})
+        by_year = defaultdict(lambda: Decimal('0'))
+        for r in verified:
+            if r['contract'].signed_date and r['contract'].signed_date.year >= year_from:
+                by_year[r['contract'].signed_date.year] += r['effective_amount']
+        rows = history.decorate(list(history.visible(actor).filter(supplier=s).exclude(state='excluded')))
+        output['suppliers'].append({
+            'name': s.name, 'code': s.supplier_code, 'url': f'/suppliers/records/{s.pk}/',
+            'verified_contracts': [{'number': r['contract'].contract_number, 'title': r['contract'].title, 'signed': str(r['contract'].signed_date or ''),
+                                    'amount_with_supplements': str(r['effective_amount']), 'project': r['contract'].project.name,
+                                    'url': f"/suppliers/contracts/{r['contract'].pk}/"} for r in verified][:20],
+            'verified_amount_by_year': {str(k): str(v) for k, v in sorted(by_year.items())},
+            'historical_contracts': [{'title': r.title, 'number': r.code, 'project': r.project_name, 'state': r.get_state_display(),
+                                      'signed_date_from_files': r.facts.get('signed_date', ''), 'amount_from_files': r.facts.get('amount', ''),
+                                      'amount_basis': r.facts.get('amount_basis', ''), 'folder': r.facts.get('folder_path', ''),
+                                      'quote_files': [q.relative_path for q in r.quote_sources][:3], 'url': f'/suppliers/history/{r.pk}/'}
+                                     for r in rows][:40],
+            'historical_contract_count': len(rows), 'projects': len({r.project_name for r in rows})})
+    if scope is None:
+        for c in BusinessMasterCandidate.objects.filter(kind='supplier', title__icontains=term)[:10]:
+            files = list(dict.fromkeys(o.get('source_path') for o in c.payload.get('observations', [])))[:5]
+            output['document_candidates'].append({'name': c.title, 'files': files})
+    output['note'] = ('金额只认 verified_contracts（已核实合同＋已核实补充协议）；historical_contracts 是从合同资料归集的历史合同，'
+                      '“自动关联”有合同文书证据但未经业务确认，其中的日期和金额是资料识别值，回答时须注明“未核实”。'
+                      '回答中用 [名称](url) 给出供应商和合同的链接。')
     return output
+
+
+def supplier_projects(ctx, args):
+    """Which suppliers took part in contracts whose name or folder matches every keyword."""
+    from backend.suppliers import history
+    terms = text_arg(args, 'q', 150, True).split()[:5]
+    rows = history.visible(ctx['actor']).exclude(state__in=('excluded', 'income'))
+    for term in terms:
+        rows = rows.filter(Q(title__icontains=term) | Q(folder__icontains=term))
+    rows = history.decorate(list(rows[:300]))
+    grouped = defaultdict(list)
+    for r in rows:
+        if r.supplier:
+            grouped[(r.supplier.name, str(r.supplier.pk))].append(r)
+        else:
+            for p in r.parties[:4]:
+                grouped[(p['name'], '')].append(r)
+    result = [{'supplier': name, 'url': f'/suppliers/records/{pk}/' if pk else '', 'attributed': bool(pk), 'contract_count': len(items),
+               'contracts': [{'title': r.title, 'number': r.code, 'project': r.project_name, 'state': r.get_state_display(),
+                              'url': f'/suppliers/history/{r.pk}/'} for r in items[:8]]}
+              for (name, pk), items in sorted(grouped.items(), key=lambda kv: -len(kv[1]))]
+    return {'matched_contracts': len(rows), 'suppliers': result[:30],
+            'note': 'attributed=false 表示该单位只是资料中出现的候选，尚未确定为该合同供应商。回答中用 [名称](url) 给出链接。'}
 
 
 def find_anomalies(ctx, args):
@@ -485,7 +535,8 @@ TOOLS = {
     'search_files': (search_files, '在资料台账中按文件名/路径找原件（合同、报价、结算、图纸等）。参数：q 必填，kind=excel|word|pdf，limit。'),
     'read_file': (read_file, '读取原件文字：Word 全文、Excel 指定工作表的行、PDF 文字层（不做 OCR）。参数：path 必填（search_files 返回的完整路径），Excel 用 sheet、start（起始行）、rows；PDF 用 start（起始页）、pages；Word 用 start（起始字符）。'),
     'contracts': (contracts, '查合同：合同台账、框架协议版本及单价状态、从合同文件识别出的合同线索（供应商、编号、金额、日期候选）。参数：q 必填（编号、名称、供应商或项目）。'),
-    'suppliers': (suppliers, '查供应商：供应商台账及其合同、从合同文件识别出的供应商名称线索。参数：q 必填。'),
+    'suppliers': (suppliers, '查供应商：已核实合同及按年金额、从合同资料归集的历史合同（项目、日期、金额候选、原件文件夹、历史报价）、页面链接。参数：q 必填（供应商名称或其中一段），year_from 可选（如近三年填 今年-2）。'),
+    'supplier_projects': (supplier_projects, '按合同名称或文件夹关键词找参与过的供应商，如“办公楼 装修”“卫生间”。参数：q 必填（空格分隔多个词须同时命中）。'),
     'find_anomalies': (find_anomalies, '检查一类价格的异常：金额不符、跨文件重复、偏离同名项中位数 3 倍以上。参数同 search_prices。'),
     'review_status': (review_status, '审核和入库状态：Excel 解析状态、已发布价格数、价格批次、合同/供应商确认情况。参数：q 可选。'),
     'database_schema': (database_schema, '列出业务数据库的表和字段，供 sql_query 使用。参数：q 可选（表名关键词）。'),

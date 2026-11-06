@@ -523,3 +523,44 @@ class SupplierAppeal(models.Model):
     approval = models.ForeignKey(SupplierApproval, on_delete=models.PROTECT, null=True, blank=True, related_name='appeal_reviews')
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+# --- 历史合同归集 -----------------------------------------------------------------------------
+HISTORY_STATES = [('auto', '自动关联'), ('pending', '待确认'), ('conflict', '冲突'), ('unidentified', '无法识别供应商'),
+                  ('income', '收入合同（非供应商）'), ('confirmed', '已确认'), ('excluded', '已排除')]
+
+
+class HistoricalContract(models.Model):
+    """One de-duplicated historical contract built from the contract candidates (copies and sub-folders merged).
+
+    'auto' is a traceable link from the saved observations, not a business confirmation: only a
+    verified SupplierContract (created through master_data.decide) carries an amount to the dashboard.
+    Rows a person decided (decided_by set) are never changed by a rebuild.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    key = models.CharField(max_length=300, unique=True)
+    code = models.CharField(max_length=60, blank=True)
+    title = models.CharField(max_length=250)
+    folder = models.CharField(max_length=500)
+    kind = models.CharField(max_length=10, choices=[('purchase', '付款合同'), ('income', '收款合同'), ('unknown', '未标明')])
+    state = models.CharField(max_length=14, choices=HISTORY_STATES)
+    reason = models.CharField(max_length=300, blank=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name='historical_contracts')
+    contract = models.ForeignKey(SupplierContract, on_delete=models.PROTECT, null=True, blank=True, related_name='historical_records')
+    candidates = models.ManyToManyField(BusinessMasterCandidate, related_name='historical_contracts')
+    parties = models.JSONField(default=list)   # [{name, score, documents, evidence: {path, method, locator}}]
+    facts = models.JSONField(default=dict)     # proposed number, date, amount and their basis, from the observations
+    sources = models.JSONField(default=list)   # each original file once: {path, sha256, extension}
+    copies = models.PositiveIntegerField(default=1)
+    rule_version = models.CharField(max_length=40)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-code', 'folder']
+        indexes = [models.Index(fields=['state']), models.Index(fields=['supplier', 'state'])]
+
+    def __str__(self):
+        return self.title

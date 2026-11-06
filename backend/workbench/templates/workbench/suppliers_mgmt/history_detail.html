@@ -1,0 +1,30 @@
+{% extends 'workbench/base.html' %}{% block title %}{{ row.title }}{% endblock %}{% block breadcrumb %}历史合同归集 / {{ row.title|truncatechars:30 }}{% endblock %}{% block content %}
+<a class="back-link" href="{% url 'workbench:supplier_history' %}">← 历史合同归集</a>
+<div class="page-heading"><div><h1>{{ row.title }}</h1><p><span class="mono">{{ row.code|default:'无合同编号' }}</span> · {{ row.get_kind_display }} · 项目：{{ row.project_name }} · <span class="status {{ row.tone }}">{{ row.get_state_display }}</span></p><p class="small muted">{{ row.reason }}{% if row.copies > 1 %}；合并了 {{ row.copies }} 个资料包（复制件或子文件夹），原件按指纹去重后 {{ row.sources|length }} 份。{% endif %}</p></div>
+<div class="actions">{% if row.supplier %}<a class="button secondary" href="{% url 'workbench:supplier_record' row.supplier.pk %}">供应商档案</a>{% endif %}<a class="button secondary" href="{% url 'workbench:contract_search' %}?q={{ row.project_name|urlencode }}">资料检索</a></div></div>
+<div class="grid-2">
+<section class="panel"><div class="panel-heading"><div><h2>签约单位</h2><p>我方单位（融科、联想、第一太平）和银行已排除；分数越高证据越多（合同文书正文最高）。</p></div></div><div class="panel-body">
+{% if row.parties %}<table class="compact-table"><thead><tr><th>单位</th><th>证据</th></tr></thead><tbody>{% for p in row.parties %}<tr><td><strong>{{ p.name }}</strong>{% if row.supplier and row.supplier.name == p.name %} <span class="status ok">当前归属</span>{% endif %}</td><td class="small">{% if p.documents %}见于合同文书{% else %}仅见于表格{% endif %} · 分数 {{ p.score }}<br><span class="wrap-any muted">{{ p.evidence.path }}</span></td></tr>{% endfor %}</tbody></table>{% else %}<p class="muted">资料中没有识别到我方以外的签约单位。</p>{% endif %}
+</div></section>
+<section class="panel"><div class="panel-heading"><div><h2>合同信息</h2><p>{% if row.contract %}已登记在合同台账。{% else %}以下为资料中识别出的值，未经核实；金额不计入供应商看板。{% endif %}</p></div></div><div class="panel-body">
+{% if row.contract %}<p><a href="{% url 'workbench:supplier_contract_detail' row.contract.pk %}">{{ row.contract.contract_number }} {{ row.contract.title }}</a></p><p>金额 {{ row.contract.base_amount }} 元 · 签订 {{ row.contract.signed_date|date:'Y-m-d' }} · {{ row.contract.get_record_state_display }}</p>{% else %}
+<dl class="facts"><dt>合同编号</dt><dd class="mono">{{ row.facts.contract_number|default:'未识别' }}</dd><dt>资料中的日期</dt><dd>{{ row.facts.signed_date|default:'未识别' }} <span class="small muted">可能是开工、验收或报价日期，请按协议书落款核对</span></dd><dt>金额</dt><dd>{% if row.facts.amount %}{{ row.facts.amount }} 元（{{ row.facts.amount_basis }}）{% else %}未识别{% endif %}</dd>{% if row.facts.other_amounts %}<dt>其他金额</dt><dd>{{ row.facts.other_amounts|join:'、' }}</dd>{% endif %}<dt>依据文件</dt><dd class="wrap-any small">{{ row.facts.evidence_local|default:row.facts.evidence_path|default:'—' }}</dd></dl>{% endif %}
+{% if row.decided_by %}<p class="small">处理人 {{ row.decided_by }} · {{ row.decided_at|date:'Y-m-d H:i' }} · {{ row.decision_note }}</p>{% endif %}
+</div></section></div>
+
+{% if reviewer and not row.decided_by and row.kind != 'income' %}<section class="panel"><div class="panel-heading"><div><h2>确认或排除</h2><p>填写按原件核对的合同金额和协议书落款日期后确认，合同作为已核实合同入台账、计入供应商看板；不填则只确认供应商归属。</p></div></div><div class="panel-body">
+<form method="post" class="stack-form">{% csrf_token %}
+<fieldset><legend>供应商</legend>{% for p in row.parties %}<label class="check-row"><input type="radio" name="supplier_name" value="{{ p.name }}" {% if forloop.first %}checked{% endif %}> {{ p.name }}</label>{% endfor %}
+<label>其他供应商全称<input name="supplier_other" maxlength="200" placeholder="候选都不对时填写"></label></fieldset>
+<label>合同编号<input name="contract_number" value="{{ row.facts.contract_number }}" maxlength="120"></label>
+<label>合同金额（元，按原件）<input name="amount" inputmode="decimal" placeholder="{% if row.facts.amount %}资料识别：{{ row.facts.amount }}{% else %}原件中的合同总价{% endif %}"></label>
+<label>签订日期（按协议书落款）<input name="signed_date" placeholder="{% if row.facts.signed_date %}资料中的日期：{{ row.facts.signed_date }}{% else %}2025-09-01{% endif %}"></label>
+<label>说明<input name="note" maxlength="300" placeholder="核对了哪份原件"></label>
+<div class="actions"><button class="button primary" name="action" value="confirm">确认归属</button><button class="button ghost" name="action" value="exclude" data-confirm="排除后不再归入任何供应商，确定？">排除（说明必填）</button></div></form>
+</div></section>{% endif %}
+
+<section class="panel"><div class="panel-heading"><div><h2>原始资料 · {{ files|length }} 份</h2><p>所在文件夹：<span class="wrap-any mono small">{{ row.facts.folder_path }}</span>。在资料检索中可本机打开原件和文件夹。</p></div></div><div class="panel-body">
+<div class="table-scroll"><table class="compact-table"><thead><tr><th>文件</th><th>类型</th><th></th></tr></thead><tbody>{% for f in files %}<tr><td class="wrap-any small">{{ f.path }}</td><td>{{ f.extension }}</td><td><a class="button ghost compact" href="{% url 'workbench:contract_search' %}?q={{ f.path|slice:'-60:'|urlencode }}">资料检索</a></td></tr>{% endfor %}</tbody></table></div></div></section>
+{% if row.quote_sources %}<section class="panel"><div class="panel-heading"><div><h2>历史报价 · {{ row.quote_sources|length }} 份</h2><p>合同资料中的 Excel 价格表；价格为历史记录，未经审批。</p></div></div><div class="panel-body"><ul class="link-list">{% for q in row.quote_sources %}<li><a href="{% url 'workbench:native_excel_source_detail' q.pk %}">{{ q.relative_path }}</a><small>{{ q.rows }} 行价格</small></li>{% endfor %}</ul></div></section>{% endif %}
+{% if log %}<section class="panel"><div class="panel-heading"><div><h2>操作记录</h2></div></div><div class="panel-body"><ul class="link-list">{% for l in log %}<li>{{ l.created_at|date:'Y-m-d H:i' }} · {{ l.actor }} · {{ l.action }}<small>{{ l.snapshot.note|default:'' }} {{ l.snapshot.formal|default:'' }}</small></li>{% endfor %}</ul></div></section>{% endif %}
+{% endblock %}

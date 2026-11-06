@@ -7,10 +7,12 @@ from django.utils.safestring import mark_safe
 
 register = template.Library()
 BOLD = re.compile(r'\*\*(.+?)\*\*')
+# [名称](/suppliers/...) links to this site's own supplier, contract, search and price pages only.
+LINK = re.compile(r'\[([^\]\n]{1,80})\]\((/(?:suppliers|contract-search|prices|price-candidates)/[^\s()"<>]*)\)')
 
 
 def inline(text):
-    return BOLD.sub(r'<strong>\1</strong>', escape(text))
+    return LINK.sub(r'<a href="\2">\1</a>', BOLD.sub(r'<strong>\1</strong>', escape(text)))
 
 
 def table(lines):

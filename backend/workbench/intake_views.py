@@ -1,5 +1,6 @@
 """资料中心: one upload entry and one list of things that need a person."""
 import collections
+from django.db.models import Count
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
@@ -157,6 +158,8 @@ def pending(request):
     if context['can_master']:
         try:
             master_data.require(user)
+            from backend.suppliers.models import HistoricalContract
+            context['history_open'] = dict(HistoricalContract.objects.filter(state__in=('auto', 'pending', 'conflict')).values_list('state').annotate(n=Count('id')))
             context['master_groups'] = master_problems()
             context['master_total'] = sum(g['count'] for g in context['master_groups'])
             context.update(proposal_page(request))
