@@ -49,7 +49,10 @@ def _consolidation(path, mtime):
 
 def consolidation_map():
     """({old relative path: kept new relative path}, {old folder: new folder}) or empty maps."""
+    # Default: <runtime>/source-consolidation/path_map.json, so the formal service and 8899 each read their own copy.
     path = getattr(settings, 'SOURCE_CONSOLIDATION_MAP', None)
+    if not path and getattr(settings, 'WORKBENCH_ROOT', None):
+        path = Path(settings.WORKBENCH_ROOT) / 'source-consolidation' / 'path_map.json'
     if not path or not Path(path).is_file():
         return {}, {}
     return _consolidation(str(path), Path(path).stat().st_mtime_ns)
