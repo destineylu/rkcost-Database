@@ -126,6 +126,40 @@ class AmountFlowTests(TestCase):
         self.assertContains(record, '年度合同统计')
         self.assertContains(record, '50000.00')
 
+    def test_bulk_verification_rejects_anomalous_amount_even_with_date(self):
+        row = self.row('RK-F-GC-2025-002')  # Two contract documents, conflicting totals
+        url = '/suppliers/history/amounts/?tab=verify'
+        response = self.client.post(url, {'action': 'verify', 'ids': [str(row.pk)],
+            f'amount_{row.pk}': '20000.00', f'signed_{row.pk}': '2025-03-01',
+            'back': url}, follow=True)
+        self.assertContains(response, '不能批量核实')
+        row.refresh_from_db()
+        self.assertEqual(row.amount_state, 'multiple')
+        self.assertIsNone(row.contract_id)
+        self.assertEqual(effective_contracts(), [])
+
+    def test_bulk_verification_rejects_amount_changed_from_extracted_total(self):
+        row = self.row('RK-F-GC-2025-001')
+        url = '/suppliers/history/amounts/?tab=verify'
+        response = self.client.post(url, {'action': 'verify', 'ids': [str(row.pk)],
+            f'amount_{row.pk}': '99999.00', f'signed_{row.pk}': '2025-03-01',
+            'back': url}, follow=True)
+        self.assertContains(response, '填报金额与提取金额不一致')
+        row.refresh_from_db()
+        self.assertEqual(row.amount_state, 'extracted')
+        self.assertIsNone(row.contract_id)
+        self.assertEqual(effective_contracts(), [])
+
+    def test_cannot_choose_an_amount_from_a_non_anomalous_record(self):
+        row = self.row('RK-F-GC-2025-001')
+        response = self.client.post('/suppliers/history/amounts/',
+            {'action': 'choose', 'row': str(row.pk), 'amount': '50000.00',
+             'note': '确认合同正文金额'}, follow=True)
+        self.assertContains(response, '只有金额存在歧义的合同才能选定候选金额')
+        row.refresh_from_db()
+        self.assertEqual(row.amount_state, 'extracted')
+        self.assertIsNone(row.amount_chosen_by_id)
+
     def test_batch_verification_needs_a_signing_date_and_then_counts(self):
         row = self.row('RK-F-GC-2025-001')
         url = '/suppliers/history/amounts/?tab=verify'

@@ -223,12 +223,22 @@ def amount_act(request):
     # Batch verification: only the ticked rows with a signing date typed from the original.
     done, problems, skipped = 0, [], 0
     for row in rows.filter(pk__in=request.POST.getlist('ids')):
+        # The bulk workflow accepts only an already extracted/explicitly chosen
+        # total. Missing, conflicting or spreadsheet-only amounts need a
+        # contract-by-contract review against the original before ledger entry.
+        if row.amount_state not in contract_amounts.EXTRACTED or row.extracted_amount is None:
+            problems.append(f'“{row.title[:40]}”：金额仍属异常或缺失，请到单份合同页核对原件，不能批量核实。')
+            continue
         signed = request.POST.get(f'signed_{row.pk}', '').strip()
         if not signed:
             skipped += 1
             continue
+        entered_amount = request.POST.get(f'amount_{row.pk}', '').strip()
+        if history.amount_of(entered_amount) != row.extracted_amount:
+            problems.append(f'“{row.title[:40]}”：填报金额与提取金额不一致，请到单份合同页核对原件。')
+            continue
         try:
-            history.verify_amount(request.user, row, amount=request.POST.get(f'amount_{row.pk}', ''), signed_date=signed,
+            history.verify_amount(request.user, row, amount=entered_amount, signed_date=signed,
                                   contract_number=request.POST.get(f'number_{row.pk}', ''), note=request.POST.get('note', ''))
             done += 1
         except EXPECTED as exc:

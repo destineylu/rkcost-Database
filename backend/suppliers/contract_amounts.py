@@ -375,9 +375,13 @@ def choose_value(actor, row, amount, note):
     from . import master_data
     from .history import log
     actor = master_data.require(actor)
+    if row.amount_state not in ('multiple', 'unclear'):
+        raise ValidationError('只有金额存在歧义的合同才能选定候选金额')
     picked = next((c for c in row.amount_candidates if c['amount'] == amount), None)
     if picked is None:
         raise ValidationError('只能从该合同已提取的金额中选择')
+    if not any(role in ('contract', 'document') for role in picked.get('roles', [])):
+        raise ValidationError('不能将报价表合计或补充协议金额直接选为主合同总价')
     if len(note.strip()) < 4:
         raise ValidationError('请写明选择依据（至少4个字），如“协议书第三条合同总价”')
     evidence = dict(picked['evidence'][0])
