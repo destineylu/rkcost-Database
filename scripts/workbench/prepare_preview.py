@@ -204,7 +204,7 @@ def main():
     else:
         load_django()
     report_login()
-    print('Preview ready: http://127.0.0.1:8899/')
+    print('Preview data ready; starting the server next.')
 
 
 if __name__ == '__main__':

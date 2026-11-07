@@ -25,15 +25,26 @@ if (-not $Refresh -and (Test-Port 8899)) {
     & $python @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Preview preparation failed.' }
     $env:WORKBENCH_MODE = 'registry'
-    Start-Process -FilePath $python -ArgumentList @('manage.py', 'runserver', '127.0.0.1:8899', '--noreload', '--settings=backend.settings_ui_preview') `
-        -WorkingDirectory $root -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $root 'tmp/uiux/preview-out.log') -RedirectStandardError (Join-Path $root 'tmp/uiux/preview-error.log')
-    $deadline = (Get-Date).AddSeconds(60)
+    $errorLog = Join-Path $root 'tmp/uiux/preview-error.log'
+    $server = Start-Process -FilePath $python -ArgumentList @('manage.py', 'runserver', '127.0.0.1:8899', '--noreload', '--settings=backend.settings_ui_preview') `
+        -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $root 'tmp/uiux/preview-out.log') -RedirectStandardError $errorLog
+    # The first start after a reboot reads every module cold (antivirus scanning included) and can take minutes;
+    # a warm start takes about a second. Fail at once only if the server process itself exits.
+    Write-Output 'Starting the 8899 server (the first start after a reboot can take a few minutes)...'
+    $started = Get-Date
+    $deadline = $started.AddSeconds(300)
     while (-not (Test-Port 8899)) {
-        if ((Get-Date) -gt $deadline) { throw 'Port 8899 did not open within 60 seconds; see tmp/uiux/preview-error.log.' }
+        if ($server.HasExited) {
+            Get-Content -LiteralPath $errorLog -Tail 20 -ErrorAction SilentlyContinue
+            throw "The 8899 server exited (code $($server.ExitCode)); see tmp/uiux/preview-error.log."
+        }
+        if ((Get-Date) -gt $deadline) {
+            throw 'Port 8899 has not opened after 5 minutes but the server is still running; wait a little and open http://127.0.0.1:8899/, or see tmp/uiux/preview-error.log.'
+        }
         Start-Sleep -Milliseconds 500
     }
-    Write-Output 'Started: http://127.0.0.1:8899/'
+    Write-Output ('Started: http://127.0.0.1:8899/ ({0:N0} s)' -f ((Get-Date) - $started).TotalSeconds)
 }
 # Desktop document launching needs a user-interactive session; the web server runs
 # separately (often in Session 0) and must never ShellExecute on behalf of users.
