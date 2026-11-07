@@ -70,10 +70,12 @@ def main(summary_path, execute):
             raise SystemExit('Refusing to delete: ' + '; '.join(problems))
         for link in links:              # a junction is removed with rmdir, a file symlink with unlink; neither follows the target
             (os.rmdir if os.path.isdir(link) else os.unlink)(link)
+        # The extended form \\?\ reaches files with reserved names (an empty file called NUL) and long paths.
+        extended = '\\\\?\\'
         for path, _ in files:
-            remove_name(path)
+            remove_name(extended + path)
         for d in sorted(dirs, key=lambda d: len(Path(d).parts), reverse=True):
-            os.rmdir(d)
+            os.rmdir(extended + d)
         out.update(deleted=True, still_exists=OLD.exists(), time=time.strftime('%Y-%m-%dT%H:%M:%S'))
         log = CURRENT / 'runtime/registry/source-consolidation' / f'old-program-deleted-{time.strftime("%Y%m%d-%H%M%S")}.json'
         log.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
