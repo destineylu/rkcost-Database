@@ -59,20 +59,21 @@ def library(request):
 def content_hits(user, policy, query):
     """Passages inside authorized originals (backend/assistant/passages.py).
 
-    Showing a passage shows document text, so only files with the text (copy) action take part;
-    a preview-only account searches file names, as before. The preview link is checked on its own.
+    Text results require both search and copy rights. A copy-only grant cannot
+    reveal files that the user is not authorized to search; preview is separate.
     None when the index has not been built: the page is then the plain name search.
     """
     from backend.assistant import passages
     if not passages.index_path().exists():
         return None
     by_sha = {}
-    for occurrence in policy.occurrences('copy'):
-        by_sha.setdefault(occurrence.asset.sha256, occurrence)
-    allowed = {sha: occurrence.original_path for sha, occurrence in by_sha.items()}
+    for occurrence in policy.occurrences('search'):
+        if policy.allows('copy', occurrence):
+            by_sha.setdefault(occurrence.asset.sha256, {})[occurrence.original_path] = occurrence
+    allowed = {sha: tuple(copies) for sha, copies in by_sha.items()}
     hits, info = passages.search(query, allowed, limit=12)
     for hit in hits:
-        occurrence = by_sha[hit['sha']]
+        occurrence = by_sha[hit['sha']][hit['path']]
         hit['occurrence'] = occurrence
         hit['file_name'] = Path(occurrence.original_path).name
         hit['folder'] = str(Path(occurrence.original_path).parent)

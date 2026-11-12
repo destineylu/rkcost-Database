@@ -26,7 +26,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-SCHEMA = 'passages-v2'
+SCHEMA = 'passages-v3'
 NAMES_SEP = '|'  # between the paths of one content's copies (never part of a Windows path)
 LOCK = threading.RLock()
 SUFFIXES = ('.docx', '.doc', '.pdf', '.xlsx', '.xlsm', '.xls')
@@ -70,7 +70,7 @@ def connect(path=None):
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS files (sha TEXT PRIMARY KEY, path TEXT NOT NULL, suffix TEXT, size INTEGER,
             status TEXT, chars INTEGER DEFAULT 0, passages INTEGER DEFAULT 0, seconds REAL, indexed_at REAL,
-            heads TEXT NOT NULL DEFAULT '');
+            heads TEXT NOT NULL DEFAULT '', mtime_ns INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS passages (id INTEGER PRIMARY KEY, sha TEXT NOT NULL, loc TEXT, sheet TEXT,
             start INTEGER, text TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS passages_sha ON passages(sha);
@@ -212,29 +212,40 @@ def index_file(db, sha, path, paths=()):
     db.execute('DELETE FROM passages WHERE sha=?', (sha,))
     status, chars, count = 'ok', 0, 0
     try:
-        # PDFs are read page by page and old Word files only in their first 8 MB, so only
-        # spreadsheets (loaded whole) have a size limit.
+        # Never index bytes under a different recorded asset hash: a changed or
+        # substituted original must not be presented as a verified contract.
         if path.suffix.lower() in ('.xlsx', '.xlsm', '.xls') and path.stat().st_size > MAX_FILE_BYTES:
             status = 'too_large'
         else:
-            head = names_of(paths)
-            for unit in units(path):
-                for label, sheet, start, text in split(*unit):
-                    text = text.strip()
-                    if not text:
-                        continue
-                    cursor = db.execute('INSERT INTO passages (sha, loc, sheet, start, text) VALUES (?,?,?,?,?)',
-                                        (sha, label, sheet, start, text))
-                    db.execute('INSERT INTO passage_terms (rowid, body, head) VALUES (?,?,?)', (cursor.lastrowid, grams(text), head))
-                    chars += len(text)
-                    count += 1
-            if not count:
+            digest = hashlib.sha256()
+            with path.open('rb') as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+                    digest.update(chunk)
+            if digest.hexdigest() != sha:
+                status = 'hash_mismatch'
+            else:
+                head = names_of(paths)
+                for unit in units(path):
+                    for label, sheet, start, text in split(*unit):
+                        text = text.strip()
+                        if not text:
+                            continue
+                        cursor = db.execute('INSERT INTO passages (sha, loc, sheet, start, text) VALUES (?,?,?,?,?)',
+                                            (sha, label, sheet, start, text))
+                        db.execute('INSERT INTO passage_terms (rowid, body, head) VALUES (?,?,?)', (cursor.lastrowid, grams(text), head))
+                        chars += len(text)
+                        count += 1
+            if not count and status == 'ok':
                 status = 'no_text'
     except Exception as exc:  # one unreadable file must not stop the build
         status = 'error:' + type(exc).__name__
-    db.execute('INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?,?,?,?,?)',
-               (sha, str(path), path.suffix.lower(), path.stat().st_size if path.exists() else 0, status, chars, count,
-                round(time.monotonic() - began, 2), time.time(), NAMES_SEP.join(paths)))
+    stat = path.stat() if path.exists() else None
+    db.execute('''INSERT OR REPLACE INTO files
+                  (sha,path,suffix,size,status,chars,passages,seconds,indexed_at,heads,mtime_ns)
+                  VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+               (sha, str(path), path.suffix.lower(), stat.st_size if stat else 0, status, chars, count,
+                round(time.monotonic() - began, 2), time.time(), NAMES_SEP.join(paths),
+                stat.st_mtime_ns if stat else 0))
     return status
 
 
@@ -286,13 +297,18 @@ def build(rows, *, limit=None, report=None, path=None):
         drop_older_layout(path)
     with LOCK, closing(connect(path)) as db:
         db.execute("INSERT OR IGNORE INTO meta VALUES ('schema', ?)", (SCHEMA,))
-        done = dict(db.execute('SELECT sha, heads FROM files'))
+        done = {sha: (heads, size, mtime_ns, status) for sha, heads, size, mtime_ns, status
+                in db.execute('SELECT sha, heads, size, mtime_ns, status FROM files')}
         renamed = 0
-        for sha in set(done) & set(wanted):
-            if done[sha] != NAMES_SEP.join(wanted[sha][1]):
-                rename(db, sha, wanted[sha][1])
+        todo = []
+        for sha, (file_path, names) in wanted.items():
+            old = done.get(sha)
+            stat = file_path.stat()
+            if old is None or (old[1], old[2]) != (stat.st_size, stat.st_mtime_ns) or old[3] == 'hash_mismatch':
+                todo.append((sha, (file_path, names)))
+            elif old[0] != NAMES_SEP.join(names):
+                rename(db, sha, names)
                 renamed += 1
-        todo = [(sha, p) for sha, p in wanted.items() if sha not in done]
         if limit:
             todo = todo[:limit]
         for number, (sha, (file_path, names)) in enumerate(todo, 1):
@@ -303,7 +319,7 @@ def build(rows, *, limit=None, report=None, path=None):
                 if report:
                     report(number, len(todo), counts)
         db.commit()
-    counts['already_indexed'] = len(set(done) & set(wanted))
+    counts['already_indexed'] = len(set(done) & set(wanted)) - len([sha for sha, _ in todo if sha in done])
     if renamed:
         counts['renamed'] = renamed
     return counts
@@ -360,20 +376,36 @@ def search(q, allowed,*, suffixes=None, limit=10, per_file=2, any_term=False, pa
     # Passages whose text has the words come first; a match on the file or folder name alone
     # (the name is indexed with every passage) only fills the remaining places.
     hits, names, per, matched, by_text = [], [], {}, 0, {}
+    if not allowed:
+        return [], {'expression': expression, 'matched_passages': 0}
     with closing(connect(path)) as db:
+        # Scope to authorized content BEFORE ranking/limiting, otherwise 3,000 higher-
+        # ranked results from other projects can crowd out every authorized hit.
+        # Use a temporary table instead of a large IN(...) list (SQLite parameter limit).
+        db.execute('CREATE TEMP TABLE search_authorized_shas(sha TEXT PRIMARY KEY)')
+        db.executemany('INSERT OR IGNORE INTO search_authorized_shas VALUES (?)',
+                       ((sha,) for sha in allowed))
         rows = db.execute('''SELECT p.id, p.sha, p.loc, p.sheet, p.start, p.text, f.suffix, bm25(passage_terms, 1.0, 0.5) AS rank
                              FROM passage_terms JOIN passages p ON p.id = passage_terms.rowid JOIN files f ON f.sha = p.sha
+                             JOIN search_authorized_shas scoped ON scoped.sha = p.sha
                              WHERE passage_terms MATCH ? ORDER BY rank LIMIT 3000''', (expression,))
         for pid, sha, loc, sheet, start, text, suffix, rank in rows:
             if sha not in allowed or (suffixes and suffix not in suffixes):
                 continue
-            # The index keeps one file name per content hash. A word that matched only that name
-            # must also be in the name of the copy this user may see; otherwise the hit would say
-            # that identical content sits in a folder the user has no grant for.
-            own_head = head_of(allowed[sha])
-            found = [any(has_phrase(v, text, own_head) for v in group) for group in variants]
-            if not (any(found) if any_term else all(found)):
+            # The same content may exist in multiple project folders. Check each
+            # authorized copy's own name independently; an unauthorized folder's
+            # name must never create a match or be exposed in the response.
+            authorized = allowed[sha]
+            paths = [authorized] if isinstance(authorized, str) else list(authorized)
+            matching_paths = []
+            for own_path in paths:
+                own_head = head_of(own_path)
+                found = [any(has_phrase(v, text, own_head) for v in group) for group in variants]
+                if any(found) if any_term else all(found):
+                    matching_paths.append(own_path)
+            if not matching_paths:
                 continue
+            shown_path = matching_paths[0]
             matched += 1
             name_only = not any(has_phrase(v, text) for group in variants for v in group)
             # The same contract template is reused across projects: one hit per wording, with the
@@ -381,16 +413,16 @@ def search(q, allowed,*, suffixes=None, limit=10, per_file=2, any_term=False, pa
             key = None if name_only else wording(text, q)
             same = by_text.get(key) if key else None
             if same is not None:
-                if allowed[sha] not in same['same_text_paths'] and allowed[sha] != same['path']:
+                if shown_path not in same['same_text_paths'] and shown_path != same['path']:
                     same['same_text_count'] += 1
                     if len(same['same_text_paths']) < 3:
-                        same['same_text_paths'].append(allowed[sha])
+                        same['same_text_paths'].append(shown_path)
                 continue
             bucket = names if name_only else hits
             if per.get(sha, 0) >= per_file or len(bucket) >= limit:
                 continue
             per[sha] = per.get(sha, 0) + 1
-            hit = {'passage': pid, 'sha': sha, 'path': allowed[sha], 'loc': loc, 'sheet': sheet, 'start': start,
+            hit = {'passage': pid, 'sha': sha, 'path': shown_path, 'loc': loc, 'sheet': sheet, 'start': start,
                    'text': text, 'snippet': snippet(text, q), 'score': round(-rank, 3), 'same_text_count': 0, 'same_text_paths': [],
                    'name_only': name_only}
             if key:

@@ -79,6 +79,37 @@ class PassagePermissionTests(TestCase):
         admin_hits = passages.search('保密项目 违约金', passages.permitted_paths(self.admin, ledger_rows(self.admin), ('copy',)))[0]
         self.assertEqual(len(admin_hits), 1)
 
+    def test_copy_only_and_explicit_search_deny_never_reveal_document_text(self):
+        DocumentAccessRule.objects.filter(user=self.reader).delete()
+        DocumentAccessRule.objects.create(
+            user=self.reader, folder=str(self.folder_a),
+            actions=['copy'], effect='allow', reason='仅允许复制，禁止检索',
+            created_by=self.admin)
+        page = self.library(self.reader, '质保金')
+        self.assertEqual(page.context['page'].paginator.count, 0)
+        self.assertEqual(page.context['content']['hits'], [])
+        self.assertNotContains(page, '结算价的3%')
+        DocumentAccessRule.objects.create(
+            user=self.reader, folder=str(self.folder_a),
+            actions=['search'], effect='allow', reason='仅补足检索', created_by=self.admin)
+        self.assertEqual(len(self.library(self.reader, '质保金').context['content']['hits']), 1)
+        DocumentAccessRule.objects.create(
+            user=self.reader, occurrence=self.contract_a,
+            actions=['search'], effect='deny', reason='禁止该文件检索',
+            created_by=self.admin)
+        self.assertEqual(self.library(self.reader, '质保金').context['content']['hits'], [])
+
+    def test_two_permitted_copies_can_be_searched_by_each_own_folder(self):
+        DocumentAccessRule.objects.create(
+            user=self.reader, occurrence=self.contract_b,
+            actions=['search', 'copy'], effect='allow',
+            reason='另一个项目中授权的同内容文件', created_by=self.admin)
+        a = self.library(self.reader, '望京项目 质保金').context['content']['hits']
+        b = self.library(self.reader, '保密项目 质保金').context['content']['hits']
+        self.assertEqual([h['occurrence'].pk for h in a], [self.contract_a.pk])
+        self.assertEqual([h['occurrence'].pk for h in b], [self.contract_b.pk])
+        self.assertEqual(self.library(self.reader, '保密项目 违约金').context['content']['hits'], [])
+
     def test_the_assistant_tool_needs_ai_and_text_rights(self):
         ctx = {'actor': self.ai_user, 'allowed_pdf': [], 'records': set(), 'files_read': set(), 'files': None, 'can_sql': False}
         result = tools.run('search_documents', ctx, {'q': '质保金'})

@@ -80,6 +80,20 @@ class PassageIndexTests(SimpleTestCase):
         hits, _ = passages.search('质保金', {r['sha256']: r['display_path'] for r in rows}, path=self.index)
         self.assertIn('5%', hits[0]['text'])
 
+    def test_replaced_original_with_stale_recorded_hash_is_never_indexed(self):
+        from contextlib import closing
+        from backend.assistant.passages import connect
+        # The ledger can be stale; its recorded hash must never authenticate new bytes.
+        recorded_sha = self.rows[0]['sha256']
+        write_docx(self.contract, ['保密替换内容，绝不能冒充已登记的合同原文。'])
+        counts = passages.build(self.rows, path=self.index)
+        self.assertEqual(counts.get('hash_mismatch'), 1)
+        with closing(connect(self.index)) as db:
+            status, count = db.execute('SELECT status, passages FROM files WHERE sha=?', (recorded_sha,)).fetchone()
+        self.assertEqual((status, count), ('hash_mismatch', 0))
+        self.assertEqual(passages.search('保密替换内容', {recorded_sha: str(self.contract)}, path=self.index)[0], [])
+        self.assertEqual(passages.search('质保金', {recorded_sha: str(self.contract)}, path=self.index)[0], [])
+
     def test_a_new_copy_in_another_folder_is_found_by_its_folder_without_reading_again(self):
         copy = self.root / '亚运村项目' / '装修施工合同.docx'
         copy.parent.mkdir()
@@ -125,6 +139,25 @@ class PassageIndexTests(SimpleTestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]['same_text_count'], 2)
         self.assertEqual(len(hits[0]['same_text_paths']), 2)
+
+    def test_authorized_result_not_lost_behind_three_thousand_other_projects(self):
+        from contextlib import closing
+        from backend.assistant.passages import connect, grams
+        with closing(connect(self.index)) as db:
+            # Rank 3,001 foreign, very short passages above a long authorized clause.
+            for i in range(3001):
+                sha = f'foreign-{i:05d}'
+                pid = db.execute(
+                    'INSERT INTO passages (sha, loc, sheet, start, text) VALUES (?,?,?,?,?)',
+                    (sha, '正文', '', 1, '质保金')).lastrowid
+                db.execute('INSERT INTO passage_terms(rowid,body,head) VALUES (?,?,?)',
+                           (pid, grams('质保金'), ''))
+                db.execute('INSERT INTO files(sha,path,suffix,status,heads) VALUES (?,?,?,?,?)',
+                           (sha, f'/private/{sha}.docx', '.docx', 'ok', ''))
+            db.commit()
+        results, _ = passages.search('质保金', {self.rows[0]['sha256']: str(self.contract)}, path=self.index)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['path'], str(self.contract))
 
     def test_binary_noise_in_old_word_files_is_dropped(self):
         self.assertTrue(tools.readable_run('承包人应在保修期内承担保修责任'))

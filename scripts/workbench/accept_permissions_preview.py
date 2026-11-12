@@ -175,6 +175,14 @@ def verify():
         check('全文检索：未授权账号没有任何命中',status==200 and own not in body.decode() and other not in body.decode())
         status,body,_=req(reader,'/contract-search/?q='+urllib.parse.quote(phrase))
         check('全文检索：普通账号旧检索入口同样按授权',status==200 and own in body.decode() and other not in body.decode())
+        # A and B share the same wording after the phrase, so ask for project B's clause by name.
+        b_query='/file-library/?q='+urllib.parse.quote('合成合同B '+data['run']+' '+phrase)
+        status,body,_=req(reader,b_query)
+        # The GET form echoes the user's search string. Inspect the results,
+        # not the whole HTML response (which legitimately contains that input).
+        result_section=body.decode().split('<section class="panel contract-folder-section">')[-1].split('</section>',1)[0]
+        check('全文检索：点名检索其他项目条款也得不到',
+              status==200 and 'class="contract-folder-entry"' not in result_section and other not in result_section)
         users=get_user_model().objects
         ai=lambda role:tools.run('search_documents',{'actor':users.get(pk=data['users'][role]['id']),'allowed_pdf':[],'records':set(),
             'files_read':set(),'files':None,'can_sql':False},{'q':phrase})['passages']
@@ -225,10 +233,15 @@ def verify():
     check('上传审核不自动发布价格',not PricePublication.objects.filter(price__primary_evidence__occurrence_id=item.occurrence_id).exists())
     admin,_=session('admin')
     code,body,_=req(admin,'/system/users/')
-    check('管理员图形权限中心可用',code==200 and '批量设置授权'.encode() in body)
+    check('管理员图形权限中心可用',code==200 and '批量授权与禁止例外'.encode() in body and '最终有效权限'.encode() in body)
     if passages.index_path().exists():
-        status,page,_=req(admin,'/contract-search/?q='+urllib.parse.quote(phrase))
-        check('全文检索：管理员可检索全部项目正文',status==200 and own in page.decode() and other in page.decode())
+        status,page,_=req(admin,'/contract-search/?q='+urllib.parse.quote('合成合同B '+data['run']+' '+phrase))
+        # Some templates use a section tag rather than div: fall back to the
+        # hit list fragment, never to the echoed search input.
+        hits_start=page.decode().find('<div class="contract-folder-list">')
+        result_area=page.decode()[hits_start:] if hits_start >= 0 else ''
+        check('全文检索：管理员可检索全部项目正文',
+              status==200 and hits_start >= 0 and other in result_area)
     csrf=re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"',body.decode()).group(1)
     code,preview,_=req(reader,file_path(a,'preview'))
     old_image=html.unescape(re.search(r'src="([^"]+/image/[^"]*)"',preview.decode()).group(1))
