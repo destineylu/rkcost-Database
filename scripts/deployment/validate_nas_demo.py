@@ -7,9 +7,13 @@ ROOT = Path(__file__).resolve().parents[2]
 compose = ROOT / 'compose.nas-demo.yml'
 dockerfile = (ROOT / 'Dockerfile.nas-demo').read_text(encoding='utf8')
 ignore = (ROOT / '.dockerignore').read_text(encoding='utf8').splitlines()
-required_ignore = {'runtime/', 'data/', 'tmp/', 'vendor/', '.env*', '*.key', '*.sqlite3*'}
-if not required_ignore.issubset(set(ignore)):
-    raise SystemExit('Insufficient private path exclusions')
+required_ignore = {'runtime/', 'data/', 'tmp/', 'vendor/', '.env*', '*.key', '*.sqlite3*',
+                   '融科/', '.venv/', '**/__pycache__/', '**/*.sqlite3*'}
+required_allowed = {'!backend/', '!backend/**', '!manage.py', '!requirements.txt',
+                    '!scripts/ingest_native_reorganized_excel.py',
+                    '!scripts/deployment/nas_demo.py', '!Dockerfile.nas-demo'}
+if not ignore or ignore[2] != '*' or not required_ignore.issubset(set(ignore)) or not required_allowed.issubset(set(ignore)):
+    raise SystemExit('Build context must be deny-by-default with only application source allowed')
 if 'USER 10001:10001' not in dockerfile or 'RONGKE_NAS_DEMO_ONLY=1' not in dockerfile:
     raise SystemExit('Container must be rootless and demo-only')
 command = ['docker', 'compose', '-f', str(compose), 'config', '--format', 'json']

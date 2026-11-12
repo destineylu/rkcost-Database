@@ -39,6 +39,18 @@ class NasDemoSafetyTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('RONGKE_NAS_DEMO_ONLY', result.stderr)
 
+    def test_build_context_does_not_send_original_documents_to_docker(self):
+        root = Path(__file__).resolve().parents[2]
+        ignore = (root / '.dockerignore').read_text(encoding='utf8').splitlines()
+        self.assertEqual(ignore[2], '*')
+        for entry in ('融科/', 'runtime/', 'tmp/', 'data/', '.venv/', '**/*.key', '**/*.sqlite3*'):
+            self.assertIn(entry, ignore)
+        self.assertIn('!backend/**', ignore)
+        self.assertIn('!scripts/ingest_native_reorganized_excel.py', ignore)
+        image_recipe = (root / 'Dockerfile.nas-demo').read_text(encoding='utf8')
+        self.assertIn('scripts/ingest_native_reorganized_excel.py', image_recipe)
+        self.assertIn('fonts-noto-cjk', image_recipe)
+
     def test_compose_contains_private_volume_no_public_port_binding(self):
         import json
         project = Path(__file__).resolve().parents[2]
