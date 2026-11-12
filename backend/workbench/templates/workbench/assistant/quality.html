@@ -1,0 +1,10 @@
+{% extends 'workbench/base.html' %}{% block title %}AI 回答质量{% endblock %}{% block breadcrumb %}AI 质量回顾{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>AI 回答质量</h1><p>用户主动反馈的人工复盘清单，不自动训练模型，也不更改合同、价格与审批。</p></div></div>
+<section class="panel"><div class="panel-body"><p>已评价 {{ evaluated }} 条 · 有用 {{ good }} 条 · 不准确 {{ bad }} 条 · 已完成问答平均耗时 {{ average_seconds }} 秒</p></div></section>
+<section class="panel"><div class="panel-body"><h2>反馈处理</h2>
+<p class="small"><a href="?state=pending">待复核</a> · <a href="?state=regression">待回归验证</a> · <a href="?state=resolved">已复核</a> · <a href="?state=all">全部</a>（当前 {{ review_filter }}）</p><div class="table-scroll"><table><thead><tr><th>日期</th><th>反馈账号</th><th>问题</th><th>反馈说明</th><th>原对话</th><th>人工复核</th></tr></thead><tbody>
+{% for item in page %}<tr><td>{{ item.updated_at|date:'Y-m-d H:i' }}</td><td>{{ item.owner.username }}</td><td>{{ item.turn.question|truncatechars:80 }}</td><td>{{ item.note|truncatechars:150 }}</td><td><a href="{% url 'workbench:assistant_conversation' item.turn.conversation %}#turn-{{ item.turn.pk }}">查看记录</a></td>
+<td><form method="post" action="{% url 'workbench:assistant_quality_review' item.pk %}">{% csrf_token %}
+<select name="state"><option value="pending" {% if item.review_status == 'pending' %}selected{% endif %}>待复核</option><option value="regression" {% if item.review_status == 'regression' %}selected{% endif %}>纳入回归复查</option><option value="resolved" {% if item.review_status == 'resolved' %}selected{% endif %}>已复核</option></select>
+<input name="resolution" maxlength="300" placeholder="记录复核结论" value="{{ item.resolution }}"><button class="button secondary compact">保存</button></form></td></tr>{% empty %}<tr><td colspan="6">暂无不准确反馈</td></tr>{% endfor %}
+</tbody></table></div></div></section>{% endblock %}

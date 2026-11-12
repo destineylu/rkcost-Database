@@ -1191,5 +1191,33 @@ class AssistantTurn(models.Model):
         ordering = ['created_at']
         indexes = [models.Index(fields=['owner', '-created_at'])]
 
+
+class AssistantPreference(models.Model):
+    '''An explicit opt-in, user-editable display preference; never a business fact.'''
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='assistant_preference')
+    enabled = models.BooleanField(default=False)
+    values = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class AssistantFeedback(models.Model):
+    '''A user's rating of their own completed turn, not a model learning instruction.'''
+    turn = models.OneToOneField(AssistantTurn, on_delete=models.CASCADE, related_name='feedback')
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    rating = models.CharField(max_length=12, choices=[('helpful', '有用'), ('incorrect', '不准确')])
+    note = models.CharField(max_length=500, blank=True)
+    review_status = models.CharField(max_length=12, default='pending',
+        choices=[('pending', '待复核'), ('resolved', '已复核'), ('regression', '纳入回归复查')])
+    resolution = models.CharField(max_length=300, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='reviewed_assistant_feedback')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['rating', '-created_at'], name='assistant_feedback_rating')]
+
+
 # Scoped documents share this app and its existing migration history.
 from .document_models import DocumentAccessRule, DocumentUpload  # noqa: E402,F401

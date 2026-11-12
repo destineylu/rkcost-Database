@@ -138,7 +138,7 @@ class Progress:
 
     def __init__(self, turn):
         self.turn, self.started, self.last_partial, self.last_check = turn, time.monotonic(), 0.0, 0.0
-        self.turn.progress = {**({'document_rights': turn.progress['document_rights']} if (turn.progress or {}).get('document_rights') else {}), 'events': [], 'partial': ''}
+        self.turn.progress = {**{k: v for k, v in (turn.progress or {}).items() if k in ('document_rights', 'model_choice', 'workflow')}, 'events': [], 'partial': ''}
 
     def event(self, text):
         self.turn.progress['events'].append({'t': round(time.monotonic() - self.started, 1), 'text': text})
@@ -167,33 +167,44 @@ class Progress:
                 self.save()
 
 
-def start(actor, question, *, conversation=None):
+def start(actor, question, *, conversation=None, model_choice="auto", workflow=""):
     """Checks the question and records a running turn; the answer is produced by run()."""
     from backend.core.models import AssistantTurn
     actor = authorize(actor)
     question = (question or '').strip()
     if not 2 <= len(question) <= 2000:
         raise ValidationError('请输入 2 至 2000 字的问题')
+    from . import routing, workflows
+    if workflow not in workflows.CATALOG:
+        raise ValidationError('所选业务流程不存在')
     settings_ = assistant_config.current()
+    routing.select(settings_, question, model_choice)
     if not settings_['assistant_enabled']:
         raise ValidationError('AI 助手已在系统设置中关闭')
     if AssistantTurn.objects.filter(owner=actor, status__in=('running', 'cancelling'), updated_at__gte=timezone.now() - timedelta(seconds=STALE_SECONDS)).exists():
         raise ValidationError('上一个问题还在处理中，请等它完成或先取消')
-    return AssistantTurn.objects.create(owner=actor, conversation=conversation or uuid.uuid4(), question=question, model=settings_['model'],
-                                        endpoint=settings_['endpoint'], data_scope=settings_['assistant_data_scope'], status='running',
-                                        progress={'events': [{'t': 0, 'text': '已收到问题，正在规划要查的数据'}], 'partial': ''})
+    turn = AssistantTurn.objects.create(owner=actor, conversation=conversation or uuid.uuid4(), question=question,
+                                        model=settings_['model'], endpoint=settings_['endpoint'],
+                                        data_scope=settings_['assistant_data_scope'], status='running',
+                                        progress={'events': [{'t': 0, 'text': '已收到问题，正在规划要查的数据'}], 'partial': '',
+                                                  'model_choice': model_choice, 'workflow': workflow})
+    from . import memory
+    memory.remember_workflow(actor, workflow)
+    return turn
 
 
 def run(turn, *, allowed_pdf=None, call=None, stream=True):
     """Answers a started turn, reporting progress as it goes; always leaves the turn finished."""
     call = call or llm.chat
+    from . import routing, memory, workflows
     settings_ = assistant_config.current()
     actor = turn.owner
+    settings_, route_reason = routing.select(settings_, turn.question, (turn.progress or {}).get('model_choice', 'auto'))
     desensitize = settings_['assistant_data_scope'] == 'desensitized'
     ctx = {'actor': actor, 'allowed_pdf': allowed_pdf or [], 'records': set(), 'files_read': set(), 'files': None,
            # A supplier-limited account must not reach other suppliers' contracts through raw SQL.
            'can_sql': actor.is_superuser or (actor.has_perm('core.view_nativeexcelpricecandidate') and supplier_scope(actor) is None)}
-    messages = [{'role': 'system', 'content': SYSTEM + '\n\n可用工具：\n' + tool_catalog() + f'\n\n今天是 {time.strftime("%Y-%m-%d")}。'}]
+    messages = [{'role': 'system', 'content': SYSTEM + '\n\n可用工具：\n' + tool_catalog() + memory.prompt(actor) + f'\n\n今天是 {time.strftime("%Y-%m-%d")}。'}]
     messages += history_messages(actor, turn.conversation, before=turn.created_at)
     messages.append({'role': 'user', 'content': turn.question})
     from backend.workbench import document_access
@@ -202,10 +213,9 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
         turn.progress={**(turn.progress or {}),'document_rights':ctx['document_rights']}
         turn.save(update_fields=['progress'])
     progress = Progress(turn)
-    progress.event('开始分析问题')
+    progress.event('开始分析问题（' + route_reason + '：' + settings_['connections'][0]['label'] + '）')
     seen_text, rows, steps, usage = [turn.question], {}, [], {}
     final = None
-
     def model(round_label):
         if document_access.enabled() and document_access.fingerprint(actor)!=ctx['document_rights']:
             raise ValidationError('资料授权已变化，停止查询')
@@ -225,12 +235,35 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
             progress.event(f"{failed['model']} 调用失败（{failed['reason'][:60]}），已改用 {meta.get('label') or meta.get('model')}")
         if meta.get('model'):
             turn.model = meta['model']
+        if meta.get('endpoint'):
+            turn.endpoint = meta['endpoint']
         for key, value in (meta.get('usage') or {}).items():
             if isinstance(value, int):
                 usage[key] = usage.get(key, 0) + value
         return reply
 
     try:
+        selected_workflow = (turn.progress or {}).get('workflow', '')
+        if selected_workflow:
+            if selected_workflow not in workflows.CATALOG:
+                turn.status, turn.error = 'failed', '无效业务流程'
+                turn.save(update_fields=['status', 'error', 'updated_at'])
+                return turn
+            # Execute under the same scoped tool API used by the LLM, not a second
+            # permission path. The model receives retrieved evidence, not permissions.
+            planned = workflows.execute(selected_workflow, ctx, turn.question)
+            collect_rows(planned, rows)
+            content = json.dumps(planned, ensure_ascii=False, default=str)
+            seen_text.append(content)
+            if desensitize:
+                content = model_runtime.desensitize(content)
+            messages.append({'role': 'user', 'content': '只读业务流程工具结果：' + content[:RESULT_LIMIT]})
+            steps.append({'step': 0, 'tool': 'business_workflow:' + selected_workflow,
+                          'args': {'q': turn.question[:150]}, 'ok': True,
+                          'chars': min(len(content), RESULT_LIMIT), 'seconds': 0,
+                          'note': workflows.CATALOG[selected_workflow][1]})
+            progress.event('已完成只读业务流程预检索，正在核对出处')
+
         for step in range(settings_['assistant_max_steps'] + 1):
             if progress.cancelled():
                 raise llm.Cancelled()
@@ -295,6 +328,8 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
         turn.status, turn.error = 'cancelled', '已取消'
     except ValidationError as exc:
         turn.status, turn.error = 'failed', '；'.join(exc.messages)
+    except PermissionDenied:
+        turn.status, turn.error = 'failed', '当前账号缺少该业务流程所需的访问权限'
     except Exception as exc:  # anything unexpected still ends the turn instead of leaving it running
         turn.status, turn.error = 'failed', '处理出错：' + type(exc).__name__
         raise

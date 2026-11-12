@@ -1,0 +1,17 @@
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
+    DJANGO_SETTINGS_MODULE=backend.settings_nas_demo RONGKE_NAS_DEMO_ONLY=1 RONGKE_NAS_DATA=/data
+WORKDIR /app
+COPY requirements.txt /app/requirements.txt
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk && \n    rm -rf /var/lib/apt/lists/* && \n    python -m pip install --disable-pip-version-check -r requirements.txt && \
+    useradd --uid 10001 --create-home --shell /usr/sbin/nologin app && \
+    mkdir -p /data && chown -R 10001:10001 /data /app
+COPY --chown=10001:10001 backend/ /app/backend/
+COPY --chown=10001:10001 scripts/ingest_native_reorganized_excel.py /app/scripts/ingest_native_reorganized_excel.py
+COPY --chown=10001:10001 scripts/deployment/nas_demo.py /app/scripts/deployment/nas_demo.py
+COPY --chown=10001:10001 manage.py /app/manage.py
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=45s --timeout=10s --start-period=90s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/login/', timeout=4).close()"
+CMD ["python", "scripts/deployment/nas_demo.py", "serve"]

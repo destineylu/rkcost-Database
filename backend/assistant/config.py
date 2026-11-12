@@ -8,22 +8,23 @@ DEFAULTS = {
     'assistant_max_steps': 8,
     # Keep each tool result in the call log, not only its size.
     'assistant_log_payloads': True,
+    'assistant_routing_enabled': False,
 }
 SCOPES = {'full': '全部业务数据', 'desensitized': '脱敏后发送'}
 MAX_MODELS = 6
 # The project's verified connection; its key is read from the key file named in the startup manual.
 BUILTIN = {'id': 'builtin', 'label': '端脑云 DeepSeek（内置）', 'endpoint': model_runtime.ENDPOINT, 'model': model_runtime.MODEL,
-           'key_env': '', 'enabled': True}
+           'key_env': '', 'enabled': True, 'purpose': 'general'}
 
 
 def model_list(values):
     """Configured model connections; older single-connection settings become a one-item list."""
     models = [m for m in values.get('ai_models') or [] if isinstance(m, dict) and m.get('id')]
     if models:
-        return models[:MAX_MODELS]
+        return [{**m, 'purpose': m.get('purpose', 'general')} for m in models[:MAX_MODELS]]
     if values.get('ai_endpoint') or values.get('ai_model'):
         return [{'id': 'configured', 'label': '已配置模型', 'endpoint': values.get('ai_endpoint') or model_runtime.ENDPOINT,
-                 'model': values.get('ai_model') or model_runtime.MODEL, 'key_env': values.get('ai_key_env', ''), 'enabled': True}]
+                 'model': values.get('ai_model') or model_runtime.MODEL, 'key_env': values.get('ai_key_env', ''), 'enabled': True, 'purpose': 'general'}]
     return [dict(BUILTIN)]
 
 

@@ -24,6 +24,20 @@ class WorkbenchHeaders:
         return security_headers(self.get_response(request))
 
 
+class NasDemoHeaders:
+    """Docker bridge requests are not loopback. Compose binds host loopback only."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.http import HttpResponseBadRequest
+        try:
+            request.get_host()  # Always invoke Django ALLOWED_HOSTS validation.
+        except Exception:
+            return HttpResponseBadRequest('Invalid host')
+        return security_headers(self.get_response(request))
+
+
 def security_headers(response):
     response['Cache-Control']='no-store, private'
     response['Pragma']='no-cache'

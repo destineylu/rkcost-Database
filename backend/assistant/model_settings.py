@@ -25,17 +25,24 @@ def check_endpoint(endpoint):
 
 def parse(post):
     """(models, active id) from the settings form. Keys are never stored, only environment variable names."""
+    from .routing import PURPOSES
     deleted = set(post.getlist('model_delete'))
     enabled = set(post.getlist('model_enabled'))
     models = []
-    rows = zip(post.getlist('model_id'), post.getlist('model_label'), post.getlist('model_endpoint'), post.getlist('model_name'), post.getlist('model_key_env'))
-    new = (post.get('new_label', '').strip(), post.get('new_endpoint', '').strip(), post.get('new_model', '').strip(), post.get('new_key_env', '').strip())
+    rows = zip(post.getlist('model_id'), post.getlist('model_label'), post.getlist('model_endpoint'),
+               post.getlist('model_name'), post.getlist('model_key_env'),
+               post.getlist('model_purpose') or ['general'] * len(post.getlist('model_id')))
+    new = (post.get('new_label', '').strip(), post.get('new_endpoint', '').strip(),
+           post.get('new_model', '').strip(), post.get('new_key_env', '').strip(),
+           post.get('new_purpose', 'general').strip())
     if any(new[1:3]):
         rows = list(rows) + [('new-' + uuid.uuid4().hex[:8],) + new]
         enabled.add(rows[-1][0])
-    for model_id, label, endpoint, name, key_env in rows:
+    for model_id, label, endpoint, name, key_env, purpose in rows:
         if model_id in deleted:
             continue
+        if purpose not in PURPOSES:
+            raise ValueError('模型业务用途无效')
         endpoint, name, key_env = endpoint.strip(), name.strip(), key_env.strip()
         title = (label or '').strip()[:60] or name
         endpoint = check_endpoint(endpoint)
@@ -46,7 +53,7 @@ def parse(post):
         if not key_env and endpoint != model_runtime.ENDPOINT:
             raise ValueError(f'“{title}”须填写密钥环境变量名称；项目密钥文件只用于内置端脑云地址')
         models.append({'id': model_id[:40] if not model_id.startswith('new-') else 'm-' + uuid.uuid4().hex[:8], 'label': title,
-                       'endpoint': endpoint, 'model': name, 'key_env': key_env, 'enabled': model_id in enabled})
+                       'endpoint': endpoint, 'model': name, 'key_env': key_env, 'enabled': model_id in enabled, 'purpose': purpose})
     if not models:
         raise ValueError('至少保留一个大模型')
     if len(models) > assistant_config.MAX_MODELS:

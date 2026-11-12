@@ -13,6 +13,12 @@
 <form method="post" action="{% url 'workbench:assistant_cancel' t.pk %}">{% csrf_token %}<button class="button secondary compact">取消</button></form></div>
 {% elif t.error %}<div class="notice warning" role="alert">本次没有得到回答：{{ t.error }}</div><form method="post" action="{% url 'workbench:assistant_retry' t.pk %}">{% csrf_token %}<button class="button secondary compact">重试</button></form>{% else %}
 <div class="assistant-answer">{{ t.answer|answer_html }}</div>
+<div class="small muted">回答评价：{% if t.feedback %}已评价：{{ t.feedback.get_rating_display }}{% endif %}
+<form method="post" action="{% url 'workbench:assistant_feedback' t.pk %}" class="filters">{% csrf_token %}
+<label>评价<select name="rating"><option value="helpful" {% if t.feedback.rating == 'helpful' %}selected{% endif %}>有用</option><option value="incorrect" {% if t.feedback.rating == 'incorrect' %}selected{% endif %}>不准确</option></select></label>
+<label>补充说明（选填）<input name="note" maxlength="500" placeholder="指出缺失的依据或回答问题" value="{{ t.feedback.note|default:'' }}"></label>
+<button class="button secondary compact">保存评价</button></form>
+<span class="small muted">反馈由管理员复核，不会自动修改合同或价格。</span></div>
 {% if t.result.unverified %}<p class="small amber">以下数字在查到的数据和复算结果中找不到，请核实后使用：{{ t.result.unverified|join:'、' }}</p>{% endif %}
 {% if t.result.invented_ids %}<p class="small amber">回答提到了查询结果中不存在的记录编号，已忽略：{{ t.result.invented_ids|join:'、' }}</p>{% endif %}
 {% if t.result.calculations %}<p class="small">算式复核：{% for c in t.result.calculations %}<span class="mono">{{ c.expression }} = {{ c.result }}</span>{% if c.ok %} ✓{% elif c.ok is None %}（{{ c.note }}）{% else %} <span class="amber">✗ {{ c.note }}</span>{% endif %}{% if not forloop.last %}；{% endif %}{% endfor %}</p>{% endif %}
@@ -35,6 +41,9 @@
 <section class="panel"><div class="panel-body">{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
 <form method="post" data-busy="正在提交…">{% csrf_token %}<label for="question" class="sr-only">问题</label>
 <textarea id="question" name="question" rows="3" minlength="2" maxlength="2000" required placeholder="例如：石膏板吊顶近三年的历史单价是多少？不同项目差别大吗？">{{ question }}</textarea>
+<div class="filters"><label>业务流程<select name="workflow">{% for key,label,detail in workflows %}<option value="{{ key }}" title="{{ detail }}" {% if key == last_workflow %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>使用模型<select name="model_choice"><option value="auto" {% if model_choice == 'auto' %}selected{% endif %}>自动（按业务类型）</option><option value="default">系统默认</option>{% for c in settings.connections %}<option value="{{ c.id }}">{{ c.label }}</option>{% endfor %}</select></label></div>
 <div class="ask-row"><span class="small muted">提交后可看到 AI 的查询进度和逐字生成的回答，可随时取消。问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button primary">{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
+{% include 'workbench/assistant/preferences.html' %}
 {% if not turns %}<div class="chips">{% for e in examples %}<button type="button" class="chip" data-fill="question" data-text="{{ e }}">{{ e|truncatechars:34 }}</button>{% endfor %}</div>{% endif %}
 </div></section></div></div>{% endblock %}

@@ -11,7 +11,8 @@ MAX_TEXT = 400000
 LINES_PER_PAGE = 44
 
 def font(size):
-    for path in ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simsun.ttc', 'C:/Windows/Fonts/arial.ttf'):
+    for path in ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simsun.ttc', 'C:/Windows/Fonts/arial.ttf',
+                 '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'):
         if Path(path).is_file():
             return ImageFont.truetype(path, size)
     return ImageFont.load_default()

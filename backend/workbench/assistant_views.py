@@ -3,11 +3,11 @@ import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import transaction
 from django.db.models import Max, Min
 from django.conf import settings
-from django.http import Http404, JsonResponse
+from django.http import Http404, JsonResponse, HttpResponseBadRequest
 from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from backend.analysis.services import authorize
 from backend.assistant import agent
 from backend.assistant import config as assistant_config
-from backend.core.models import AssistantTurn
+from backend.core.models import AssistantTurn, AssistantPreference, AssistantFeedback, AuditEvent
 from backend.ingestion.storage import IngestionError
 from backend.ingestion.unified_prices import unified_queryset
 from backend.quotation import services as quotes
@@ -48,18 +48,26 @@ def index(request, conversation=None):
     error = None
     if request.method == 'POST':
         try:
-            turn = agent.start(request.user, request.POST.get('question', ''), conversation=conversation)
+            turn = agent.start(request.user, request.POST.get('question', ''), conversation=conversation,
+                               model_choice=request.POST.get('model_choice', 'auto'), workflow=request.POST.get('workflow', ''))
             launch(request, turn)
             return redirect(reverse('workbench:assistant_conversation', args=[turn.conversation]) + f'#turn-{turn.pk}')
         except ValidationError as exc:
             error = '；'.join(exc.messages)
     turns = [agent.recover(t) for t in AssistantTurn.objects.filter(owner=request.user, conversation=conversation).order_by('created_at')] if conversation else []
     settings_ = assistant_config.current()
+    from backend.assistant import memory, workflows
+    preferences = AssistantPreference.objects.filter(owner=request.user).first()
+    saved_values = preferences.values if preferences and preferences.enabled else dict(memory.DEFAULTS)
     return render(request, 'workbench/assistant/index.html', {
         'turns': turns, 'conversation': conversation, 'conversations': conversations(request.user), 'issue': error,
         'examples': EXAMPLES, 'settings': settings_, 'scope_label': assistant_config.SCOPES[settings_['assistant_data_scope']],
         'quotes': QuoteDraft.objects.filter(owner=request.user).order_by('-updated_at')[:20], 'request_key': uuid.uuid4(),
-        'question': request.POST.get('question', '') if error else request.GET.get('q', '')}, status=400 if error else 200)
+        'question': request.POST.get('question', '') if error else request.GET.get('q', ''),
+        'workflows': [(key, label, detail) for key, (label, detail) in workflows.CATALOG.items()],
+        'memory_enabled': bool(preferences and preferences.enabled), 'memory_values': saved_values,
+        'last_workflow': saved_values.get('last_workflow', ''),
+        'model_choice': request.POST.get('model_choice', 'auto')}, status=400 if error else 200)
 
 
 def launch(request, turn):
@@ -106,6 +114,110 @@ def retry(request, turn_id):
     except ValidationError as exc:
         messages.error(request, '；'.join(exc.messages))
         return redirect(back)
+
+
+@login_required
+@require_POST
+def save_preferences(request):
+    """User-controlled, enumerated style preference; no AI fact extraction."""
+    from backend.assistant import memory
+    authorize(request.user)
+    action = request.POST.get('action', 'save')
+    if action == 'clear':
+        AssistantPreference.objects.filter(owner=request.user).delete()
+        messages.success(request, 'AI 表达偏好已清除。')
+    elif action == 'save':
+        try:
+            values = memory.validate(request.POST)
+        except ValidationError as exc:
+            return HttpResponseBadRequest('；'.join(exc.messages))
+        previous = AssistantPreference.objects.filter(owner=request.user).first()
+        if previous and previous.enabled and previous.values.get('last_workflow'):
+            values['last_workflow'] = previous.values['last_workflow']
+        AssistantPreference.objects.update_or_create(
+            owner=request.user,
+            defaults={'enabled': request.POST.get('enabled') == 'yes', 'values': values})
+        messages.success(request, '偏好已保存；不会自动记忆合同、价格或审批事实。')
+    else:
+        return HttpResponseBadRequest('无效偏好操作')
+    target = request.POST.get('next') or ''
+    return redirect(target if target.startswith('/assistant/') and not target.startswith('//') else reverse('workbench:assistant'))
+
+
+@login_required
+@require_POST
+def feedback(request, turn_id):
+    """Feedback belongs to the turn owner and never trains or changes any price."""
+    authorize(request.user)
+    turn = get_object_or_404(AssistantTurn, pk=turn_id, owner=request.user, status='done')
+    from . import document_access
+    if document_access.enabled() and (turn.progress or {}).get('document_rights') != document_access.fingerprint(request.user):
+        raise PermissionDenied('资料授权发生变化，不能在旧回答上继续操作')
+    rating = request.POST.get('rating', '')
+    if rating not in ('helpful', 'incorrect'):
+        return HttpResponseBadRequest('请选择有用或不准确')
+    raw_note = request.POST.get('note', '')
+    if len(raw_note) > 500:
+        return HttpResponseBadRequest('反馈说明最多 500 字')
+    note = raw_note.strip()
+    AssistantFeedback.objects.update_or_create(
+        turn=turn, defaults={'owner': request.user, 'rating': rating, 'note': note,
+                             'review_status': 'pending', 'resolution': '',
+                             'reviewed_by': None, 'reviewed_at': None})
+    AuditEvent.objects.create(
+        actor=request.user, operation='assistant.feedback',
+        entity_type='AssistantTurn', entity_id=turn.pk,
+        idempotency_key=uuid.uuid4(), payload={'rating': rating, 'has_note': bool(note)})
+    messages.success(request, '反馈已保存，进入质量回顾，不会自动修改业务数据。')
+    return redirect(reverse('workbench:assistant_conversation', args=[turn.conversation]) + f'#turn-{turn.pk}')
+
+
+@login_required
+def quality(request):
+    """Administrator-only evaluation queue; does not auto-update source facts."""
+    from .integration_admin_views import require_admin
+    from django.core.paginator import Paginator
+    from django.db.models import Count, Avg
+    require_admin(request.user)
+    counts = dict(AssistantFeedback.objects.values_list('rating').annotate(n=Count('id')))
+    review_filter = request.GET.get('state', 'pending')
+    if review_filter not in ('pending', 'resolved', 'regression', 'all'):
+        review_filter = 'pending'
+    latest = AssistantFeedback.objects.filter(rating='incorrect').select_related('turn', 'owner')
+    if review_filter != 'all':
+        latest = latest.filter(review_status=review_filter)
+    latest = latest.order_by('-updated_at')
+    average = AssistantTurn.objects.filter(status='done').aggregate(avg=Avg('elapsed_seconds'))['avg']
+    return render(request, 'workbench/assistant/quality.html', {
+        'good': counts.get('helpful', 0), 'bad': counts.get('incorrect', 0),
+        'average_seconds': round(average or 0, 1), 'evaluated': sum(counts.values()),
+        'page': Paginator(latest, 30).get_page(request.GET.get('page')),
+        'review_filter': review_filter, 'nav': 'system_settings'})
+
+
+@login_required
+@require_POST
+def quality_review(request, feedback_id):
+    """Human classification of feedback; never edits the cited source or answer."""
+    from .integration_admin_views import require_admin
+    require_admin(request.user)
+    item = get_object_or_404(AssistantFeedback, pk=feedback_id)
+    state = request.POST.get('state')
+    if state not in ('pending', 'resolved', 'regression'):
+        return HttpResponseBadRequest('无效复核结果')
+    resolution = request.POST.get('resolution', '').strip()
+    if len(resolution) > 300:
+        return HttpResponseBadRequest('复核说明最多300字')
+    item.review_status = state
+    item.resolution = resolution
+    item.reviewed_by = request.user if state != 'pending' else None
+    item.reviewed_at = timezone.now() if state != 'pending' else None
+    item.save(update_fields=['review_status', 'resolution', 'reviewed_by', 'reviewed_at', 'updated_at'])
+    AuditEvent.objects.create(actor=request.user, operation='assistant.feedback_review',
+        entity_type='AssistantTurn', entity_id=item.turn_id, idempotency_key=uuid.uuid4(),
+        payload={'review_status': state, 'has_resolution': bool(resolution)})
+    messages.success(request, '质量复核已记录。业务原件和模型回答未被修改。')
+    return redirect('workbench:assistant_quality')
 
 
 @login_required

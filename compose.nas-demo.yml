@@ -1,0 +1,34 @@
+# Synthetic NAS demo only; no production database or original files mounted.
+services:
+  rongke-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.nas-demo
+    image: rongke-nas-demo:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8909:8080"
+    environment:
+      RONGKE_NAS_DEMO_ONLY: "1"
+      RONGKE_NAS_DATA: "/data"
+      DJANGO_SETTINGS_MODULE: backend.settings_nas_demo
+    volumes:
+      - rongke-nas-demo-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/login/', timeout=4).close()"]
+      interval: 45s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  rongke-nas-demo-data:

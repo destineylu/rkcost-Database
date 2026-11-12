@@ -1,5 +1,5 @@
 {% extends 'workbench/base.html' %}{% block title %}系统设置{% endblock %}{% block breadcrumb %}系统设置{% endblock %}{% block content %}
-<div class="page-heading"><div><h1>系统设置</h1><p><a href="{% url 'workbench:integration_users' %}">用户及授权范围</a> · <a href="{% url 'workbench:integration_audit' %}">操作审计日志</a> · <a href="{% url 'workbench:assistant_log' %}">AI 调用记录</a></p></div></div>
+<div class="page-heading"><div><h1>系统设置</h1><p><a href="{% url 'workbench:integration_users' %}">用户及授权范围</a> · <a href="{% url 'workbench:integration_audit' %}">操作审计日志</a> · <a href="{% url 'workbench:assistant_log' %}">AI 调用记录</a> · <a href="{% url 'workbench:assistant_quality' %}">AI 评价与改进</a></p></div></div>
 {% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
 <form method="post" class="settings-form">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="version" value="{{ config.version|default:1 }}">
 <section class="panel"><div class="panel-heading"><div><h2>运行配置</h2><p>当前数据库：<span class="mono">{{ database }}</span></p></div></div><div class="panel-body">
@@ -9,21 +9,25 @@
 </div></section>
 
 <section class="panel"><div class="panel-heading"><div><h2>大模型</h2><p>AI 助手、分析报告、报告问答和供应商 AI 读取都使用这里的模型。选一个作为默认；默认模型调用失败（连接失败、超时、服务报错、返回格式不对）时，按顺序自动改用其他已启用的模型，全部失败才提示错误。密钥只填环境变量名称，不保存在数据库或页面中；项目密钥文件只用于内置端脑云地址。</p></div></div><div class="panel-body">
-<div class="table-scroll"><table class="compact-table model-table"><thead><tr><th>默认</th><th>启用为备用</th><th>名称</th><th>API 基础地址（HTTPS）</th><th>模型名称</th><th>密钥环境变量</th><th>删除</th><th></th></tr></thead><tbody>
+<div class="table-scroll"><table class="compact-table model-table"><thead><tr><th>默认</th><th>启用为备用</th><th>名称</th><th>API 基础地址（HTTPS）</th><th>模型名称</th><th>适用业务</th><th>密钥环境变量</th><th>删除</th><th></th></tr></thead><tbody>
 {% for m in assistant.models %}<tr><td class="model-active"><label class="inline-radio"><input type="radio" name="ai_active" value="{{ m.id }}" {% if m.id == assistant.ai_active %}checked{% endif %} aria-label="设为默认"> 默认</label></td>
 <td><input type="checkbox" name="model_enabled" value="{{ m.id }}" {% if m.enabled %}checked{% endif %} aria-label="启用"></td>
 <td><input type="hidden" name="model_id" value="{{ m.id }}"><input name="model_label" value="{{ m.label }}" maxlength="60" aria-label="名称"></td>
 <td><input name="model_endpoint" value="{{ m.endpoint }}" aria-label="API 基础地址"></td><td><input name="model_name" value="{{ m.model }}" aria-label="模型名称"></td>
+<td><select name="model_purpose" aria-label="适用业务">{% for purpose,label in model_purposes.items %}<option value="{{ purpose }}" {% if m.purpose == purpose %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
 <td><input name="model_key_env" value="{{ m.key_env }}" placeholder="{% if m.endpoint == builtin_endpoint %}留空用项目密钥文件{% else %}如 QWEN_API_KEY{% endif %}" aria-label="密钥环境变量"></td>
 <td><input type="checkbox" name="model_delete" value="{{ m.id }}" aria-label="删除"></td>
 <td><button class="button ghost compact" form="test-{{ m.id }}">测试连接</button></td></tr>{% endfor %}
 <tr class="new-row"><td class="model-active"><label class="inline-radio"><input type="radio" name="ai_active" value="new" aria-label="新模型设为默认"> 默认</label></td><td class="small muted">新增</td>
-<td><input name="new_label" maxlength="60" placeholder="名称"></td><td><input name="new_endpoint" placeholder="https://…/v1"></td><td><input name="new_model" placeholder="模型名称"></td><td><input name="new_key_env" placeholder="密钥环境变量名"></td><td></td><td></td></tr>
+<td><input name="new_label" maxlength="60" placeholder="名称"></td><td><input name="new_endpoint" placeholder="https://…/v1"></td><td><input name="new_model" placeholder="模型名称"></td>
+<td><select name="new_purpose" aria-label="新增模型适用业务">{% for purpose,label in model_purposes.items %}<option value="{{ purpose }}">{{ label }}</option>{% endfor %}</select></td>
+<td><input name="new_key_env" placeholder="密钥环境变量名"></td><td></td><td></td></tr>
 </tbody></table></div>
 <p class="small muted">调用顺序：{% for c in assistant.connections %}{{ forloop.counter }}. {{ c.label }}（{{ c.model }}）{% if not forloop.last %} → {% endif %}{% endfor %}。“测试连接”只发送一句测试文字，不含业务数据；测试前请先保存修改。</p>
 </div></section>
 
 <section class="panel"><div class="panel-heading"><div><h2>AI 助手</h2></div></div><div class="panel-body">
+<label class="check-row"><input type="checkbox" name="assistant_routing_enabled" value="yes" {% if assistant.assistant_routing_enabled %}checked{% endif %}> 按业务类型自动选择已启用模型（失败自动切换）</label>
 <label class="check-row"><input type="checkbox" name="assistant_enabled" value="yes" {% if assistant.assistant_enabled %}checked{% endif %}> 启用 AI 助手</label>
 <label>发送给模型的数据<select name="assistant_data_scope"><option value="full" {% if assistant.assistant_data_scope == 'full' %}selected{% endif %}>全部业务数据（价格、项目、供应商、合同、原件文字）</option><option value="desensitized" {% if assistant.assistant_data_scope == 'desensitized' %}selected{% endif %}>脱敏后发送（去掉单位名称、项目、位置、合同号、金额文字）</option></select></label>
 <label>每题最多调用轮数（2–12）<input type="number" name="assistant_max_steps" min="2" max="12" value="{{ assistant.assistant_max_steps }}"></label>

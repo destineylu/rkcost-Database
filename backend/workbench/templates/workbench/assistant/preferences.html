@@ -1,0 +1,11 @@
+<details class="panel"><summary>我的 AI 偏好记忆（默认关闭，可随时清除）</summary>
+<form method="post" action="{% url 'workbench:assistant_preferences' %}" class="filters">{% csrf_token %}
+<input type="hidden" name="action" value="save"><input type="hidden" name="next" value="{{ request.path }}">
+<label class="check-row"><input type="checkbox" name="enabled" value="yes" {% if memory_enabled %}checked{% endif %}> 启用个人表达偏好</label>
+<label>回答长度<select name="length"><option value="brief" {% if memory_values.length == 'brief' %}selected{% endif %}>简洁</option><option value="standard" {% if memory_values.length == 'standard' %}selected{% endif %}>适中</option><option value="detailed" {% if memory_values.length == 'detailed' %}selected{% endif %}>详细</option></select></label>
+<label>出处说明<select name="citations"><option value="standard" {% if memory_values.citations == 'standard' %}selected{% endif %}>主要结论</option><option value="detailed" {% if memory_values.citations == 'detailed' %}selected{% endif %}>逐条列出</option></select></label>
+<label>计量单位<select name="units"><option value="source" {% if memory_values.units == 'source' %}selected{% endif %}>保留原单位</option><option value="metric" {% if memory_values.units == 'metric' %}selected{% endif %}>必要时提示公制换算</option></select></label>
+<button class="button secondary compact">保存偏好</button></form>
+<form method="post" action="{% url 'workbench:assistant_preferences' %}">{% csrf_token %}<input type="hidden" name="action" value="clear"><input type="hidden" name="next" value="{{ request.path }}"><button class="button ghost compact">清除我的偏好</button></form>
+<p class="small muted">只记住明确选择的表达习惯，不自动提取合同、单价、金额、供应商或审批结论。</p>
+</details>

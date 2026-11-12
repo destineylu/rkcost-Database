@@ -78,6 +78,7 @@ def settings_page(request):
                     'quote_template_title':request.POST.get('quote_template_title','工程报价书').strip()[:100],
                     'ai_inference_enabled':False,
                     'assistant_enabled':request.POST.get('assistant_enabled')=='yes',
+                    'assistant_routing_enabled':request.POST.get('assistant_routing_enabled')=='yes',
                     'assistant_data_scope':request.POST.get('assistant_data_scope') if request.POST.get('assistant_data_scope') in ('full','desensitized') else 'full',
                     'assistant_max_steps':min(max(int(request.POST.get('assistant_max_steps') or 8),2),12),
                     'assistant_log_payloads':request.POST.get('assistant_log_payloads')=='yes'}
@@ -101,9 +102,10 @@ def settings_page(request):
             else:raise ValueError('操作无效')
         except (ValueError,ValidationError,sqlite3.Error) as exc:issue=str(exc)
     from backend.assistant.config import current as assistant_settings
+    from backend.assistant.routing import PURPOSES
     from backend.analysis.model_runtime import ENDPOINT as builtin_endpoint
     return render(request,'workbench/system_settings.html',{'config':config,'values':config.values if config else {},'assistant':assistant_settings(),'builtin_endpoint':builtin_endpoint,
-        'issue':issue,'backup_result':backup_result,'nav':'system_settings','database':str(settings.DATABASES['default']['NAME'])},status=400 if issue else 200)
+        'issue':issue,'backup_result':backup_result,'model_purposes':PURPOSES,'nav':'system_settings','database':str(settings.DATABASES['default']['NAME'])},status=400 if issue else 200)
 
 
 @login_required
