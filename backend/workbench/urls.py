@@ -34,8 +34,19 @@ from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
 from . import supplier_history_views
 from . import analysis_views, framework_control_views, framework_agreement_views, source_preview_views, contract_search_views
+from . import document_views, document_upload_preview
+from . import account_views
 app_name='workbench'
-urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
+urlpatterns=[
+    path('file-library/',document_views.library,name='document_library'),
+    path('data/document-uploads/<uuid:upload_id>/preview/',document_upload_preview.preview,name='document_upload_preview'),
+    path('system/document-permissions/',document_views.manage,name='document_manage'),
+    path('data/document-uploads/',document_views.uploads,name='document_uploads'),
+    path('file-library/<uuid:occurrence_id>/preview/',document_views.preview,name='document_preview'),
+    path('file-library/<uuid:occurrence_id>/image/',document_views.image,name='document_image'),
+    path('file-library/<uuid:occurrence_id>/text/',document_views.text,name='document_text'),
+    path('file-library/<uuid:occurrence_id>/download/',document_views.download,name='document_download'),
+    path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
     path('suppliers/records/',smv.records,name='supplier_records'),
     path('suppliers/records/<uuid:supplier_id>/',smv.record,name='supplier_record'),
     path('suppliers/records/<uuid:supplier_id>/action/',smv.record_action,name='supplier_record_action'),
@@ -97,6 +108,7 @@ urlpatterns=[path('suppliers/',supplier_views.dashboard,name='supplier_dashboard
     path('business/work-orders/<uuid:work_id>/',business_views.work_detail,name='business_work'),
     path('business/settlements/<uuid:draft_id>/',business_views.settlement_detail,name='business_settlement'),
     path('business/quality/',business_views.quality,name='business_quality'),
+    path('account/password/',account_views.change_password,name='change_password'),
     path('system/settings/',integration_admin_views.settings_page,name='integration_settings'),
     path('system/users/',integration_admin_views.users,name='integration_users'),
     path('system/audit/',integration_admin_views.audit,name='integration_audit'),

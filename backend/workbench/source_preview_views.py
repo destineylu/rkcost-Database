@@ -41,7 +41,7 @@ def verified(path, sha):
         resolved = path.resolve()
     except OSError:
         raise Http404
-    roots = [SOURCE_HOME.resolve(), Path(settings.WORKBENCH_ROOT).resolve()]
+    roots = [SOURCE_HOME.resolve(), Path(settings.WORKBENCH_ROOT).resolve()] + [Path(p).resolve() for p in getattr(settings, 'DOCUMENT_SOURCE_READ_ROOTS', ())]
     if not any(resolved.is_relative_to(root) for root in roots) or not resolved.is_file():
         raise Http404('原件不存在或不在受控资料目录')
     with resolved.open('rb') as stream:

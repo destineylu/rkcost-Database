@@ -15,6 +15,8 @@
 # Publish API definitions and taxonomy configuration, not acceptance evidence.
 /docs/*
 !/docs/api/
+!/docs/permissions/
+!/docs/plans/
 !/docs/domain/
 /docs/domain/*
 !/docs/domain/*.yaml

@@ -48,7 +48,9 @@ def ledger_rows(actor):
     actor = fresh_actor(actor)
     if actor is None:
         return []
-    unrestricted = actor.is_superuser
+    from . import document_access
+    document_policy = document_access.Policy(actor) if document_access.enabled() else None
+    unrestricted = document_policy.admin if document_policy else actor.is_superuser
     # The same original path appears in coverage, occurrences, integration runs
     # and the source ledger. Normalize it once per request, never cache grants
     # or permissions across requests (revocations must take effect immediately).
@@ -58,6 +60,8 @@ def ledger_rows(actor):
             user=actor, revoked_at__isnull=True).values_list(
                 'occurrence__original_path', 'occurrence__asset__sha256')
     }
+    if document_policy and not unrestricted:
+        allowed = {normalized(o.original_path, o.asset.sha256) for o in document_policy.occurrences('search')}
     if not unrestricted and not allowed:
         return []
     allowed_shas = {sha for path, sha in allowed}
@@ -83,7 +87,7 @@ def ledger_rows(actor):
     native_sources = NativeExcelSource.objects.all()
     legacy = ExcelPriceIntake.objects.all()
     if not unrestricted:
-        occurrences = occurrences.filter(sourcegrant__user=actor, sourcegrant__revoked_at__isnull=True)
+        occurrences = document_policy.occurrences('search') if document_policy else occurrences.filter(sourcegrant__user=actor, sourcegrant__revoked_at__isnull=True)
         native_sources = native_sources.filter(source_sha256__in=allowed_shas)
         legacy = legacy.filter(source_sha256__in=allowed_shas)
     for source in occurrences:

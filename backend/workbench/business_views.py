@@ -57,6 +57,10 @@ def issue_text(exc):
     return f'本次操作未完成，请核对后重试；如仍失败请联系管理员。（错误编号 {trace}）'
 
 def contract_queryset(actor):
+    from . import document_access
+    if document_access.enabled():
+        from .document_business import allowed_contracts
+        return allowed_contracts(actor)
     ids=SourceGrant.objects.filter(user=actor,revoked_at__isnull=True).values('occurrence_id')
     return ContractVersion.objects.filter(supplier_contract__supplier__in=scoped_suppliers(actor),primary_evidence__occurrence_id__in=ids).select_related('supplier_contract__supplier','primary_evidence','cluster')
 
@@ -157,7 +161,9 @@ def framework_list(request):
     hidden+=sum(1 for c in contract_list if home_data.is_simulated_contract(c))
     if not show_sim:contract_list=[c for c in contract_list if not home_data.is_simulated_contract(c)]
     for c in contract_list:c.price_status=home_data.contract_price_status(c)
-    stages={'agreements':agreement_summary(),'contracts':len(contract_list),'works':len(works),
+    from . import document_access
+    agreement_count=len(contract_list) if document_access.enabled() and not document_access.is_admin(request.user) else agreement_summary()
+    stages={'agreements':agreement_count,'contracts':len(contract_list),'works':len(works),
             'drafts':len(drafts),'approved':len(summary['rows'])}
     next_step=home_data.framework_next_step(request.user,contract_list,works,drafts)
     return render(request,'workbench/business/framework_list.html',{'contracts':contract_list,'summary':summary,'stages':stages,

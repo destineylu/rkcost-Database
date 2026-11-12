@@ -74,7 +74,10 @@ def history_messages(actor, conversation, before=None):
         turns = turns.filter(created_at__lt=before)
     turns = list(turns.order_by('-created_at')[:HISTORY_TURNS])
     messages = []
+    from backend.workbench import document_access
     for turn in reversed(turns):
+        if document_access.enabled() and not document_access.is_admin(actor) and (turn.progress or {}).get('document_rights')!=document_access.fingerprint(actor):
+            continue
         messages.append({'role': 'user', 'content': turn.question})
         cited = '；'.join(f"{r['id']} {r['item']} {r['rate']}元/{r['unit']}" for r in turn.result.get('rows', [])[:12])
         messages.append({'role': 'assistant', 'content': json.dumps({'answer': turn.answer[:3000], 'records_cited': cited}, ensure_ascii=False)})
@@ -135,7 +138,7 @@ class Progress:
 
     def __init__(self, turn):
         self.turn, self.started, self.last_partial, self.last_check = turn, time.monotonic(), 0.0, 0.0
-        self.turn.progress = {'events': [], 'partial': ''}
+        self.turn.progress = {**({'document_rights': turn.progress['document_rights']} if (turn.progress or {}).get('document_rights') else {}), 'events': [], 'partial': ''}
 
     def event(self, text):
         self.turn.progress['events'].append({'t': round(time.monotonic() - self.started, 1), 'text': text})
@@ -193,12 +196,19 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
     messages = [{'role': 'system', 'content': SYSTEM + '\n\n可用工具：\n' + tool_catalog() + f'\n\n今天是 {time.strftime("%Y-%m-%d")}。'}]
     messages += history_messages(actor, turn.conversation, before=turn.created_at)
     messages.append({'role': 'user', 'content': turn.question})
+    from backend.workbench import document_access
+    if document_access.enabled():
+        ctx['document_rights']=document_access.fingerprint(actor)
+        turn.progress={**(turn.progress or {}),'document_rights':ctx['document_rights']}
+        turn.save(update_fields=['progress'])
     progress = Progress(turn)
     progress.event('开始分析问题')
     seen_text, rows, steps, usage = [turn.question], {}, [], {}
     final = None
 
     def model(round_label):
+        if document_access.enabled() and document_access.fingerprint(actor)!=ctx['document_rights']:
+            raise ValidationError('资料授权已变化，停止查询')
         progress.event(round_label)
         kwargs = {'max_tokens': 8000}
         if stream:
@@ -277,6 +287,8 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
                 steps.append(log)
             messages.append({'role': 'user', 'content': '工具结果：' + json.dumps(results, ensure_ascii=False)})
         progress.event('核对引用和数字')
+        if document_access.enabled() and document_access.fingerprint(actor)!=ctx['document_rights']:
+            raise ValidationError('资料授权已变化，停止返回结果')
         turn.answer, turn.result = finish(final or {}, rows, seen_text, ctx)
         turn.status = 'done'
     except llm.Cancelled:

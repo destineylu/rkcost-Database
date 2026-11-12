@@ -83,11 +83,17 @@ def includes_pdf(params):
     return params.get('kind') == 'PDF' or str(params.get('include_pdf', '')).lower() in ('1', 'yes', 'true', 'on')
 
 
-def unified_queryset(params, allowed_pdf=None, source_keys=None):
+def unified_queryset(params, allowed_pdf=None, source_keys=None, actor=None, access_action=None):
     native = NativeExcelPriceCandidate.objects.exclude(technical_resolution__disposition='COST_ANALYSIS_NOT_BOQ')
     partial = NativeExcelPartialPriceEvidence.objects.all()
     old = ExcelPriceIntake.objects.all()
     pdf = MachinePriceIntake.objects.all()
+    from backend.workbench import document_access
+    if document_access.enabled():
+        from backend.workbench.document_middleware import current_actor, current_action
+        from backend.workbench.document_access import filter_price_sources
+        native, partial, old, pdf = filter_price_sources(native, partial, old, pdf,
+            actor if actor is not None else current_actor.get(), access_action or current_action.get())
     if source_keys is not None:
         native_ids=[s[7:] for s in source_keys if s.startswith('NATIVE:')]
         native=native.filter(source_id__in=native_ids);partial=partial.filter(source_id__in=native_ids)

@@ -620,6 +620,9 @@ class ExtractionSnapshot(SnapshotModel):
 
 
 def can_view_evidence(user, evidence):
+    from backend.workbench import document_access
+    if document_access.enabled():
+        return document_access.allowed(user, 'copy', evidence.occurrence)
     # Explicit per-occurrence grants; no role-only or global superuser bypass.
     return bool(user and user.is_authenticated and user.is_active and
                 SourceGrant.objects.filter(user=user, user__is_active=True, occurrence=evidence.occurrence,
@@ -1187,3 +1190,6 @@ class AssistantTurn(models.Model):
     class Meta:
         ordering = ['created_at']
         indexes = [models.Index(fields=['owner', '-created_at'])]
+
+# Scoped documents share this app and its existing migration history.
+from .document_models import DocumentAccessRule, DocumentUpload  # noqa: E402,F401

@@ -135,6 +135,11 @@ def search(request):
             narrowed['spec'] = prefer
             target_view['spec_matches'] = unified_queryset(narrowed, allowed_pdf=allowed).count()
             target_view['spec_url'] = '?' + urlencode(narrowed)
+    from . import document_access
+    if document_access.enabled() and not document_access.is_admin(request.user):
+        return render(request,'workbench/unified_prices.html',{'nav':'unified_prices','page':page,'target':target_view,
+            'stats':{},'links':0,'filters':request.GET,'quote':quote,'basis':basis,'reference_request_key':uuid.uuid4(),
+            'replace_line':request.GET.get('replace','')})
     return render(request, 'workbench/unified_prices.html', {'nav': 'unified_prices', 'page': page, 'target': target_view,
         'stats': {'native': NativeExcelPriceCandidate.objects.exclude(technical_resolution__disposition='COST_ANALYSIS_NOT_BOQ').count(),
             'partial': NativeExcelPartialPriceEvidence.objects.exclude(id__in=PriceEvidenceRelation.objects.filter(

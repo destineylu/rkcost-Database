@@ -181,6 +181,9 @@ def log(request):
     turns = AssistantTurn.objects.select_related('owner').order_by('-created_at')
     if not request.user.is_superuser:
         turns = turns.filter(owner=request.user)
+        from . import document_access
+        if document_access.enabled():
+            turns=turns.filter(progress__document_rights=document_access.fingerprint(request.user))
     selected = None
     if request.GET.get('turn'):
         selected = get_object_or_404(turns, pk=request.GET['turn'])

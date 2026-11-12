@@ -794,3 +794,69 @@ form>fieldset>label:has(>input:not([type=checkbox]):not([type=radio]),>select,>t
 .date-input{width:8.5em;display:block;margin-bottom:4px}
 .year-table td.num,.year-table th.num{white-space:nowrap}
 .year-table .extracted-col{color:var(--ink-2)}
+
+.document-protected{user-select:none;-webkit-user-select:none}.document-page{max-width:100%;height:auto;-webkit-user-drag:none}.document-protected img{pointer-events:none}@media print{.document-protected{display:none}}
+
+/* Compact personnel & document permissions center; scoped to avoid changing other forms. */
+.permission-center .page-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.permission-heading-actions{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+.permission-center .permission-panel{padding:15px 20px;margin:0 0 14px}
+.permission-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.permission-section-head h2{margin:0!important;font-size:17px}
+.permission-grid{display:grid;align-items:end;gap:10px 14px}
+.permission-grid--create{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+.permission-grid--people{grid-template-columns:minmax(260px,2fr) minmax(175px,1.2fr) auto}
+.permission-grid--edit{grid-template-columns:minmax(180px,1fr) minmax(180px,1.1fr) minmax(125px,.55fr) auto;margin-top:10px}
+.permission-grid--lookup{grid-template-columns:minmax(260px,2fr) minmax(210px,1fr) auto}
+.permission-grid--grant{grid-template-columns:repeat(4,minmax(0,1fr))}
+.permission-grid--grant-scope{grid-template-columns:minmax(145px,.65fr) minmax(165px,1fr) minmax(220px,1.5fr) minmax(220px,1.5fr)}
+.permission-grid--reason{grid-template-columns:minmax(260px,1fr) auto;margin-top:10px}
+.permission-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--ink-2)}
+.permission-field>label{display:block;margin:0;font-size:12px;font-weight:600}
+.permission-field input:not([type=checkbox]),.permission-field select{width:100%;min-width:0;max-width:none;box-sizing:border-box;margin:0;padding:8px 10px;font-size:13px}
+.permission-field select[multiple]{min-height:90px}
+.permission-field>.field-error{font-size:11px}
+.permission-inline-action{display:flex;align-items:center;gap:6px;min-height:38px}
+.permission-inline-action .button{white-space:nowrap}
+.permission-grid-message{grid-column:1/-1}
+.permission-action-pair{flex-wrap:wrap}
+.permission-note{margin:7px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.permission-technical-accounts{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--surface-3)}
+.permission-technical-accounts summary{cursor:pointer;font-size:12px;color:var(--ink-2)}
+.permission-technical-accounts ul{max-height:170px;overflow:auto;list-style:none;margin:8px 0 0;padding:0;font-size:12px;columns:2}
+.permission-technical-accounts li{padding:3px 4px;break-inside:avoid}
+.permission-checks{margin:10px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+.permission-checks legend{padding:0 5px;font-size:12px;color:var(--ink-2)}
+.permission-checks label{display:inline-flex;align-items:center;gap:4px;margin:3px 15px 3px 0;font-size:12px;white-space:nowrap}
+.permission-checks label>input{margin:0}
+.permission-center .table-scroll{margin-top:9px}
+.permission-center table{font-size:12px}
+.permission-center td,.permission-center th{padding:8px 10px}
+.permission-pagination,.permission-table-footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.account-password-panel{max-width:780px}
+.account-password-form{display:grid;gap:14px}
+.account-password-row{display:grid;grid-template-columns:125px minmax(0,1fr);gap:12px;align-items:start}
+.account-password-row>label{margin:10px 0 0;font-weight:600}
+.account-password-row input{width:100%;min-width:0;max-width:510px;box-sizing:border-box}
+.account-password-row small{display:block;margin-top:5px}
+.account-password-actions{display:flex;gap:10px;padding-left:137px}
+.account-password-panel>p{margin-top:20px}
+@media(max-width:1200px){
+  .permission-grid--create{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .permission-grid--create>.permission-inline-action{grid-column:1/-1}
+  .permission-grid--people{grid-template-columns:minmax(180px,1.4fr) minmax(150px,1fr)}
+  .permission-grid--people>.permission-inline-action{grid-column:1/-1}
+  .permission-grid--edit{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .permission-grid--edit>.permission-inline-action{grid-column:1/-1}
+  .permission-grid--grant,.permission-grid--grant-scope{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .permission-grid--create,.permission-grid--people,.permission-grid--edit,.permission-grid--lookup,
+  .permission-grid--grant,.permission-grid--grant-scope,.permission-grid--reason{grid-template-columns:1fr}
+  .permission-center .permission-panel{padding:13px}
+  .permission-technical-accounts ul{columns:1}
+  .permission-inline-action{grid-column:auto}
+  .account-password-row{grid-template-columns:1fr;gap:3px}
+  .account-password-row>label{margin:0}
+  .account-password-actions{padding-left:0}
+}

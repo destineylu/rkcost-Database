@@ -1,0 +1,1 @@
+{% extends 'workbench/base.html' %}{% block content %}<section class="panel"><h1>无法安全预览</h1><p>{{ issue }}</p><p>未返回原件。需要下载时请联系管理员单独授权。</p><a href="{% url 'workbench:document_library' %}">返回资料库</a></section>{% endblock %}

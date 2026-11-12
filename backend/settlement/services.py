@@ -51,7 +51,12 @@ def require_access(actor,contract,permission='core.view_business_settlement'):
     actor=fresh_actor(actor)
     if not actor or not actor.has_perm(permission):raise PermissionDenied('结算业务权限不足')
     if not contract.supplier_contract_id or not scoped_suppliers(actor).filter(pk=contract.supplier_contract.supplier_id).exists():raise PermissionDenied('供应商范围不允许访问该协议')
-    if not SourceGrant.objects.filter(user=actor,occurrence=contract.primary_evidence.occurrence,revoked_at__isnull=True).exists():raise PermissionDenied('缺少该合同原件明确访问授权')
+    from backend.workbench import document_access
+    if document_access.enabled():
+        from backend.workbench.document_business import require_contract
+        require_contract(actor,contract.pk)
+    elif not SourceGrant.objects.filter(user=actor,occurrence=contract.primary_evidence.occurrence,revoked_at__isnull=True).exists():
+        raise PermissionDenied('缺少该合同原件明确访问授权')
     return actor
 
 def chain_head(kind,identity):
@@ -424,6 +429,10 @@ def decide_settlement(actor,draft_id,*,action,reason,snapshot_hash,idempotency_k
 def authorized_drafts(actor):
     actor=fresh_actor(actor)
     if not actor or not actor.has_perm('core.view_business_settlement'):return SettlementDraft.objects.none()
+    from backend.workbench import document_access
+    if document_access.enabled():
+        from backend.workbench.document_business import allowed_contracts
+        return SettlementDraft.objects.filter(snapshot__schema=SETTLEMENT_SCHEMA,work_order__agreement__in=allowed_contracts(actor)).select_related('work_order__agreement__supplier_contract__supplier','rule')
     source_ids=SourceGrant.objects.filter(user=actor,revoked_at__isnull=True).values('occurrence_id')
     return SettlementDraft.objects.filter(snapshot__schema=SETTLEMENT_SCHEMA,work_order__agreement__supplier_contract__supplier__in=scoped_suppliers(actor),work_order__agreement__primary_evidence__occurrence_id__in=source_ids).select_related('work_order__agreement__supplier_contract__supplier','rule')
 

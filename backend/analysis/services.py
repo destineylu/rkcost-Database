@@ -54,7 +54,7 @@ def pool(actor,filters=None,allowed_pdf=None):
     authorize(actor);filters=filters or {}
     params={k:filters.get(k,'') for k in ('project','building','unit','stage','category','supplier','contract')}
     # SQL filtering first; the original stores and duplicate folding remain authoritative.
-    rows=[enrich(r) for r in unified_queryset(params,allowed_pdf=allowed_pdf).iterator(chunk_size=1000)]
+    rows=[enrich(r) for r in unified_queryset(params,allowed_pdf=allowed_pdf,actor=actor,access_action='ai').iterator(chunk_size=1000)]
     from backend.pricing.contract_release import confirmed_native_prices
     approved=confirmed_native_prices(actor,limit=100000,include_simulation=False)['records']
     published=[];raw_ids=set()
@@ -77,6 +77,9 @@ def pool(actor,filters=None,allowed_pdf=None):
         if params.get('unit') and row['unit_value']!=params['unit']:continue
         if params.get('stage') and params['stage'].casefold() not in row['stage'].casefold():continue
         if params.get('building') and params['building'].casefold() not in (row['building_value']+' '+row['path']).casefold():continue
+        from backend.workbench import document_access
+        if document_access.enabled() and not document_access.allowed(actor,'ai',p.primary_evidence.occurrence):
+            continue
         published.append(row);raw_ids.add(p.source_snapshot['native_id'])
     rows=[r for r in rows if r['item_id'] not in raw_ids]+published
     rows=[r for r in rows if r['rate_decimal'] is not None]
@@ -263,9 +266,12 @@ def checked_report(actor,report,allowed_pdf=None):
         if saved['kind']=='FORMAL':
             from backend.pricing.contract_release import usable_publication
             pub=PricePublication.objects.filter(pk=saved['item_id']).select_related('price').first()
+            from backend.workbench import document_access
             if not pub or not usable_publication(actor,pub) or pub.price.snapshot_sha256!=saved['fingerprint']:raise ValidationError('正式价格来源或当前授权已变化')
+            if document_access.enabled():
+                document_access.require(actor,'ai',pub.price.primary_evidence.occurrence)
             continue
-        current=unified_queryset({'kind':saved['kind'],'record':saved['item_id']},allowed_pdf=allowed_pdf).first()
+        current=unified_queryset({'kind':saved['kind'],'record':saved['item_id']},allowed_pdf=allowed_pdf,actor=actor,access_action='ai').first()
         if current is None or canonical_digest(source_identity(current))!=saved['fingerprint']:
             raise ValidationError('来源已变化或不在当前权限内，请重新生成分析成果')
     return report

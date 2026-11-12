@@ -40,6 +40,9 @@ from .unified_price_views import pdf_scope
 
 
 def require_admin(actor):
+    from . import document_access
+    if document_access.enabled():
+        return document_access.require_admin(actor)
     if not actor.is_active or not actor.is_superuser:raise PermissionDenied('需要系统超级管理员权限')
 
 

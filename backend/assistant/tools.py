@@ -83,7 +83,7 @@ def matching_prices(ctx, args, cap=3000):
     years = (text_arg(args, 'year_from', 4), text_arg(args, 'year_to', 4))
     published = published_ids()
     rows = []
-    for raw in unified_queryset(params, allowed_pdf=ctx['allowed_pdf']).iterator(chunk_size=1000):
+    for raw in unified_queryset(params, allowed_pdf=ctx['allowed_pdf'], actor=ctx['actor'], access_action='ai').iterator(chunk_size=1000):
         row = price_row(raw, published)
         if years[0] and (not row['year'] or row['year'] < years[0]):
             continue
@@ -158,7 +158,7 @@ def get_record(ctx, args):
     except ValueError:
         raise ToolError('id 应为 “类型:编号”，例如 NATIVE:xxxxxxxx-...')
     raw = unified_queryset({'kind': kind, 'record': rid, 'include_pdf': 'yes' if kind == 'PDF' else ''},
-                           allowed_pdf=ctx['allowed_pdf']).first()
+                           allowed_pdf=ctx['allowed_pdf'], actor=ctx['actor'], access_action='ai').first()
     if not raw:
         raise ToolError('记录不存在、已被折叠为重复，或当前账号无权查看')
     row = price_row(raw, published_ids())
@@ -199,9 +199,14 @@ def similar_cases(ctx, args):
 
 
 def file_rows(ctx):
+    from backend.workbench.data_progress import ledger_rows
     if ctx.get('files') is None:
         from backend.workbench.data_progress import ledger_rows
         ctx['files'] = ledger_rows(ctx['actor'])
+    from backend.workbench import document_access
+    if document_access.enabled():
+        # Recompute each time: tool context must not retain revoked file access.
+        return [r for r in ledger_rows(ctx['actor']) if document_access.occurrence_for(r['path'],r['sha256'],ctx['actor'],'ai') and document_access.occurrence_for(r['path'],r['sha256'],ctx['actor'],'copy')]
     return ctx['files']
 
 
@@ -225,7 +230,19 @@ def allowed_file(ctx, path):
     wanted = str(path).strip().casefold()
     for row in file_rows(ctx):
         if row['display_path'].casefold() == wanted or row['path'].casefold() == wanted:
+            from backend.workbench import document_access
+            if document_access.enabled():
+                occurrence = document_access.occurrence_for(row['path'], row['sha256'], ctx['actor'], 'ai')
+                if not occurrence:
+                    raise ToolError('文件不在AI授权范围内')
+                document_access.require(ctx['actor'], 'copy', occurrence)
+                from backend.workbench.document_views import source
+                ctx['last_document_occurrence'] = occurrence.pk
+                return source(occurrence)
             return Path(row['display_path'] if Path(row['display_path']).exists() else row['path'])
+    from backend.workbench import document_access
+    if document_access.enabled() and not document_access.is_admin(ctx['actor']):
+        raise ToolError('文件不在AI授权范围内')
     # Contracts uploaded through 资料中心 are not in the file ledger; they are read through their candidate.
     from backend.suppliers.models import BusinessMasterCandidate
     if ctx['actor'].has_perm('suppliers.review_business_master') or ctx['actor'].is_superuser:
@@ -302,6 +319,19 @@ def read_file(ctx, args):
     path = allowed_file(ctx, text_arg(args, 'path', 500, True))
     if not path.exists():
         raise ToolError('原件不在本机，无法读取')
+    from backend.workbench import document_access
+    if document_access.enabled():
+        candidates = [r for r in file_rows(ctx) if str(path).casefold() in (str(r['display_path']).casefold(), str(r['path']).casefold())]
+        from backend.core.models import SourceOccurrence
+        occurrence = SourceOccurrence.objects.select_related('asset').filter(pk=ctx.get('last_document_occurrence')).first()
+        if occurrence:
+            document_access.require(ctx['actor'], 'ai', occurrence)
+        if not occurrence:
+            raise ToolError('文件不在AI授权范围内')
+        document_access.require(ctx['actor'], 'copy', occurrence)
+        from backend.workbench.document_views import source
+        path = source(occurrence)
+        document_access.audit(ctx['actor'], 'ai_read', occurrence)
     suffix = path.suffix.lower()
     start = int_arg(args, 'start', 1, 1, 100000)
     try:
@@ -551,6 +581,20 @@ TOOLS = {
 
 
 def run(name, ctx, args):
+    from backend.workbench import document_access
+    if document_access.enabled():
+        if not document_access.fresh(ctx['actor']):
+            raise ToolError('账号已停用')
+        revision = document_access.fingerprint(ctx['actor'])
+        if ctx.get('document_rights') and ctx['document_rights'] != revision:
+            raise ToolError('资料授权已变化，请重新查询')
+        if not document_access.is_admin(ctx['actor']) and name in ('contracts','suppliers','supplier_projects'):
+            from backend.workbench.document_business import scoped_tool
+            document_access.audit(ctx['actor'],'ai_tool',tool=name)
+            return scoped_tool(ctx['actor'],name,args)
+        if not document_access.is_admin(ctx['actor']) and name not in ('search_prices','price_stats','get_record','similar_cases','search_files','read_file'):
+            raise ToolError('该聚合工具尚不支持限定资料范围')
+        document_access.audit(ctx['actor'],'ai_tool',tool=name)
     if name not in TOOLS:
         raise ToolError('没有这个工具：' + str(name))
     if not isinstance(args, dict):

@@ -91,7 +91,9 @@ LABELS = {key: label for key, label, *_ in MODULES}
 
 def _allowed(user, perm, staff):
     if staff and not user.is_superuser:
-        return False
+        from . import document_access
+        if not (document_access.enabled() and document_access.is_admin(user)):
+            return False
     return not perm or user.has_perm(perm)
 
 
@@ -108,11 +110,24 @@ def build(request):
     user = request.user
     if not user.is_authenticated:
         return {}
+    from . import document_access
+    if document_access.enabled() and not document_access.is_admin(user):
+        items=[{'key':'data','label':'资料检索','icon':'folder','url':reverse('workbench:document_library'),'active':request.path.startswith(('/file-library/','/contract-search/'))},
+               {'key':'upload','label':'上传与审核','icon':'upload','url':reverse('workbench:document_uploads'),'active':request.path.startswith('/data/')}]
+        if user.has_perm('core.view_nativeexcelpricecandidate'):
+            items += [{'key':'reference','label':'价格搜索','icon':'search','url':reverse('workbench:unified_prices'),'active':request.path.startswith('/prices/')},
+                      {'key':'assistant','label':'AI助手','icon':'spark','url':reverse('workbench:assistant'),'active':request.path.startswith('/assistant/')}]
+        if user.has_perm('suppliers.view_supplier'):
+            items.append({'key':'suppliers','label':'供应商与合同','icon':'building','url':reverse('workbench:supplier_dashboard'),'active':request.path.startswith('/suppliers/')})
+        if user.has_perm('core.view_business_settlement'):
+            items.append({'key':'business','label':'协议与审批','icon':'stamp','url':reverse('workbench:framework_hub'),'active':request.path.startswith(('/framework/','/business/'))})
+        items += [{'key':'quotes','label':'工程报价','icon':'calc','url':reverse('workbench:quotations'),'active':request.path.startswith('/quotations/')}]
+        return {'nav_groups':[{'title':'工作台','items':items}], 'nav_module':{'label':'资料与业务'},'nav_tabs':[]}
     path = request.path
     current = active_module(path)
     modules = {}
     for key, label, icon, name, perm, staff in MODULES:
-        if key == 'system' and not user.is_superuser:
+        if key == 'system' and not (user.is_superuser or (document_access.enabled() and document_access.is_admin(user))):
             # Non-administrators still reach the help page.
             name = 'workbench:help'
         elif not _allowed(user, perm, staff):

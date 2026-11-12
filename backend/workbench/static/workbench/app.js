@@ -93,3 +93,23 @@
     if(typeof d.showModal==='function'){try{d.showModal();}catch(e){d.setAttribute('open','');}}else{d.setAttribute('open','');}
   });
 })();
+
+for(const area of document.querySelectorAll('.document-protected')){for(const event of ['copy','cut','contextmenu','dragstart']){area.addEventListener(event,e=>e.preventDefault());}}
+
+/* Personnel editor: populate saved profile values when selecting a person.
+   This prevents a blank form from accidentally clearing an existing name or email. */
+(function(){
+  var person=document.getElementById('permission-subject');
+  if(!person)return;
+  var display=document.getElementById('permission-display-name');
+  var email=document.getElementById('permission-email');
+  var active=document.getElementById('permission-active');
+  function update(){
+    var choice=person.options[person.selectedIndex];
+    display.value=choice && choice.value ? (choice.getAttribute('data-display-name')||'') : '';
+    email.value=choice && choice.value ? (choice.getAttribute('data-email')||'') : '';
+    active.value=choice && choice.value ? (choice.getAttribute('data-active')||'yes') : 'yes';
+  }
+  person.addEventListener('change',update);
+  update();
+})();

@@ -1,0 +1,176 @@
+{% extends 'workbench/base.html' %}
+{% block title %}用户与资料权限{% endblock %}
+{% block breadcrumb %}用户与权限{% endblock %}
+{% block content %}
+<div class="permission-center">
+  <div class="page-heading">
+    <div><h1>用户与资料权限</h1><p>管理员分配角色和资料范围。默认拒绝、禁止优先；RK 和当前管理员保持受保护。</p></div>
+    <div class="permission-heading-actions">
+      <a href="{% url 'workbench:integration_users' %}?legacy=1">原业务角色与供应商范围</a>
+      <a href="{% url 'workbench:integration_audit' %}">权限与访问日志</a>
+    </div>
+  </div>
+  {% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
+
+  <section class="panel permission-panel">
+    <div class="permission-section-head"><h2>创建用户</h2><span class="muted small">设定初始密码，员工登录后可自行修改</span></div>
+    <form method="post" class="permission-grid permission-grid--create">
+      {% csrf_token %}<input type="hidden" name="action" value="create">
+      <div class="permission-field">
+        <label for="{{ form.username.id_for_label }}">登录名</label>
+        {{ form.username }}
+        {% for error in form.username.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+      <div class="permission-field">
+        <label for="{{ form.password1.id_for_label }}">初始密码</label>
+        {{ form.password1 }}
+        {% for error in form.password1.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+      <div class="permission-field">
+        <label for="{{ form.password2.id_for_label }}">确认密码</label>
+        {{ form.password2 }}
+        {% for error in form.password2.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+      <div class="permission-inline-action"><button class="button primary" type="submit">创建</button></div>
+      {% if form.non_field_errors %}<div class="permission-grid-message field-error">{{ form.non_field_errors }}</div>{% endif %}
+    </form>
+    <p class="permission-note">密码至少 8 位，不可为常见密码或纯数字。新账号不自动获得任何资料权限。</p>
+  </section>
+
+  <section class="panel permission-panel">
+    <div class="permission-section-head">
+      <h2>人员与角色</h2>
+      <span class="muted small">先选择人员，再分配角色和设置访问范围</span>
+    </div>
+    <form method="post" class="permission-people-form">
+      {% csrf_token %}
+      <div class="permission-grid permission-grid--people">
+        <div class="permission-field permission-field--wide">
+          <label for="permission-subject">用户</label>
+          <select name="user_id" id="permission-subject" required>
+            <option value="">请选择需要管理的人员</option>
+            {% for u in users %}
+              <option value="{{ u.pk }}" data-display-name="{{ u.first_name }}" data-email="{{ u.email }}" data-active="{% if u.is_active %}yes{% else %}no{% endif %}">{{ u.username }}{% if u.first_name %}（{{ u.first_name }}）{% endif %} · {% if u.is_active %}启用{% else %}停用{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="permission-field">
+          <label for="permission-role">角色</label>
+          <select name="role" id="permission-role">{% for key,role in roles %}<option value="{{ key }}">{{ role.0 }}</option>{% endfor %}<option value="system_admin">系统管理员（受限分配）</option></select>
+        </div>
+        <div class="permission-inline-action permission-action-pair">
+          <button class="button" type="submit" name="action" value="role">分配角色</button>
+          <button class="button" type="submit" name="action" value="role_remove">撤销角色</button>
+        </div>
+      </div>
+      <div class="permission-grid permission-grid--edit">
+        <div class="permission-field">
+          <label for="permission-display-name">显示名</label>
+          <input id="permission-display-name" name="display_name" maxlength="150" autocomplete="off">
+        </div>
+        <div class="permission-field">
+          <label for="permission-email">邮箱</label>
+          <input id="permission-email" name="email" type="email" maxlength="254" autocomplete="off">
+        </div>
+        <div class="permission-field permission-field--short">
+          <label for="permission-active">账号状态</label>
+          <select id="permission-active" name="active"><option value="yes">启用</option><option value="no">停用</option></select>
+        </div>
+        <div class="permission-inline-action"><button class="button primary" type="submit" name="action" value="edit">保存人员资料</button></div>
+      </div>
+    </form>
+    <p class="permission-note">角色仅提供操作模板，还需单独指定项目、目录或文件。保存人员资料不会自动重置密码。</p>
+    <details class="permission-technical-accounts">
+      <summary>系统及测试账号（{{ technical_users|length }} 个，默认不参与人员授权）</summary>
+      <p class="small muted">这些账号来自历史自动化、模拟和权限验收；仅隐藏于日常人员选择，不停用、不删除、不改变历史授权。</p>
+      <ul>{% for u in technical_users %}<li>{{ u.username }} · {% if u.is_active %}启用{% else %}停用{% endif %}</li>{% empty %}<li>当前没有识别出的系统或测试账号</li>{% endfor %}</ul>
+    </details>
+  </section>
+
+  <section class="panel permission-panel">
+    <div class="permission-section-head"><h2>查找文件与查看最终有效权限</h2></div>
+    <form method="get" class="permission-grid permission-grid--lookup">
+      <div class="permission-field">
+        <label for="permission-file-query">文件名 / 目录</label>
+        <input id="permission-file-query" name="q" value="{{ q }}" placeholder="搜索文件或目录">
+      </div>
+      <div class="permission-field">
+        <label for="permission-lookup-user">查看人员</label>
+        <select id="permission-lookup-user" name="user"><option value="">请选择用户</option>{% for u in inspection_users %}<option value="{{ u.pk }}"{% if effective_user.pk == u.pk %} selected{% endif %}>{{ u.username }}</option>{% endfor %}</select>
+      </div>
+      <div class="permission-inline-action"><button class="button" type="submit">查看</button></div>
+    </form>
+    <p class="permission-note">禁止规则优先于任何普通允许；已有 SourceGrant 仅兼容检索、预览和复制，不包括下载。</p>
+    <div class="table-scroll"><table><thead><tr><th>文件</th><th>文件 ID</th><th>{{ effective_user.username|default:'所选用户' }} 的有效权限</th></tr></thead>
+      <tbody>{% for o in page %}<tr><td>{{ o.original_path }}</td><td>{{ o.pk }}</td><td>{{ o.effective|join:'、'|default:'未授权' }}</td></tr>{% empty %}<tr><td colspan="3">未找到相关文件</td></tr>{% endfor %}</tbody></table></div>
+    <div class="permission-pagination">{% if page.has_previous %}<a href="?q={{ q|urlencode }}&user={{ effective_user.pk|default:'' }}&page={{ page.previous_page_number }}">上一页</a>{% endif %}{% if page.has_next %}<a href="?q={{ q|urlencode }}&user={{ effective_user.pk|default:'' }}&page={{ page.next_page_number }}">下一页</a>{% endif %}</div>
+  </section>
+
+  <section class="panel permission-panel">
+    <div class="permission-section-head"><h2>批量授权与禁止例外</h2><span class="muted small">对人员或资料角色授权；一条禁止规则优先于允许规则</span></div>
+    <form method="post" class="permission-grant-form">
+      {% csrf_token %}<input type="hidden" name="action" value="grant">
+      <div class="permission-grid permission-grid--grant">
+        <div class="permission-field">
+          <label for="permission-subjects">人员（多选）</label>
+          <select id="permission-subjects" name="subjects" multiple size="4" aria-describedby="permission-subject-help">{% for u in users %}<option value="{{ u.pk }}">{{ u.username }}</option>{% endfor %}</select>
+          <small id="permission-subject-help" class="muted">最多 100 人；如果选择角色，请不要选择人员。</small>
+        </div>
+        <div class="permission-field">
+          <label for="permission-grant-group">或按角色</label>
+          <select id="permission-grant-group" name="group_id"><option value="">按选定人员</option>{% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="permission-field">
+          <label for="permission-effect">授权类型</label>
+          <select id="permission-effect" name="effect"><option value="allow">允许</option><option value="deny">禁止（优先）</option></select>
+        </div>
+        <div class="permission-field">
+          <label for="permission-template">操作模板</label>
+          <select id="permission-template" name="template"><option value="">自定义勾选</option>{% for key,role in roles %}
+<option value="{{ key }}">{{ role.0 }}：{{ role.1|join:' / ' }}</option>{% endfor %}</select>
+        </div>
+      </div>
+      <fieldset class="permission-checks"><legend>自定义操作（选择模板时以模板为准）</legend>
+        {% for key,label in actions %}<label><input type="checkbox" name="actions" value="{{ key }}"> {{ label }}</label>{% endfor %}
+      </fieldset>
+      <div class="permission-grid permission-grid--grant-scope">
+        <div class="permission-field">
+          <label for="permission-scope">范围类型</label>
+          <select name="scope" id="permission-scope"><option value="project">项目</option><option value="folder">目录（含下级）</option><option value="file">具体文件</option></select>
+        </div>
+        <div class="permission-field">
+          <label for="permission-project">项目</label>
+          <select name="project_id" id="permission-project">{% for c in projects %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="permission-field">
+          <label for="permission-folder">目录路径</label>
+          <input id="permission-folder" name="folder" placeholder="选择目录范围时填写完整路径">
+        </div>
+        <div class="permission-field">
+          <label for="permission-occurrence">具体文件</label>
+          <select name="occurrence_id" id="permission-occurrence">{% for o in page %}<option value="{{ o.pk }}">{{ o.original_path }}</option>{% endfor %}</select>
+        </div>
+      </div>
+      <div class="permission-grid permission-grid--reason">
+        <div class="permission-field">
+          <label for="permission-reason">授权理由</label>
+          <input id="permission-reason" name="reason" maxlength="300" required placeholder="记录授权依据">
+        </div>
+        <div class="permission-inline-action"><button class="button primary" type="submit">保存范围权限</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel permission-panel">
+    <div class="permission-section-head"><h2>现行权限规则 · 批量撤销</h2></div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke">
+      <div class="table-scroll"><table><thead><tr><th>选择</th><th>人员 / 角色</th><th>允许 / 禁止</th><th>范围与操作</th><th>理由</th></tr></thead>
+        <tbody>{% for r in rules %}<tr><td><input type="checkbox" name="rules" value="{{ r.pk }}"></td><td>{{ r.user.username }}{{ r.group.name }}</td><td>{{ r.get_effect_display }}</td><td>{{ r.cluster.name }}{{ r.folder }}{{ r.occurrence.original_path }} · {{ r.action_labels|join:' / ' }}</td><td>{{ r.reason }}</td></tr>{% empty %}<tr><td colspan="5">尚无规则</td></tr>{% endfor %}</tbody></table></div>
+      <div class="permission-table-footer"><button class="button" type="submit">撤销勾选规则</button><span class="small muted">操作保留审计历史 · 第 {{ rules.number }}/{{ rules.paginator.num_pages }} 页</span>
+        {% if rules.has_previous %}<a href="?rule_page={{ rules.previous_page_number }}&user={{ effective_user.pk|default:'' }}">上一页</a>{% endif %}
+        {% if rules.has_next %}<a href="?rule_page={{ rules.next_page_number }}&user={{ effective_user.pk|default:'' }}">下一页</a>{% endif %}
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
