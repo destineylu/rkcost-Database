@@ -199,15 +199,25 @@ def similar_cases(ctx, args):
 
 
 def file_rows(ctx):
-    from backend.workbench.data_progress import ledger_rows
-    if ctx.get('files') is None:
-        from backend.workbench.data_progress import ledger_rows
-        ctx['files'] = ledger_rows(ctx['actor'])
     from backend.workbench import document_access
+    from backend.workbench.data_progress import ledger_rows
     if document_access.enabled():
         # Recompute each time: tool context must not retain revoked file access.
-        return [r for r in ledger_rows(ctx['actor']) if document_access.occurrence_for(r['path'],r['sha256'],ctx['actor'],'ai') and document_access.occurrence_for(r['path'],r['sha256'],ctx['actor'],'copy')]
+        return ai_rows(ctx['actor'], ledger_rows(ctx['actor']))
+    if ctx.get('files') is None:
+        ctx['files'] = ledger_rows(ctx['actor'])
     return ctx['files']
+
+
+def ai_rows(actor, rows):
+    """Ledger rows backed by a registered file the actor may give to the AI: same path and hash,
+    with both the ai and copy actions. One policy snapshot for all rows (checking each row on its
+    own built two snapshots per row: about 6 seconds per tool call on the full ledger)."""
+    from backend.workbench import document_access
+    policy = document_access.Policy(actor)
+    pairs = {(document_access.canonical_path(o.original_path), o.asset.sha256) for o in policy.occurrences('ai')
+             if policy.allows('copy', o)}
+    return [r for r in rows if (document_access.canonical_path(r['path']), r.get('sha256')) in pairs]
 
 
 def search_files(ctx, args):
@@ -226,8 +236,46 @@ def search_files(ctx, args):
     return {'total': len(hits), 'files': hits[:int_arg(args, 'limit', 30, 1, 60)]}
 
 
+KIND_SUFFIXES = {'excel': ('.xls', '.xlsx', '.xlsm'), 'word': ('.doc', '.docx'), 'pdf': ('.pdf',)}
+
+
+def search_documents(ctx, args):
+    """Clauses and passages inside the originals the user may see (passage index, no OCR)."""
+    from . import passages
+    q = text_arg(args, 'q', 150, True)
+    # Passage text goes to the model: the same files read_file accepts (with document permissions,
+    # registered files with both the AI and text actions), so every hit can be read further.
+    allowed = passages.allowed_paths(file_rows(ctx))
+    if not passages.index_path().exists():
+        raise ToolError('原件全文索引尚未建立，请改用 search_files 按文件名查找')
+    limit = int_arg(args, 'limit', 8, 1, 20)
+    suffixes = KIND_SUFFIXES.get(text_arg(args, 'kind', 10))
+    hits, info = passages.search(q, allowed, suffixes=suffixes, limit=limit)
+    mode = 'all'
+    if not hits:
+        hits, info = passages.search(q, allowed, suffixes=suffixes, limit=limit, any_term=True)
+        mode = 'any'
+    output = []
+    for hit in hits:
+        read = {'path': hit['path'], 'start': hit['start']}
+        if hit['sheet']:
+            read['sheet'] = hit['sheet']
+        item = {'path': hit['path'], 'location': hit['loc'], 'text': hit['text'][:700], 'read_file_args': read}
+        if hit['name_only']:
+            item['matched_by'] = '文件名或文件夹名'
+        if hit['same_text_count']:
+            item['same_text_in_other_files'] = {'count': hit['same_text_count'], 'examples': hit['same_text_paths']}
+        output.append(item)
+    return {'matched_passages': info['matched_passages'],
+            'match': '全部词命中' if mode == 'all' else '没有同时命中全部词的段落，以下为命中部分词的段落',
+            'passages': output,
+            'note': '段落来自原件文字（Word、Excel、PDF 文字层，扫描页没有文字）；引用时写出 path 与位置，需要上下文用 read_file_args 继续读'}
+
+
 def allowed_file(ctx, path):
-    wanted = str(path).strip().casefold()
+    # Models sometimes copy a JSON-escaped path ("D:\\\\程序\\\\…"); a Windows path never holds two
+    # separators in a row, so repeated ones are collapsed before the ledger lookup.
+    wanted = re.sub(r'[\\/]{2,}', lambda m: '\\', str(path).strip()).casefold()
     for row in file_rows(ctx):
         if row['display_path'].casefold() == wanted or row['path'].casefold() == wanted:
             from backend.workbench import document_access
@@ -270,7 +318,23 @@ def doc_text(path):
     # Old binary Word: the UTF-16 text runs, enough to read clauses; never treated as verified fields.
     data = path.read_bytes()[:8 * 1024 * 1024].decode('utf-16le', errors='ignore')
     runs = re.findall(r'[一-鿿A-Za-z0-9，。；：、（）()《》\-—.,:;%/ ]{6,}', data)
-    return '\n'.join(runs)
+    return '\n'.join(run for run in runs if readable_run(run))
+
+
+def readable_run(run):
+    """Binary data decoded as UTF-16 reads as rare characters (戼区畯捲獥…); real Chinese text is
+    almost all common characters (GB2312 level 1). Measured on 60 contract .doc files: text runs
+    score 0.9 or more, binary runs 0.0-0.7."""
+    cjk = [c for c in run if '一' <= c <= '鿿']
+    if len(cjk) < 3:
+        return True
+    common = 0
+    for char in cjk:
+        try:
+            common += 0xB0 <= char.encode('gb2312')[0] <= 0xD7
+        except UnicodeEncodeError:
+            pass
+    return common / len(cjk) >= 0.8
 
 
 def sheet_text(path, sheet, start, count):
@@ -568,6 +632,7 @@ TOOLS = {
     'get_record': (get_record, '一条价格记录的完整信息：原表列、同表上下相邻行、原件位置。参数：id（如 NATIVE:uuid）。'),
     'similar_cases': (similar_cases, '用工程需求描述找相似历史案例（本地语义模型，跨全部价格资料，按工序分组）。参数：description 必填，limit。'),
     'search_files': (search_files, '在资料台账中按文件名/路径找原件（合同、报价、结算、图纸等）。参数：q 必填，kind=excel|word|pdf，limit。'),
+    'search_documents': (search_documents, '在原件正文中全文检索条款和段落（合同条款、付款方式、质保、工艺做法、报价说明、清单行等），不必知道文件名。参数：q 必填（空格分隔多个词须同时命中，可加项目或供应商名缩小范围），kind=excel|word|pdf，limit≤20。返回段落原文、文件路径、位置（页、工作表行、字符位置）和继续阅读用的 read_file_args。'),
     'read_file': (read_file, '读取原件文字：Word 全文、Excel 指定工作表的行、PDF 文字层（不做 OCR）。参数：path 必填（search_files 返回的完整路径），Excel 用 sheet、start（起始行）、rows；PDF 用 start（起始页）、pages；Word 用 start（起始字符）。'),
     'contracts': (contracts, '查合同：合同台账、框架协议版本及单价状态、从合同文件识别出的合同线索（供应商、编号、金额、日期候选）。参数：q 必填（编号、名称、供应商或项目）。'),
     'suppliers': (suppliers, '查供应商：已核实合同及按年金额、从合同资料归集的历史合同（项目、日期、金额候选、原件文件夹、历史报价）、页面链接。参数：q 必填（供应商名称或其中一段），year_from 可选（如近三年填 今年-2）。'),
@@ -592,7 +657,7 @@ def run(name, ctx, args):
             from backend.workbench.document_business import scoped_tool
             document_access.audit(ctx['actor'],'ai_tool',tool=name)
             return scoped_tool(ctx['actor'],name,args)
-        if not document_access.is_admin(ctx['actor']) and name not in ('search_prices','price_stats','get_record','similar_cases','search_files','read_file'):
+        if not document_access.is_admin(ctx['actor']) and name not in ('search_prices','price_stats','get_record','similar_cases','search_files','search_documents','read_file'):
             raise ToolError('该聚合工具尚不支持限定资料范围')
         document_access.audit(ctx['actor'],'ai_tool',tool=name)
     if name not in TOOLS:

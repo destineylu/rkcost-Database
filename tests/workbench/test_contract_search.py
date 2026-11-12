@@ -264,3 +264,40 @@ class ContractSearchTests(TestCase):
     def test_login_required(self):
         self.client.logout()
         self.assertEqual(self.client.get('/contract-search/').status_code, 302)
+
+    def test_text_inside_documents_is_found_only_in_granted_files(self):
+        from backend.assistant import passages
+        from tests.workbench.test_passages import write_docx
+        directory = self.root / 'data-completion'
+        directory.mkdir(exist_ok=True)
+        records = []
+        for name, clause in (('A座施工合同.docx', 'A座质保金为结算价的3%。'), ('B座施工合同.docx', 'B座质保金为结算价的5%。')):
+            source = self.root / name
+            write_docx(source, ['第一条 工程概况。', clause])
+            records.append(dict(path=str(source), suffix='.docx', sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                                registry_present=True, technical_status='SUPPORTING_ATTACHMENT_REGISTERED_NOT_PRICE_APPROVED'))
+        (directory / 'main-coverage.json').write_text(json.dumps(records, ensure_ascii=False), encoding='utf8')
+        with override_settings(PASSAGE_INDEX_DIR=self.root / 'passage-index'):
+            # Before the index exists the page is the plain name search.
+            self.assertIsNone(self.client.get('/contract-search/', {'q': '质保金'}).context['content'])
+            passages.build(ledger_rows(self.actor))
+            response = self.client.get('/contract-search/', {'q': '质保金'})
+            self.assertEqual(response.context['page'].paginator.count, 0)  # no file is named 质保金
+            self.assertEqual(len(response.context['content']['hits']), 2)
+            self.assertContains(response, '正文命中')
+            self.assertContains(response, '结算价的5%')
+
+            reader = get_user_model().objects.create_user('clause_reader')
+            reader.user_permissions.add(*Permission.objects.filter(content_type__app_label='core', codename__in=[
+                'view_nativeexcelpricecandidate', 'view_nativeexcelpartialpriceevidence', 'view_excelpriceintake', 'view_machinepriceintake']))
+            asset = SourceAsset.objects.create(sha256=records[0]['sha256'], size_bytes=1, extension='.docx')
+            occurrence = SourceOccurrence.objects.create(asset=asset, registry_namespace='clause-test', registry_id='a',
+                                                         original_path=records[0]['path'])
+            grant = SourceGrant.objects.create(user=reader, occurrence=occurrence)
+            self.client.force_login(reader)
+            response = self.client.get('/contract-search/', {'q': '质保金'})
+            self.assertEqual([h['file_name'] for h in response.context['content']['hits']], ['A座施工合同.docx'])
+            self.assertNotContains(response, '结算价的5%')
+            grant.revoked_at = timezone.now()
+            grant.save()
+            self.assertEqual(self.client.get('/contract-search/', {'q': '质保金'}).context['content']['hits'], [])

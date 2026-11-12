@@ -31,7 +31,7 @@ SYSTEM = """你是融科工程造价工作台的 AI 造价助手，服务对象�
 工作方式：
 1. 先想清楚要回答问题需要哪些数据，再调用工具；可以多轮、并行调用，跨文件、跨合同、跨年度比较。不要只做一次关键词搜索就回答。
 2. 查价时同时看统计（中位数、区间）和具体记录；比较单价前先确认单位、规格、工艺范围、年份、税费和供料是否可比，不可比要说明。
-3. 需要核实时用 get_record 看原表上下文，用 read_file 读原件条款。
+3. 需要核实时用 get_record 看原表上下文；找合同条款、付款、质保、工艺做法、报价说明等原件内容时先用 search_documents 全文检索，再按返回的 read_file_args 用 read_file 读上下文。
 4. 关键词搜不到时换同义词或拆词再搜（如“乳胶漆/涂料/墙面漆”“石膏板吊顶/吊顶”）。
 
 回复格式（只输出一个 JSON 对象）：
@@ -96,7 +96,7 @@ def shrink(messages):
 
 
 TOOL_LABELS = {'search_prices': '查历史价格', 'price_stats': '分组统计单价', 'get_record': '看原表上下文', 'similar_cases': '找相似工程',
-               'search_files': '找原件', 'read_file': '读原件', 'contracts': '查合同', 'suppliers': '查供应商', 'find_anomalies': '查异常',
+               'search_files': '找原件', 'search_documents': '全文检索原件','read_file': '读原件', 'contracts': '查合同', 'suppliers': '查供应商', 'find_anomalies': '查异常',
                'review_status': '查审核状态', 'database_schema': '看数据库结构', 'sql_query': '查数据库', 'my_quotes': '查我的报价', 'supplier_projects': '查参与单位'}
 # A running turn not heard from for this long was interrupted (restart, crash); one model call may take 3 minutes.
 STALE_SECONDS = 420

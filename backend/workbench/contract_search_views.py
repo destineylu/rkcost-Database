@@ -262,6 +262,7 @@ def index(request):
         rows.extend(unregistered_files(rows).values())
     counts = Counter(category(r["suffix"]) for r in rows)
     scoped_total = len(rows)
+    content = content_hits(request.user, rows, q, kind) if q and not request.GET.get("folder") and request.GET.get("export") != "xlsx" else None
 
     folder_id = request.GET.get("folder", "")
     directories = searchable_directories(request.user, rows,
@@ -315,7 +316,34 @@ def index(request):
         "folder_next_url": folder_page_url(folder_page.next_page_number()) if folder_page.has_next() else None,
         "selected_folder": selected_folder,
         "can_open_folders": request.user.is_superuser,
+        "content": content,
     })
+
+
+def content_hits(user, rows, q, kind):
+    """Passages inside the originals this account may see (the assistant's full-text index).
+
+    None when the index has not been built, so the page simply shows name search as before.
+    With document permissions a passage is document text, so the text (copy) action is required;
+    the 文件库 page (document_views.content_hits) applies the same rule for scoped accounts.
+    """
+    from backend.assistant import passages
+    if not passages.index_path().exists():
+        return None
+    by_sha = {}
+    for row in rows:
+        if row.get("sha256") and row.get("file_key") and row.get("registration_basis") != "unregistered":
+            by_sha.setdefault(row["sha256"], row)
+    allowed = passages.permitted_paths(user, list(by_sha.values()), ("copy",))
+    suffixes = tuple(EXTENSIONS[kind]) if kind in EXTENSIONS else None
+    hits, info = passages.search(q, allowed, suffixes=suffixes, limit=12)
+    for hit in hits:
+        row = by_sha[hit["sha"]]
+        hit.update(file_key=row["file_key"], file_name=Path(hit["path"]).name, folder=str(Path(hit["path"]).parent))
+    from . import document_access
+    if document_access.enabled():
+        document_access.audit(user, "text_search", q=q, passages=len(hits))
+    return {"hits": hits, "matched": info["matched_passages"]}
 
 
 def native_open(path, sha, *, directory=False):

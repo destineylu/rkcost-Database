@@ -104,7 +104,9 @@ def verify():
     from PIL import Image
     data=json.loads(FIXTURE.read_text(encoding='utf-8'))
     results=[]
-    base='http://127.0.0.1:8899'
+    # Another private port can be accepted the same way (the database is always this worktree's copy).
+    base=os.environ.get('PERMISSIONS_PREVIEW_URL','http://127.0.0.1:8899').rstrip('/')
+    assert re.fullmatch(r'http://(127\.0\.0\.1|localhost):\d+',base),base
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,req,fp,code,msg,headers,newurl):
             return None
@@ -158,6 +160,27 @@ def verify():
             (OUT/'acceptance-watermarked-preview.png').write_bytes(png)
         with Image.open(io.BytesIO(png)) as image:
             check('预览图片可解码 '+Path(item['name']).suffix,image.width>0 and image.height>0)
+    # Full-text passages: text needs the copy action; the AI tool needs ai and copy (backend/assistant/passages.py).
+    from backend.assistant import passages,tools
+    if passages.index_path().exists():
+        phrase='仅供权限验收'
+        own,other='合成合同A '+data['run'],'合成合同B '+data['run']
+        query='/file-library/?q='+urllib.parse.quote(phrase)
+        status,body,_=req(reader,query)
+        text=body.decode()
+        check('全文检索：普通查阅人员看到本项目正文',status==200 and '正文命中' in text and own in text and other not in text)
+        status,body,_=req(restricted,query)
+        check('全文检索：受限查阅人员看不到正文',status==200 and own not in body.decode() and other not in body.decode())
+        status,body,_=req(outsider,query)
+        check('全文检索：未授权账号没有任何命中',status==200 and own not in body.decode() and other not in body.decode())
+        status,body,_=req(reader,'/contract-search/?q='+urllib.parse.quote(phrase))
+        check('全文检索：普通账号旧检索入口同样按授权',status==200 and own in body.decode() and other not in body.decode())
+        users=get_user_model().objects
+        ai=lambda role:tools.run('search_documents',{'actor':users.get(pk=data['users'][role]['id']),'allowed_pdf':[],'records':set(),
+            'files_read':set(),'files':None,'can_sql':False},{'q':phrase})['passages']
+        found=ai('downloader')
+        check('全文检索：AI 仅返回授权项目段落',any(own in p['text'] for p in found) and not any(other in p['text'] for p in found))
+        check('全文检索：无AI授权的人员AI得不到段落',ai('reader')==[])
     downloader,_=session('downloader')
     code,body,_=req(downloader,file_path(a,'download'))
     check('下载人员获得哈希匹配原件',code==200 and hashlib.sha256(body).hexdigest()==a['sha'])
@@ -203,6 +226,9 @@ def verify():
     admin,_=session('admin')
     code,body,_=req(admin,'/system/users/')
     check('管理员图形权限中心可用',code==200 and '批量设置授权'.encode() in body)
+    if passages.index_path().exists():
+        status,page,_=req(admin,'/contract-search/?q='+urllib.parse.quote(phrase))
+        check('全文检索：管理员可检索全部项目正文',status==200 and own in page.decode() and other in page.decode())
     csrf=re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"',body.decode()).group(1)
     code,preview,_=req(reader,file_path(a,'preview'))
     old_image=html.unescape(re.search(r'src="([^"]+/image/[^"]*)"',preview.decode()).group(1))

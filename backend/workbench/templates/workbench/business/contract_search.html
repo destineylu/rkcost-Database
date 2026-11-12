@@ -12,7 +12,7 @@
 <section class="panel contract-finder">
   <form method="get" class="filters contract-finder-form" role="search">
     <label class="search-field">项目 / 合同编号 / 文件夹 / 文件名
-      <input type="search" name="q" value="{{ q }}" placeholder="例如：卫生间、A座装修改造、结算" maxlength="150">
+      <input type="search" name="q" value="{{ q }}" placeholder="例如：卫生间、A座装修改造、结算；也可搜正文：质保金、履约保函" maxlength="150">
     </label>
     <label>文件类型
       <select name="kind">
@@ -78,6 +78,38 @@
     {% endif %}
     {% else %}
     <p class="small muted">没有匹配名称的文件夹，下方仍可按单个文件或所在目录搜索。</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if content %}
+  <div class="contract-folder-section">
+    <div class="result-head">
+      <strong>正文命中 · {{ content.matched }} 段</strong>
+      <span class="small muted">在 Word、Excel 和 PDF 文字层中查找；扫描件没有文字不在其中。相同条款只显示一次</span>
+    </div>
+    {% if content.hits %}
+    <div class="contract-folder-list">
+      {% for hit in content.hits %}
+      <div class="contract-folder-entry">
+        <div class="contract-folder-info">
+          <strong class="wrap-any">{{ hit.file_name }} · {{ hit.loc }}</strong>
+          <p class="small">{{ hit.snippet }}</p>
+          <small class="wrap-any muted" title="{{ hit.path }}">{{ hit.folder }}</small>
+          {% if hit.name_only %}<small class="muted">按文件名或文件夹名命中，正文未出现检索词</small>{% endif %}
+          {% if hit.same_text_count %}<small class="muted">另有 {{ hit.same_text_count }} 份文件含相同条款</small>{% endif %}
+        </div>
+        <div class="actions">
+          <form method="post" action="{% url 'workbench:contract_file_open' hit.file_key %}" class="contract-file-open">
+            {% csrf_token %}
+            <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
+            <button type="submit" class="button primary compact">本机打开原件</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="small muted">正文中没有同时包含这些词的段落。</p>
     {% endif %}
   </div>
   {% endif %}
