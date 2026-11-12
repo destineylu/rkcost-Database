@@ -12,8 +12,10 @@ PURPOSES = {
     'suppliers': '供应商',
 }
 PURPOSE_PATTERNS = (
-    ('documents', re.compile(r'合同|原件|文档|资料|条款|质保|保函|付款方式|文件|保修|协议')),
+    # A question about a supplier's contracts is supplier work, not a
+    # generic document search just because it contains the word "合同".
     ('suppliers', re.compile(r'供应商|承包商|入围|资质|采购单位|供货单位|合作单位')),
+    ('documents', re.compile(r'合同|原件|文档|资料|条款|质保|保函|付款方式|文件|保修|协议')),
     ('prices', re.compile(r'单价|报价|预算|结算|工程量|价格|清单|造价|成本|材料价|工料')),
 )
 
@@ -26,6 +28,13 @@ def select(config, question, choice='auto'):
     """
     from django.core.exceptions import ValidationError
 
+    # Older integrations and test harnesses can supply a single valid
+    # model connection. Keep that established API working, without
+    # constructing any new provider or permitting an unknown manual id.
+    if not config.get('connections'):
+        if choice not in ('auto', 'default', ''):
+            raise ValidationError('所选模型已停用或被管理员删除')
+        return dict(config), '默认模型（单连接兼容）'
     connections = list(config['connections'])
     chosen = None
     reason = '默认模型'

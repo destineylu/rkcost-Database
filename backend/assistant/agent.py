@@ -199,7 +199,15 @@ def run(turn, *, allowed_pdf=None, call=None, stream=True):
     from . import routing, memory, workflows
     settings_ = assistant_config.current()
     actor = turn.owner
-    settings_, route_reason = routing.select(settings_, turn.question, (turn.progress or {}).get('model_choice', 'auto'))
+    try:
+        settings_, route_reason = routing.select(
+            settings_, turn.question, (turn.progress or {}).get('model_choice', 'auto'))
+    except ValidationError as exc:
+        # The administrator may disable a manually selected model between
+        # creating a turn and executing it; never leave that turn running.
+        turn.status, turn.error = 'failed', '；'.join(exc.messages)
+        turn.save(update_fields=['status', 'error', 'updated_at'])
+        return turn
     desensitize = settings_['assistant_data_scope'] == 'desensitized'
     ctx = {'actor': actor, 'allowed_pdf': allowed_pdf or [], 'records': set(), 'files_read': set(), 'files': None,
            # A supplier-limited account must not reach other suppliers' contracts through raw SQL.

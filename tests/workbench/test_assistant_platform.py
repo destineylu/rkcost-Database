@@ -33,6 +33,7 @@ class ModelRouteTests(SimpleTestCase):
 
     def test_auto_routing_uses_only_admin_enabled_connections(self):
         for question, expected in [('合同质保期怎样计算？', 'doc'), ('供应商的历史项目', 'vendor'),
+                                   ('供应商已经签了哪些合同？', 'vendor'),
                                    ('石膏板吊顶历史单价', 'price'), ('你好', 'base')]:
             chosen, reason = routing.select(self.settings, question)
             self.assertEqual(chosen['connections'][0]['id'], expected)
@@ -41,6 +42,14 @@ class ModelRouteTests(SimpleTestCase):
         self.assertEqual(routing.select(self.settings, '合同质保期', 'default')[0]['connections'][0]['id'], 'base')
         self.settings['assistant_routing_enabled'] = False
         self.assertEqual(routing.select(self.settings, '合同质保期')[0]['connections'][0]['id'], 'base')
+
+    def test_legacy_single_connection_remains_compatible(self):
+        old = {'endpoint': 'https://legacy.example/v1', 'model': 'old-v1', 'ai_key_env': 'OLD_KEY'}
+        selected, explanation = routing.select(old, '合同质保期', 'auto')
+        self.assertEqual(selected, old)
+        self.assertIn('默认模型', explanation)
+        with self.assertRaises(ValidationError):
+            routing.select(old, '合同', 'unknown-connection')
 
     def test_manual_choice_requires_active_connection_and_keeps_fallback(self):
         chosen, reason = routing.select(self.settings, '你好', 'vendor')
@@ -193,6 +202,24 @@ class AssistantPlatformTests(TestCase):
         self.assertContains(response, '\u4e1a\u52a1\u6d41\u7a0b')
         response = self.client.get('/system/settings/')
         self.assertContains(response, '\u6309\u4e1a\u52a1\u7c7b\u578b\u81ea\u52a8\u9009\u62e9')
+
+    def test_disabled_model_between_start_and_execution_finishes_the_turn(self):
+        models = [
+            {'id': 'a', 'label': 'main', 'endpoint': 'https://a.invalid/v1',
+             'model': 'm-a', 'key_env': 'A_KEY', 'enabled': True},
+            {'id': 'b', 'label': 'manual', 'endpoint': 'https://b.invalid/v1',
+             'model': 'm-b', 'key_env': 'B_KEY', 'enabled': True},
+        ]
+        configuration = SystemConfiguration.objects.create(
+            key='workbench', values={'ai_active': 'a', 'ai_models': models})
+        turn = agent.start(self.actor, '合同质保期', model_choice='b')
+        models[1]['enabled'] = False
+        configuration.values = {'ai_active': 'a', 'ai_models': models}
+        configuration.save(update_fields=['values'])
+        result = agent.run(turn, call=scripted({'answer': 'never called'}), stream=False)
+        self.assertEqual(result.status, 'failed')
+        self.assertIn('已停用', result.error)
+        self.assertNotEqual(result.status, 'running')
 
     def test_model_preference_not_available_fails_closed(self):
         with self.assertRaises(ValidationError):
