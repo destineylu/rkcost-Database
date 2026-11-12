@@ -23,6 +23,11 @@ DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': _PREVIE
 SESSION_COOKIE_NAME = 'cost_preview_session'
 CSRF_COOKIE_NAME = 'cost_preview_csrf'
 FRAMEWORK_AGREEMENT_ROOT = os.environ.get('FRAMEWORK_AGREEMENT_ROOT') or None
+# Only the 8899 isolated preview activates the integrated document authorization.
+# Production settings and the 8886 registry database are deliberately unchanged.
+DOCUMENT_PERMISSIONS_ENABLED = True
+DATA_UPLOAD_MAX_NUMBER_FILES = 1
+DOCUMENT_SOURCE_READ_ROOTS = (WORKBENCH_ROOT, Path(__file__).resolve().parents[1] / 'runtime' / 'registry')
 DEBUG = False
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '[::1]', 'nexus.tail449d27.ts.net']
 CSRF_TRUSTED_ORIGINS = [
