@@ -19,7 +19,7 @@ from backend.suppliers.models import LocationEvidence, Supplier
 from backend.suppliers.services import scoped_suppliers
 
 STATIC = Path(__file__).parent / 'static' / 'workbench'
-GEO_FILES = {'china': 'china-100000.json', 'beijing': 'beijing-110000.json'}
+GEO_LAYERS = ('china', 'beijing')
 
 
 def view_perm(user):
@@ -36,8 +36,7 @@ def private_json(payload, status=200):
 def asset_version():
     """Changes whenever the cockpit script, the chart library or a map boundary file changes, so cached copies are never stale."""
     files = [STATIC / 'supplier-cockpit.js', STATIC / 'vendor' / 'echarts-5.6.0.min.js', Path(geo.__file__)]
-    files += [geo.layer_source(name)['path'] for name in GEO_FILES]
-    return '%x' % int(max(f.stat().st_mtime for f in files))
+    return '%x' % int(max([f.stat().st_mtime for f in files] + [geo.boundary_version()]))
 
 
 @require_GET
@@ -181,8 +180,12 @@ def echarts(request):
 @login_required
 def geojson(request, name):
     view_perm(request.user)
-    if name not in GEO_FILES:
+    if name not in GEO_LAYERS:
         raise Http404()
-    response = HttpResponse(geo.boundary(name), content_type='application/json; charset=utf-8')
+    body = geo.boundary(name)
+    if body is None:
+        # Never substitute another source: the page shows the reason instead of a map.
+        return private_json({'error': '地图边界数据未通过校验：' + geo.layer_source(name)['note']}, status=503)
+    response = HttpResponse(body, content_type='application/json; charset=utf-8')
     response['Cache-Control'] = 'private, max-age=3600'
     return response

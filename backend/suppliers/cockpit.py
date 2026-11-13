@@ -424,12 +424,11 @@ def geo_layer(scope, rows, by_supplier, extracted, places, sites, suppliers):
     prov_out = []
     for name, v in provinces.items():
         row = next((r for r in table.values() if r['level'] == 'province' and r['name'] == name), None)
-        prov_out.append({'name': name, 'code': str(row['adcode']) if row else '', 'lng': row['lng'] if row else None, 'lat': row['lat'] if row else None,
+        prov_out.append({'name': name, 'code': str(row['adcode']) if row else '',
                          'suppliers': len(v['suppliers']), 'confirmed': len(v['confirmed']), 'contracts': v['contracts'], 'extracted': money(v['extracted'])})
     points = []
     for (prov, name, code, level), v in districts.items():
-        p = geo.place(code)
-        points.append({'province': prov, 'name': name, 'code': code, 'level': level, 'lng': p['lng'], 'lat': p['lat'], 'suppliers': len(v['suppliers']),
+        points.append({'province': prov, 'name': name, 'code': code, 'level': level, 'suppliers': len(v['suppliers']),
                        'confirmed': len(v['confirmed']), 'contracts': v['contracts'], 'extracted': money(v['extracted']),
                        'top': [n for n, _ in v['names'].most_common(6)]})
     site_groups = defaultdict(lambda: {'contracts': 0, 'extracted': ZERO, 'confirmed': 0, 'values': Counter()})
@@ -452,14 +451,13 @@ def geo_layer(scope, rows, by_supplier, extracted, places, sites, suppliers):
             fl['suppliers'].add(r.supplier_id)
     site_out = []
     for (prov, name, code), v in site_groups.items():
-        p = geo.place(code)
-        site_out.append({'province': prov, 'name': name, 'code': code, 'lng': p['lng'], 'lat': p['lat'], 'contracts': v['contracts'], 'confirmed': v['confirmed'],
+        site_out.append({'province': prov, 'name': name, 'code': code, 'contracts': v['contracts'], 'confirmed': v['confirmed'],
                          'extracted': money(v['extracted']), 'examples': [n for n, _ in v['values'].most_common(3)]})
     flow_out = []
     for (a, b), v in sorted(flows.items(), key=lambda kv: -kv[1]['contracts'])[:80]:
         pa, pb = geo.place(a), geo.place(b)
         flow_out.append({'from': label_of(pa), 'from_province': pa['province'], 'to': label_of(pb), 'to_province': pb['province'],
-                         'coords': [[pa['lng'], pa['lat']], [pb['lng'], pb['lat']]], 'contracts': v['contracts'], 'extracted': money(v['extracted']),
+                         'contracts': v['contracts'], 'extracted': money(v['extracted']),
                          'suppliers': len(v['suppliers'])})
     total = len(by_supplier)
     located = sum(1 for sid in by_supplier if sid in places)
