@@ -1,0 +1,44 @@
+{% extends 'workbench/base.html' %}{% block title %}地域信息补充{% endblock %}{% block breadcrumb %}地域信息补充{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>地域信息补充与确认</h1><p>驾驶舱地图只使用有依据的位置：统一社会信用代码（登记机关所在地）、合同乙方地址、合同工程地点，或人工登记并写明依据的地址。系统从不按公司名称推断位置。</p></div>
+<div class="actions"><a class="button secondary" href="{% url 'workbench:supplier_dashboard' %}">← 返回驾驶舱</a>{% if decider %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="scan"><button class="button secondary" type="submit">重新读取合同原件</button></form>{% endif %}</div></div>
+
+<section class="metrics" aria-label="地域信息状态">
+<div><span>待确认</span><strong><a href="?subject={{ subject }}&amp;state=candidate">{{ counts.candidate }}</a></strong><small>原文提取，可在地图上以虚线显示</small></div>
+<div><span>已确认</span><strong><a href="?subject={{ subject }}&amp;state=confirmed">{{ counts.confirmed }}</a></strong><small>人工确认或登记</small></div>
+<div><span>已驳回</span><strong><a href="?subject={{ subject }}&amp;state=rejected">{{ counts.rejected }}</a></strong><small>不再用于地图</small></div>
+{% if subject == 'supplier' %}<div><span>证据不一致</span><strong>{{ conflict_count }}</strong><small>同一供应商的证据指向不同省份，排在最前</small></div>
+<div><span>无任何依据</span><strong>{{ unlocated|length }}</strong><small>不上图，可在下方人工登记</small></div>{% endif %}
+</section>
+
+<section class="panel"><div class="panel-heading"><div class="tabs-inline"><a class="button {% if subject == 'supplier' %}primary{% else %}ghost{% endif %} compact" href="?subject=supplier&amp;state={{ state }}">供应商所在地</a> <a class="button {% if subject == 'site' %}primary{% else %}ghost{% endif %} compact" href="?subject=site&amp;state={{ state }}">项目实施地点</a></div>
+<form method="get" class="inline-form"><input type="hidden" name="subject" value="{{ subject }}"><input type="hidden" name="state" value="{{ state }}"><input name="q" value="{{ q }}" placeholder="{% if subject == 'site' %}合同名称{% else %}供应商名称{% endif %}" maxlength="60"><button class="button secondary compact" type="submit">筛选</button></form></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="batch"><input type="hidden" name="back" value="{{ request.get_full_path }}">
+<div class="table-scroll"><table><thead><tr>{% if decider and state == 'candidate' %}<th><span class="sr-only">选择</span></th>{% endif %}<th>{% if subject == 'site' %}合同{% else %}供应商{% endif %}</th><th>依据</th><th>定位到</th><th>原文</th><th>状态</th>{% if decider and state == 'candidate' %}<th>处理</th>{% endif %}</tr></thead><tbody>
+{% for r in page %}<tr{% if r.conflict %} class="row-warn"{% endif %}>
+{% if decider and state == 'candidate' %}<td><input type="checkbox" name="ids" value="{{ r.pk }}" aria-label="选择 {{ r.value }}"></td>{% endif %}
+<td>{% if subject == 'site' %}<a href="{% url 'workbench:supplier_history_detail' r.historical_id %}">{{ r.historical.title|truncatechars:40 }}</a><small>{{ r.supplier.name|default:'' }}</small>{% else %}<a href="{% url 'workbench:supplier_record' r.supplier_id %}"><strong>{{ r.supplier.name }}</strong></a>{% if r.conflict %}<small class="amber">证据指向不同省份，请核对</small>{% endif %}{% endif %}</td>
+<td>{{ r.get_source_display }}<small class="mono">{{ r.value|truncatechars:60 }}</small></td>
+<td>{{ r.province }} {% if r.city != r.province %}{{ r.city }}{% endif %} {{ r.district }}<small>{{ r.division_code }}</small></td>
+<td><small>{{ r.snippet|truncatechars:120 }}</small>{% if r.file %}<small class="mono">{{ r.file }} · {{ r.locator }}</small>{% endif %}{% if r.historical_id and subject == 'supplier' %}<small><a href="{% url 'workbench:supplier_history_detail' r.historical_id %}">打开合同记录 →</a></small>{% endif %}</td>
+<td>{{ r.get_state_display }}{% if r.decided_by %}<small>{{ r.decided_by.username }} · {{ r.decided_at|date:'Y-m-d' }}</small>{% endif %}</td>
+{% if decider and state == 'candidate' %}<td class="nowrap"><button class="button secondary compact" type="submit" form="decide-{{ r.pk }}-c">确认</button> <button class="button ghost compact" type="submit" form="decide-{{ r.pk }}-r">驳回</button></td>{% endif %}
+</tr>{% empty %}<tr><td colspan="7"><div class="empty"><p>没有符合条件的地域信息。</p></div></td></tr>{% endfor %}
+</tbody></table></div>
+{% if decider and state == 'candidate' and page.object_list %}<div class="actions mt"><label class="checkbox"><input type="checkbox" name="checked_originals" value="1"> 我已核对原件</label><button class="button primary" type="submit">批量确认所选</button></div>{% endif %}
+</form>
+{% for r in page %}{% if decider and state == 'candidate' %}<form id="decide-{{ r.pk }}-c" method="post" hidden>{% csrf_token %}<input type="hidden" name="action" value="confirmed"><input type="hidden" name="id" value="{{ r.pk }}"><input type="hidden" name="back" value="{{ request.get_full_path }}"></form><form id="decide-{{ r.pk }}-r" method="post" hidden>{% csrf_token %}<input type="hidden" name="action" value="rejected"><input type="hidden" name="id" value="{{ r.pk }}"><input type="hidden" name="note" value="原文所指不是该供应商的地址"><input type="hidden" name="back" value="{{ request.get_full_path }}"></form>{% endif %}{% endfor %}
+{% if page.has_other_pages %}<nav class="pager">{% if page.has_previous %}<a href="?subject={{ subject }}&amp;state={{ state }}&amp;q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}">上一页</a>{% endif %}<span>第 {{ page.number }} / {{ page.paginator.num_pages }} 页</span>{% if page.has_next %}<a href="?subject={{ subject }}&amp;state={{ state }}&amp;q={{ q|urlencode }}&amp;page={{ page.next_page_number }}">下一页</a>{% endif %}</nav>{% endif %}
+</section>
+
+{% if subject == 'supplier' %}<div class="grid-2">
+<section class="panel"><div class="panel-heading"><div><h2>人工登记地址</h2><p>地址须以省、直辖市或地级市名称开头；依据写明营业执照、档案编号或原件位置。</p></div></div><div class="panel-body">
+{% if decider %}<form method="post" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="manual">
+<label>供应商<select name="supplier" required>{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>
+<label>地址<input name="address" required maxlength="300" placeholder="北京市海淀区…"></label>
+<label>依据<input name="basis" required maxlength="300" placeholder="营业执照（2024年版）住所栏 / 档案编号…"></label>
+<button class="button primary" type="submit">登记</button></form>{% else %}<p class="muted">需要供应商管理员或主数据确认权限。</p>{% endif %}</div></section>
+<section class="panel"><div class="panel-heading"><div><h2>暂无任何地域依据</h2><p>合同原件中未读到这些供应商的信用代码或地址，地图上不显示。</p></div><span class="count-tag">{{ unlocated|length }} 家</span></div>
+<div class="panel-body"><ul class="plain-list">{% for s in unlocated %}<li><a href="{% url 'workbench:supplier_record' s.pk %}">{{ s.name }}</a></li>{% empty %}<li class="muted">全部供应商都有依据。</li>{% endfor %}</ul></div></section>
+</div>{% endif %}
+{% endblock %}

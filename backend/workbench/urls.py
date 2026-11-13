@@ -33,6 +33,7 @@ from . import business_views
 from backend.demo import views as demo_views
 from . import simulation_views, repair_views, summary_views
 from . import supplier_history_views
+from . import supplier_cockpit_views
 from . import analysis_views, framework_control_views, framework_agreement_views, source_preview_views, contract_search_views
 from . import document_views, document_upload_preview
 from . import account_views
@@ -46,7 +47,15 @@ urlpatterns=[
     path('file-library/<uuid:occurrence_id>/image/',document_views.image,name='document_image'),
     path('file-library/<uuid:occurrence_id>/text/',document_views.text,name='document_text'),
     path('file-library/<uuid:occurrence_id>/download/',document_views.download,name='document_download'),
-    path('suppliers/',supplier_views.dashboard,name='supplier_dashboard'),
+    path('suppliers/',supplier_cockpit_views.page,name='supplier_dashboard'),
+    path('suppliers/ledger-stats/',supplier_views.dashboard,name='supplier_dashboard_classic'),
+    path('suppliers/cockpit/data/',supplier_cockpit_views.data,name='supplier_cockpit_data'),
+    path('suppliers/cockpit/profile/<uuid:supplier_id>/',supplier_cockpit_views.profile,name='supplier_cockpit_profile'),
+    path('suppliers/cockpit/ask/',supplier_cockpit_views.ask,name='supplier_cockpit_ask'),
+    path('suppliers/cockpit/locations/',supplier_cockpit_views.locations,name='supplier_cockpit_locations'),
+    path('suppliers/cockpit/assets/cockpit.js',supplier_cockpit_views.script,name='supplier_cockpit_js'),
+    path('suppliers/cockpit/assets/echarts.js',supplier_cockpit_views.echarts,name='supplier_cockpit_echarts'),
+    path('suppliers/cockpit/assets/geo/<str:name>.json',supplier_cockpit_views.geojson,name='supplier_cockpit_geo'),
     path('suppliers/records/',smv.records,name='supplier_records'),
     path('suppliers/records/<uuid:supplier_id>/',smv.record,name='supplier_record'),
     path('suppliers/records/<uuid:supplier_id>/action/',smv.record_action,name='supplier_record_action'),

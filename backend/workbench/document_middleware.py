@@ -172,7 +172,12 @@ class DocumentPermissionsMiddleware:
                 check_quote(actor,kwargs['quote_id'],'export' if name=='quote_export' else 'copy',include_history=name in ('quote_history','quote_restore_line'))
                 request.document_export_checked=name=='quote_export'
             return None
-        if name in ('supplier_dashboard','supplier_contracts','supplier_detail','supplier_contract_detail','supplier_records','supplier_record','projects','supplier_performance','supplier_contract_performance'):
+        if name=='supplier_dashboard' or (name and name.startswith('supplier_cockpit')):
+            # The cockpit scopes every number through backend.suppliers.cockpit.Scope (fully authorized files only).
+            if not request.user.has_perm('suppliers.view_supplier'):
+                raise PermissionDenied('需要既有供应商查询权限')
+            return None
+        if name in ('supplier_dashboard_classic','supplier_contracts','supplier_detail','supplier_contract_detail','supplier_records','supplier_record','projects','supplier_performance','supplier_contract_performance'):
             from .document_business import supplier_read
             return supplier_read(request,supplier_id=kwargs.get('supplier_id'),contract_id=kwargs.get('contract_id'))
         if name in ('analysis_reference','analysis_report','analysis_report_ask'):

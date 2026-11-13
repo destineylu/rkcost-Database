@@ -97,7 +97,7 @@ def shrink(messages):
 
 TOOL_LABELS = {'search_prices': '查历史价格', 'price_stats': '分组统计单价', 'get_record': '看原表上下文', 'similar_cases': '找相似工程',
                'search_files': '找原件', 'search_documents': '全文检索原件','read_file': '读原件', 'contracts': '查合同', 'suppliers': '查供应商', 'find_anomalies': '查异常',
-               'review_status': '查审核状态', 'database_schema': '看数据库结构', 'sql_query': '查数据库', 'my_quotes': '查我的报价', 'supplier_projects': '查参与单位'}
+               'review_status': '查审核状态', 'database_schema': '看数据库结构', 'sql_query': '查数据库', 'my_quotes': '查我的报价', 'supplier_projects': '查参与单位', 'supplier_insight': '供应商驾驶舱分析'}
 # A running turn not heard from for this long was interrupted (restart, crash); one model call may take 3 minutes.
 STALE_SECONDS = 420
 PARTIAL_EVERY = 0.6

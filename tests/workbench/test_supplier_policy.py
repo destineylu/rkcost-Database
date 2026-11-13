@@ -326,7 +326,7 @@ class PageTests(TestCase):
         dashboard = self.client.get('/suppliers/')
         self.assertTrue(dashboard.context['nav_cards_full'])
         self.assertEqual([t['label'] for t in dashboard.context['nav_tabs']], ['供应商总览', '供应商档案', '准入管理', '合同与履约', '评价与评级', '风险与审批'])
-        self.assertContains(dashboard, '数量、合同金额、风险及待办')
+        self.assertContains(dashboard, '智能驾驶舱：地图、画像、图谱、AI 问答')
         self.assertContains(dashboard, '供应商管理')
         inner = self.client.get(f'/suppliers/records/{self.supplier.pk}/')
         self.assertFalse(inner.context['nav_cards_full'])

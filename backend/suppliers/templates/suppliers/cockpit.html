@@ -1,0 +1,93 @@
+{% extends 'workbench/base.html' %}{% block title %}供应商智能驾驶舱{% endblock %}{% block breadcrumb %}供应商总览{% endblock %}
+{% block content %}
+<section class="ck" id="cockpit" data-cockpit
+  data-data="{% url 'workbench:supplier_cockpit_data' %}"
+  data-profile="{% url 'workbench:supplier_cockpit_profile' '00000000-0000-0000-0000-000000000000' %}"
+  data-ask="{% url 'workbench:supplier_cockpit_ask' %}"
+  data-geo-china="{% url 'workbench:supplier_cockpit_geo' 'china' %}"
+  data-geo-beijing="{% url 'workbench:supplier_cockpit_geo' 'beijing' %}"
+  data-locations="{% if not limited %}{% url 'workbench:supplier_cockpit_locations' %}{% endif %}"
+  data-assistant="{% url 'workbench:assistant' %}">
+  <div class="ck-grid-bg" aria-hidden="true"></div>
+  <header class="ck-head">
+    <div class="ck-title">
+      <span class="ck-logo" aria-hidden="true"><svg class="icon"><use href="#i-building"/></svg></span>
+      <div><h1>融科供应商智能驾驶舱</h1><p>真实合同 · 可追溯金额 · 原件证据定位{% if limited %} · <b>按当前账号资料授权范围展示</b>{% endif %}</p></div>
+    </div>
+    <div class="ck-head-tools">
+      <label class="ck-select"><span>年份</span><select data-filter="year_from" aria-label="起始年份"><option value="">全部</option></select><i>—</i><select data-filter="year_to" aria-label="截止年份"><option value="">全部</option></select></label>
+      <label class="ck-select"><span>业务线</span><select data-filter="line" aria-label="业务线"><option value="">全部业务线</option></select></label>
+      <button type="button" class="ck-btn ghost" data-action="reset">重置</button>
+      <button type="button" class="ck-btn" data-action="fullscreen" aria-label="大屏模式"><svg class="icon"><use href="#i-grid"/></svg><span>大屏</span></button>
+    </div>
+  </header>
+  <div class="ck-chips" data-chips aria-live="polite"></div>
+
+  <div class="ck-kpis" data-kpis aria-label="核心指标">
+    <article class="ck-kpi" data-kpi="suppliers"><span>合作供应商</span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi" data-kpi="contracts"><span>历史合同</span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi accent" data-kpi="extracted"><span>合同文本金额 <em class="ck-tag warn">未核实</em></span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi ok" data-kpi="verified"><span>正式核实金额 <em class="ck-tag ok">已核实</em></span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi" data-kpi="quotes"><span>历史报价 <em class="ck-tag cand">未审批</em></span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi" data-kpi="located"><span>地域覆盖 <em class="ck-tag cand">多为待确认</em></span><strong data-count>—</strong><small></small></article>
+    <article class="ck-kpi" data-kpi="years"><span>合作年份</span><strong>—</strong><small></small></article>
+  </div>
+
+  <section class="ck-trust" data-trust aria-label="数据可信度"><header><b>数据可信度</b><span class="ck-legend"><i class="sw ok"></i>已确认 / 已核实</span><span class="ck-legend"><i class="sw cand"></i>原文提取 · 待确认</span><span class="ck-legend"><i class="sw miss"></i>缺失</span></header><div class="ck-trust-rows" data-trust-rows></div></section>
+
+  <div class="ck-main">
+    <div class="ck-col">
+      <section class="ck-panel"><header><h2>业务结构</h2><small>档案一级目录 · 点击筛选</small></header><div class="ck-chart" data-chart="lines"></div></section>
+      <section class="ck-panel"><header><h2>年度合作趋势</h2><small>合同份数 · 合同文本金额（万元）</small></header><div class="ck-chart" data-chart="trend"></div></section>
+    </div>
+    <section class="ck-panel ck-map-panel"><header><h2>供应商地域分布与合作流向</h2>
+      <div class="ck-seg" role="group" aria-label="地图范围"><button type="button" class="on" data-map="china">全国</button><button type="button" data-map="beijing">北京</button></div>
+      <div class="ck-seg" role="group" aria-label="图层"><button type="button" class="on" data-layer="bubble">分布</button><button type="button" data-layer="heat">热力</button><button type="button" data-layer="flow">流向</button></div></header>
+      <div class="ck-chart ck-map" data-chart="map"></div>
+      <footer class="ck-map-foot"><span class="ck-legend"><i class="dot solid"></i>已确认/档案</span><span class="ck-legend"><i class="dot ring"></i>原文提取·待确认</span><span class="ck-legend"><i class="dot site"></i>项目实施地点</span><span data-coverage></span>{% if not limited %}<a href="{% url 'workbench:supplier_cockpit_locations' %}">补充与确认地域 →</a>{% endif %}
+        <span class="ck-attrib{% if not map_source.formal %} warn{% endif %}">{{ map_source.label }}{% if map_source.approval %} · {{ map_source.approval }}{% else %} · 仅供内部演示，对外展示前请按说明换用天地图审图号数据{% endif %}</span></footer>
+    </section>
+    <div class="ck-col">
+      <section class="ck-panel"><header><h2>合作排行榜</h2><div class="ck-seg small" role="group" aria-label="排序"><button type="button" class="on" data-rank="amount">金额</button><button type="button" data-rank="count">份数</button></div></header><div class="ck-chart" data-chart="ranking"></div></section>
+      <section class="ck-panel"><header><h2>重点提示</h2><small>按数据计算 · 注明依据</small></header><ul class="ck-alerts" data-alerts></ul></section>
+    </div>
+  </div>
+
+  <div class="ck-row">
+    <section class="ck-panel ck-graph-panel"><header><h2>供应商关系图谱</h2><small data-graph-note>供应商 · 业务线 · 所在地；点击供应商展开合同与同项目合作方</small><button type="button" class="ck-btn ghost small" data-action="graph-reset" hidden>返回全景</button></header><div class="ck-chart ck-graph" data-chart="graph"></div></section>
+    <div class="ck-col">
+      <section class="ck-panel"><header><h2>合作集中度</h2><small data-conc-basis></small></header><div class="ck-conc"><div class="ck-chart" data-chart="hhi"></div><div class="ck-conc-nums" data-conc></div></div><div class="ck-chart short" data-chart="lorenz"></div></section>
+      <section class="ck-panel"><header><h2>楼栋覆盖</h2><small>合同资料识别的融科资讯中心楼栋</small></header><div class="ck-chart short" data-chart="buildings"></div></section>
+    </div>
+  </div>
+
+  <section class="ck-panel ck-prices"><header><h2>同名清单报价对比</h2><small>合同文件中的 Excel 报价（原表提取，未审批）；规格不同会造成差异，请核对原表</small></header>
+    <div class="ck-prices-body"><div class="ck-price-list" data-prices></div><div class="ck-price-detail"><div class="ck-chart" data-chart="price"></div><div class="ck-evidence" data-price-evidence></div></div></div>
+  </section>
+
+  <section class="ck-panel ck-ask" id="cockpit-ask"><header><h2><svg class="icon"><use href="#i-spark"/></svg> 智能问答</h2><small>程序按你的权限范围计算并给出证据；需要更深入的推理可转到 AI 助手</small></header>
+    <form class="ck-ask-form" data-ask-form>{% csrf_token %}<input name="question" maxlength="300" autocomplete="off" placeholder="例如：2025年合作金额前10的供应商 / 迅达电梯合作历史 / 冷却水泵单价对比 / 供应商集中度如何" aria-label="向驾驶舱提问"><button class="ck-btn" type="submit">提问</button></form>
+    <div class="ck-suggest" data-suggest>
+      <button type="button" data-q="合作金额前10的供应商">合作金额前10</button><button type="button" data-q="供应商集中度如何">集中度</button><button type="button" data-q="有哪些风险和异常">风险与异常</button><button type="button" data-q="供应商分布在哪些地区">地域分布</button><button type="button" data-q="近三年合作趋势">近三年趋势</button><button type="button" data-q="控制器安装单价对比">报价对比</button>
+    </div>
+    <div class="ck-answer" data-answer hidden></div>
+  </section>
+
+  <aside class="ck-drawer" data-drawer aria-hidden="true" aria-label="供应商全景画像"><div class="ck-drawer-inner" data-drawer-body tabindex="-1"></div></aside>
+  <div class="ck-drawer-mask" data-drawer-mask hidden></div>
+  <div class="ck-loading" data-loading><span></span>正在汇总真实合同数据…</div>
+</section>
+
+<section class="ck-notes" data-notes aria-label="口径说明"></section>
+{% if limited %}<section class="panel ck-below"><div class="panel-heading"><div><h2>授权范围内的合同台账</h2><p>仅列出全部原件都在你的资料授权范围内的已核实合同。</p></div></div>
+<div class="table-scroll"><table><thead><tr><th>合同</th><th>供应商</th><th>项目</th><th>签订日期</th><th class="num">有效金额</th></tr></thead><tbody>
+{% for r in scoped_ledger %}<tr><td>{{ r.contract.title }}<small>{{ r.contract.contract_number }}</small></td><td>{{ r.contract.supplier.name }}</td><td>{{ r.contract.project.name }}</td><td>{{ r.contract.signed_date|default:'—' }}</td><td class="num">¥{{ r.effective_amount|floatformat:2 }}</td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty"><p>授权范围内暂无已核实合同。</p></div></td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% if not limited %}
+<div class="ck-below">
+{% include 'workbench/suppliers_mgmt/_overview.html' %}
+<p class="small muted">原“合同台账统计”页面仍可使用：<a href="{% url 'workbench:supplier_dashboard_classic' %}">按已核实主合同统计 →</a></p>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% url 'workbench:supplier_cockpit_echarts' %}?v={{ asset_version }}" defer></script><script src="{% url 'workbench:supplier_cockpit_js' %}?v={{ asset_version }}" defer></script>{% endblock %}

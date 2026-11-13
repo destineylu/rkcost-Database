@@ -576,3 +576,46 @@ class HistoricalContract(models.Model):
 
     def __str__(self):
         return self.title
+
+
+# --- 地域信息 (LOCATION-EVIDENCE-1) -------------------------------------------------------------
+LOCATION_SUBJECTS = [('supplier', '供应商所在地'), ('site', '项目实施地点')]
+LOCATION_SOURCES = [('uscc', '统一社会信用代码登记机关'), ('address', '合同中的供应商地址'), ('site', '合同工程地点'), ('manual', '人工登记')]
+LOCATION_STATES = [('candidate', '原文提取·待确认'), ('confirmed', '已确认'), ('rejected', '已驳回')]
+
+
+class LocationEvidence(models.Model):
+    """One place read from an original document (or entered by a person with its basis), never from a name.
+
+    A candidate keeps its file, fingerprint, paragraph and the words around it. Only a person confirms or
+    rejects it; a rescan never changes a decided row. The map shows candidates and confirmed places apart.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    key = models.CharField(max_length=64, unique=True)
+    subject = models.CharField(max_length=10, choices=LOCATION_SUBJECTS)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name='locations')
+    historical = models.ForeignKey(HistoricalContract, on_delete=models.PROTECT, null=True, blank=True, related_name='locations')
+    source = models.CharField(max_length=10, choices=LOCATION_SOURCES)
+    value = models.CharField(max_length=300)
+    division_code = models.CharField(max_length=6, blank=True)
+    division_level = models.CharField(max_length=10, blank=True)
+    province = models.CharField(max_length=40, blank=True)
+    city = models.CharField(max_length=60, blank=True)
+    district = models.CharField(max_length=60, blank=True)
+    evidence = models.JSONField(default=dict)
+    state = models.CharField(max_length=10, choices=LOCATION_STATES, default='candidate')
+    rule_version = models.CharField(max_length=40)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['subject', 'province', 'city', 'district']
+        indexes = [models.Index(fields=['subject', 'state']), models.Index(fields=['supplier', 'state'])]
+        constraints = [models.CheckConstraint(condition=~Q(state='confirmed') | Q(decided_by__isnull=False), name='location_confirmed_by_person'),
+                       models.CheckConstraint(condition=~Q(subject='supplier') | Q(supplier__isnull=False), name='location_supplier_subject'),
+                       models.CheckConstraint(condition=~Q(subject='site') | Q(historical__isnull=False), name='location_site_subject')]
+
+    def __str__(self):
+        return f'{self.get_subject_display()} {self.province}{self.city}{self.district}'

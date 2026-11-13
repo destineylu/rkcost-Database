@@ -523,6 +523,14 @@ def supplier_projects(ctx, args):
             'note': 'attributed=false 表示该单位只是资料中出现的候选，尚未确定为该合同供应商。回答中用 [名称](url) 给出链接。'}
 
 
+def supplier_insight(ctx, args):
+    """Supplier cockpit analytics (排名、集中度、风险提示、地域分布、年度趋势、业务线、同名清单比价、单个供应商合作历史)."""
+    from backend.suppliers import cockpit, insight
+    question = text_arg(args, 'q', 300, True)
+    result = insight.answer(ctx['actor'], question, scope=cockpit.Scope(ctx['actor'], 'ai'))
+    return insight.for_model(result)
+
+
 def find_anomalies(ctx, args):
     rows = matching_prices(ctx, args)
     mismatches = [r for r in rows if r['check'] == CHECK_LABELS['MONEY_MISMATCH_REVIEW']][:15]
@@ -637,6 +645,7 @@ TOOLS = {
     'contracts': (contracts, '查合同：合同台账、框架协议版本及单价状态、从合同文件识别出的合同线索（供应商、编号、金额、日期候选）。参数：q 必填（编号、名称、供应商或项目）。'),
     'suppliers': (suppliers, '查供应商：已核实合同及按年金额、从合同资料归集的历史合同（项目、日期、金额候选、原件文件夹、历史报价）、页面链接。参数：q 必填（供应商名称或其中一段），year_from 可选（如近三年填 今年-2）。'),
     'supplier_projects': (supplier_projects, '按合同名称或文件夹关键词找参与过的供应商，如“办公楼 装修”“卫生间”。参数：q 必填（空格分隔多个词须同时命中）。'),
+    'supplier_insight': (supplier_insight, '供应商驾驶舱分析：合作排名、合作集中度（HHI、前N家占比）、风险与异常提示（集中度、合作中断或骤增、同名清单报价差异）、地域分布、年度趋势、业务线结构、多家供应商同名清单比价、单个供应商合作历史。参数：q 必填，用一句中文描述问题（可含供应商名、年份、业务线、清单名称）。返回程序计算的结论、表格和原始记录链接；合同文本金额未经核实，不得与正式金额相加。'),
     'find_anomalies': (find_anomalies, '检查一类价格的异常：金额不符、跨文件重复、偏离同名项中位数 3 倍以上。参数同 search_prices。'),
     'review_status': (review_status, '审核和入库状态：Excel 解析状态、已发布价格数、价格批次、合同/供应商确认情况。参数：q 可选。'),
     'database_schema': (database_schema, '列出业务数据库的表和字段，供 sql_query 使用。参数：q 可选（表名关键词）。'),
@@ -657,7 +666,7 @@ def run(name, ctx, args):
             from backend.workbench.document_business import scoped_tool
             document_access.audit(ctx['actor'],'ai_tool',tool=name)
             return scoped_tool(ctx['actor'],name,args)
-        if not document_access.is_admin(ctx['actor']) and name not in ('search_prices','price_stats','get_record','similar_cases','search_files','search_documents','read_file'):
+        if not document_access.is_admin(ctx['actor']) and name not in ('search_prices','price_stats','get_record','similar_cases','search_files','search_documents','read_file','supplier_insight'):
             raise ToolError('该聚合工具尚不支持限定资料范围')
         document_access.audit(ctx['actor'],'ai_tool',tool=name)
     if name not in TOOLS:
