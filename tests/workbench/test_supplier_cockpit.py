@@ -309,26 +309,61 @@ class CockpitDeliveryTests(CockpitFixture, TestCase):
         trust = {t['key']: t for t in cockpit.build(self.admin, {})['trust']}
         self.assertEqual((trust['location']['ok'], trust['location']['cand']), (1, 1))
 
-    def test_boundary_source_prefers_official_files(self):
-        self.assertEqual(geo.map_source()['key'], 'datav')
-        self.assertFalse(geo.map_source()['formal'])
+    def tianditu_file(self, folder, filename, codes, lines=0):
+        """A file in 天地图's download format: properties {name, gb: 156+code}, EPSG:4490 crs, 境界线 as lines."""
+        table = geo.divisions()
+        square = lambda x, y: [[[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]]]
+        features = [{'type': 'Feature', 'properties': {'name': table[c]['name'], 'gb': '156' + c},
+                     'geometry': {'type': 'MultiPolygon', 'coordinates': square(i, i)}} for i, c in enumerate(codes)]
+        features += [{'type': 'Feature', 'properties': {'name': '境界线', 'gb': ''},
+                      'geometry': {'type': 'MultiLineString', 'coordinates': [[[110, 10], [111, 11]]]}} for _ in range(lines)]
+        data = {'type': 'FeatureCollection', 'crs': {'type': 'name', 'properties': {'name': 'urn:ogc:def:crs:EPSG::4490'}}, 'features': features}
+        (folder / filename).write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+
+    def test_boundary_layers_are_checked_and_chosen_one_by_one(self):
+        from unittest.mock import patch
         folder = self.root / 'tianditu'
         folder.mkdir()
-        sample = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'NAME': '北京市'}, 'geometry': None}]}
-        for name in ('china', 'beijing'):
-            (folder / f'{name}.json').write_text(json.dumps(sample, ensure_ascii=False), encoding='utf-8')
-        from unittest.mock import patch
-        files = {'china': folder / 'china.json', 'beijing': folder / 'beijing.json'}
-        with patch.dict(geo.MAP_SOURCES['tianditu'], {'files': files}):
-            self.assertEqual(geo.map_source()['key'], 'tianditu')
-            self.assertIn('GS（2024）0650', geo.map_source()['approval'])
-            self.assertEqual(json.loads(geo.boundary('china'))['features'][0]['properties']['name'], '北京市')
+        table = geo.divisions()
+        provinces = sorted(c for c, r in table.items() if r['level'] == 'province')
+        districts = sorted(c for c, r in table.items() if c.startswith('1101') and r['level'] == 'district')
+        self.assertEqual(len(provinces), 34)
+        with patch.object(geo, 'TIANDITU', folder):
+            self.assertEqual(geo.map_source()['key'], 'datav')
+            # Beijing outline only: the district drill-down cannot use it, so that layer stays on DataV with a reason.
+            self.tianditu_file(folder, 'china.geojson', provinces, lines=8)
+            self.tianditu_file(folder, 'beijingshi.geojson', ['110000'])
+            src = geo.map_source()
+            self.assertEqual((src['layers']['china']['key'], src['layers']['beijing']['key'], src['key']), ('tianditu', 'datav', 'mixed'))
+            self.assertIn('GS（2024）0650', src['layers']['china']['approval'])
+            self.assertIn('北京市 / 县', src['layers']['beijing']['note'])
+            self.assertFalse(src['formal'])
+            served = json.loads(geo.boundary('china'))
+            beijing = next(f for f in served['features'] if f['properties']['name'] == '北京市')['properties']
+            self.assertEqual(beijing['code'], '110000')
+            self.assertEqual(len(beijing['cp']), 2)
+            self.assertEqual(sum(f['properties']['name'] == '境界线' for f in served['features']), 8)   # boundary lines kept
+            self.assertNotIn('crs', served)
+            # A district file switches the Beijing layer too.
+            self.tianditu_file(folder, 'beijingshi.geojson', districts)
+            src = geo.map_source()
+            self.assertEqual((src['layers']['beijing']['key'], src['formal']), ('tianditu', True))
+            # A wrong name is refused rather than shown.
+            bad = json.loads((folder / 'china.geojson').read_text(encoding='utf-8'))
+            bad['features'][0]['properties']['name'] = '某某省'
+            (folder / 'china.geojson').write_text(json.dumps(bad, ensure_ascii=False), encoding='utf-8')
+            import os
+            os.utime(folder / 'china.geojson', (1, 1))
+            self.assertEqual(geo.map_source()['layers']['china']['key'], 'datav')
 
     def test_page_versions_its_scripts_and_names_the_boundary_source(self):
+        from unittest.mock import patch
         self.client.force_login(self.admin)
-        page = self.client.get('/suppliers/').content.decode()
+        with patch.object(geo, 'TIANDITU', self.root / 'none'):
+            page = self.client.get('/suppliers/').content.decode()
         self.assertRegex(page, r'cockpit\.js\?v=[0-9a-f]+')
         self.assertIn('仅供内部演示', page)
+        self.assertIn('data-attrib="beijing"', page)
 
 
 @override_settings(DOCUMENT_PERMISSIONS_ENABLED=True, WORKBENCH_MODE='registry')

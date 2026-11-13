@@ -4,10 +4,11 @@
   data-data="{% url 'workbench:supplier_cockpit_data' %}"
   data-profile="{% url 'workbench:supplier_cockpit_profile' '00000000-0000-0000-0000-000000000000' %}"
   data-ask="{% url 'workbench:supplier_cockpit_ask' %}"
-  data-geo-china="{% url 'workbench:supplier_cockpit_geo' 'china' %}"
-  data-geo-beijing="{% url 'workbench:supplier_cockpit_geo' 'beijing' %}"
+  data-geo-china="{% url 'workbench:supplier_cockpit_geo' 'china' %}?v={{ asset_version }}"
+  data-geo-beijing="{% url 'workbench:supplier_cockpit_geo' 'beijing' %}?v={{ asset_version }}"
   data-locations="{% if not limited %}{% url 'workbench:supplier_cockpit_locations' %}{% endif %}"
-  data-assistant="{% url 'workbench:assistant' %}">
+  data-assistant="{% url 'workbench:assistant' %}"
+  data-china-source="{{ map_source.layers.china.key }}">
   <div class="ck-grid-bg" aria-hidden="true"></div>
   <header class="ck-head">
     <div class="ck-title">
@@ -45,7 +46,7 @@
       <div class="ck-seg" role="group" aria-label="图层"><button type="button" class="on" data-layer="bubble">分布</button><button type="button" data-layer="heat">热力</button><button type="button" data-layer="flow">流向</button></div></header>
       <div class="ck-chart ck-map" data-chart="map"></div>
       <footer class="ck-map-foot"><span class="ck-legend"><i class="dot solid"></i>已确认/档案</span><span class="ck-legend"><i class="dot ring"></i>原文提取·待确认</span><span class="ck-legend"><i class="dot site"></i>项目实施地点</span><span data-coverage></span>{% if not limited %}<a href="{% url 'workbench:supplier_cockpit_locations' %}">补充与确认地域 →</a>{% endif %}
-        <span class="ck-attrib{% if not map_source.formal %} warn{% endif %}">{{ map_source.label }}{% if map_source.approval %} · {{ map_source.approval }}{% else %} · 仅供内部演示，对外展示前请按说明换用天地图审图号数据{% endif %}</span></footer>
+        {% for key, src in map_source.layers.items %}<span class="ck-attrib{% if src.key != 'tianditu' %} warn{% endif %}" data-attrib="{{ key }}"{% if key != 'china' %} hidden{% endif %}>{{ src.layer }}：{{ src.label }}{% if src.approval %} · {{ src.approval }}{% else %} · 仅供内部演示{% if src.note %}（{{ src.note }}）{% endif %}{% endif %}</span>{% endfor %}</footer>
     </section>
     <div class="ck-col">
       <section class="ck-panel"><header><h2>合作排行榜</h2><div class="ck-seg small" role="group" aria-label="排序"><button type="button" class="on" data-rank="amount">金额</button><button type="button" data-rank="count">份数</button></div></header><div class="ck-chart" data-chart="ranking"></div></section>

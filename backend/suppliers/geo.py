@@ -374,37 +374,149 @@ def site_places(historical_ids):
 
 
 # --- Map boundaries --------------------------------------------------------------------------------
-# Official boundaries (天地图, 审图号 GS（2024）0650号, "仅供地图可视化使用") are used when an administrator has placed the
-# GeoJSON downloaded from cloudcenter.tianditu.gov.cn/administrativeDivision in resources/geo/tianditu/ (china.json:
-# 省级, beijing.json: 北京区县). Otherwise the DataV.GeoAtlas files are used and the map says it is a schematic for
-# internal demonstration only (DataV states its data comes from AMap and is for learning and communication).
-MAP_SOURCES = {
-    'tianditu': {'files': {'china': GEO / 'tianditu' / 'china.json', 'beijing': GEO / 'tianditu' / 'beijing.json'},
-                 'label': '边界数据：天地图（国家地理信息公共服务平台）', 'approval': '审图号：GS（2024）0650号', 'formal': True},
-    'datav': {'files': {'china': GEO / 'china-100000.json', 'beijing': GEO / 'beijing-110000.json'},
-              'label': '边界示意：DataV.GeoAtlas（数据来自高德开放平台，仅供学习交流）', 'approval': '', 'formal': False},
-}
+# Official boundaries come from 天地图 (codes in 'gb' as 156 + six-digit GB/T 2260 code) (国家地理信息公共服务平台, cloudcenter.tianditu.gov.cn/administrativeDivision,
+# 审图号 GS（2024）0650号, "该数据仅供地图可视化使用"), downloaded by an administrator into resources/geo/tianditu/.
+# Each layer is chosen on its own and only after its content is checked:
+#   china   — 34 provincial polygons whose GB codes and names match GB/T 2260 (境界线 features kept as lines);
+#   beijing — Beijing's districts (at least 10 polygons with codes 15611xxxx); a file with only the city outline
+#             cannot drive the district drill-down, so that layer stays on DataV until a district file is placed.
+# DataV.GeoAtlas (AMap data, "仅供学习交流") is the fallback and is labelled as an internal schematic.
+TIANDITU = GEO / 'tianditu'
+OFFICIAL_FILES = {'china': ('china.json', 'china.geojson'), 'beijing': ('beijing.json', 'beijing.geojson', 'beijingshi.geojson')}
+DATAV_FILES = {'china': GEO / 'china-100000.json', 'beijing': GEO / 'beijing-110000.json'}
+LAYER_LABELS = {'china': '全国省级边界', 'beijing': '北京区县边界'}
+TIANDITU_SOURCE = {'label': '天地图（国家地理信息公共服务平台）', 'approval': '审图号：GS（2024）0650号', 'crs': 'CGCS2000'}
+DATAV_SOURCE = {'label': 'DataV.GeoAtlas 示意（数据来自高德开放平台，仅供学习交流）', 'approval': '', 'crs': 'GCJ-02'}
 NAME_KEYS = ('name', 'NAME', 'Name', 'name_zh', 'qhmc', 'QHMC', '行政区名称')
+LINE_FEATURES = ('境界线',)
+
+
+def _code(props):
+    """Six-digit division code from 天地图 'gb' (156 + code + 000) or DataV 'adcode'."""
+    found = re.fullmatch(r'156(\d{6})(?:\d{3})?', str(props.get('gb') or ''))
+    if found:
+        return found[1]
+    code = str(props.get('adcode') or '')
+    return code if re.fullmatch(r'\d{6}', code) else ''
+
+
+@lru_cache(maxsize=8)
+def _check(name, path, mtime):
+    """Why an official file cannot be used for a layer ('' when it can)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError) as exc:
+        return f'无法读取：{exc}'
+    if data.get('type') != 'FeatureCollection':
+        return '不是 GeoJSON FeatureCollection'
+    table = divisions()
+    polygons = [f for f in data.get('features', []) if (f.get('geometry') or {}).get('type') in ('Polygon', 'MultiPolygon')]
+    if name == 'china':
+        provinces = [f for f in polygons if _code(f.get('properties') or {}).endswith('0000')]
+        wrong = [f['properties'].get('name') for f in provinces if table.get(_code(f['properties']), {}).get('name') != f['properties'].get('name')]
+        if len(provinces) < 34 or wrong:
+            return f'省级区划 {len(provinces)} 个，名称或代码不符 {len(wrong)} 个'
+        return ''
+    districts = [f for f in polygons if _code(f.get('properties') or {}).startswith('1101')]
+    if len(districts) < 10:
+        return f'只有 {len(polygons)} 个面要素（需要北京各区县边界，请在天地图选择“北京市 / 县”下载）'
+    wrong = [f['properties'].get('name') for f in districts if table.get(_code(f['properties']), {}).get('name') != f['properties'].get('name')]
+    return f'区县名称或代码不符 {len(wrong)} 个' if wrong else ''
+
+
+def layer_source(name):
+    """{'key', 'path', 'label', 'approval', 'crs', 'note'} for one map layer."""
+    notes = []
+    for filename in OFFICIAL_FILES[name]:
+        path = TIANDITU / filename
+        if path.is_file():
+            problem = _check(name, str(path), path.stat().st_mtime)
+            if not problem:
+                return {'key': 'tianditu', 'path': path, **TIANDITU_SOURCE, 'note': ''}
+            notes.append(f'{filename}：{problem}')
+    return {'key': 'datav', 'path': DATAV_FILES[name], **DATAV_SOURCE, 'note': '；'.join(notes)}
 
 
 def map_source():
-    official = MAP_SOURCES['tianditu']
-    key = 'tianditu' if all(p.is_file() for p in official['files'].values()) else 'datav'
-    return {'key': key, **{k: v for k, v in MAP_SOURCES[key].items() if k != 'files'}}
+    """Per-layer sources for the page footer; formal only when every layer is official."""
+    layers = {}
+    for name in ('china', 'beijing'):
+        src = layer_source(name)
+        layers[name] = {k: v for k, v in src.items() if k != 'path'} | {'layer': LAYER_LABELS[name]}
+    return {'layers': layers, 'formal': all(l['key'] == 'tianditu' for l in layers.values()),
+            'key': 'tianditu' if all(l['key'] == 'tianditu' for l in layers.values()) else
+                   ('mixed' if any(l['key'] == 'tianditu' for l in layers.values()) else 'datav')}
 
 
-@lru_cache(maxsize=4)
-def boundary_json(name, key, mtime):
-    """The boundary file as GeoJSON whose features carry properties.name (the province or district name)."""
-    data = json.loads(MAP_SOURCES[key]['files'][name].read_text(encoding='utf-8'))
+def _ring(ring):
+    """Signed area and area-weighted centre sums of one ring."""
+    a = cx = cy = 0.0
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        cross = x1 * y2 - x2 * y1
+        a += cross
+        cx += (x1 + x2) * cross
+        cy += (y1 + y2) * cross
+    return a, cx, cy
+
+
+def _inside(point, ring):
+    x, y, hit = point[0], point[1], False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            hit = not hit
+    return hit
+
+
+def _centroid(geometry, fallback=None):
+    """Centre of the largest polygon with its holes taken out (Hebei without Beijing and Tianjin). When that point
+    falls outside the region (a ring-shaped province), the division's own centre is used instead."""
+    polys = geometry['coordinates'] if geometry['type'] == 'MultiPolygon' else [geometry['coordinates']]
+    best, best_area = None, 0.0
+    for poly in polys:
+        outer = _ring(poly[0])
+        sign = 1 if outer[0] >= 0 else -1
+        a, cx, cy = outer[0] * sign, outer[1] * sign, outer[2] * sign
+        for hole in poly[1:]:
+            h = _ring(hole)
+            hs = 1 if h[0] >= 0 else -1
+            a, cx, cy = a - h[0] * hs, cx - h[1] * hs, cy - h[2] * hs
+        if a > best_area:
+            point = [round(cx / (3 * a), 6), round(cy / (3 * a), 6)]
+            best_area, best = a, (point, poly)
+    if not best:
+        return fallback
+    point, poly = best
+    if _inside(point, poly[0]) and not any(_inside(point, hole) for hole in poly[1:]):
+        return point
+    return fallback or point
+
+
+@lru_cache(maxsize=8)
+def boundary_json(path, mtime):
+    """GeoJSON whose region features carry properties.name, properties.code and a centre 'cp' computed from the
+    file itself, so the cockpit's markers sit in the same coordinate system as the boundaries."""
+    data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    data.pop('crs', None)
     for feature in data.get('features', []):
-        props = feature.setdefault('properties', {}) or {}
+        props = feature.get('properties') or {}
+        feature['properties'] = props
         if not props.get('name'):
             props['name'] = next((props[k] for k in NAME_KEYS if props.get(k)), '')
+        geometry = feature.get('geometry') or {}
+        if geometry.get('type') in ('Polygon', 'MultiPolygon'):
+            props['code'] = _code(props)
+            if not props.get('cp'):
+                where = place(props['code']) if props['code'] else None
+                anchor = [where['lng'], where['lat']] if where else None
+                # Provinces: the division centre (seat of government), as on common administrative maps and clear of
+                # neighbours (Hebei's geometric centre lies next to Beijing); districts: the shape's own centre.
+                if anchor and props['code'].endswith('0000'):
+                    props['cp'] = anchor
+                else:
+                    props['cp'] = props.get('center') or _centroid(geometry, anchor)
     return json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 
 
 def boundary(name):
-    key = map_source()['key']
-    path = MAP_SOURCES[key]['files'][name]
-    return boundary_json(name, key, path.stat().st_mtime)
+    path = layer_source(name)['path']
+    return boundary_json(str(path), path.stat().st_mtime)

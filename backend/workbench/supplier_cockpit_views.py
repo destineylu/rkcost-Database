@@ -34,8 +34,10 @@ def private_json(payload, status=200):
 
 
 def asset_version():
-    """Changes whenever the cockpit script or the chart library changes, so cached copies are never stale."""
-    return '%x' % int(max((STATIC / 'supplier-cockpit.js').stat().st_mtime, (STATIC / 'vendor' / 'echarts-5.6.0.min.js').stat().st_mtime))
+    """Changes whenever the cockpit script, the chart library or a map boundary file changes, so cached copies are never stale."""
+    files = [STATIC / 'supplier-cockpit.js', STATIC / 'vendor' / 'echarts-5.6.0.min.js', Path(geo.__file__)]
+    files += [geo.layer_source(name)['path'] for name in GEO_FILES]
+    return '%x' % int(max(f.stat().st_mtime for f in files))
 
 
 @require_GET

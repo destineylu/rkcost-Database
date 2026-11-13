@@ -220,10 +220,15 @@
   }
 
   // ------------------------------------------------------------------ map
+  // Region centres come from the boundary file in use, so markers share its coordinate system.
+  const centers = { china: {}, beijing: {} };
+  const LINE_REGIONS = ['境界线'];
   async function loadMaps() {
     const [cn, bj] = await Promise.all([getJSON(root.dataset.geoChina), getJSON(root.dataset.geoBeijing)]);
-    echarts.registerMap('china', cn);
-    echarts.registerMap('beijing', bj);
+    [['china', cn], ['beijing', bj]].forEach(([name, json]) => {
+      (json.features || []).forEach(f => { const p = f.properties || {}; if (p.cp && p.name) centers[name][p.name] = p.cp; });
+      echarts.registerMap(name, json);
+    });
   }
   function renderMap(g) {
     const c = chart('map');
@@ -234,6 +239,8 @@
     const pts = cn ? g.provinces.filter(p => p.lng != null).map(p => ({ name: p.name, lng: p.lng, lat: p.lat, suppliers: p.suppliers, confirmed: p.confirmed, contracts: p.contracts, extracted: p.extracted, top: [] }))
       : g.points.filter(inBj);
     if (cn) pts.forEach(p => { p.top = g.points.filter(x => x.province === p.name).flatMap(x => x.top).slice(0, 6); });
+    const atCentre = p => { const c = centers[cn ? 'china' : 'beijing'][p.name]; return c && (cn || p.level === 'district') ? Object.assign({}, p, { lng: c[0], lat: c[1] }) : p; };
+    pts.forEach((p, i) => { pts[i] = atCentre(p); });
     const maxS = Math.max(1, ...pts.map(p => p.suppliers));
     const size = n => 8 + Math.sqrt(n / maxS) * 34;
     const sites = g.sites.filter(s => cn || inBj(s));
@@ -283,19 +290,22 @@
       text: ['多', '少'], textStyle: { color: C.muted, fontSize: 10 }, inRange: { color: ['#0f2c52', '#1d4f91', '#2563eb', '#22d3ee'] } }];
     if (layer === 'heat') visual.push({ type: 'continuous', min: 0, max: Math.max(...pts.map(p => p.suppliers), 1), seriesIndex: 1, show: false, inRange: { color: ['rgba(34,211,238,0)', '#22d3ee', '#fbbf24', '#fb7185'] } });
     c.setOption({
-      tooltip: Object.assign({}, TT, { formatter: p => p.seriesType === 'map' ? (p.data && p.data.raw ? ptTip(p.data.raw) : tip(p.name, [['供应商', '暂无有依据的供应商']])) : '' }),
+      tooltip: Object.assign({}, TT, { formatter: p => p.seriesType === 'map' ? (LINE_REGIONS.includes(p.name) ? '' : p.data && p.data.raw ? ptTip(p.data.raw) : tip(p.name, [['供应商', '暂无有依据的供应商']])) : '' }),
       visualMap: visual,
-      geo: { map: cn ? 'china' : 'beijing', roam: true, zoom: cn ? 1.18 : 1, center: cn ? [104.5, 36.5] : undefined, scaleLimit: { min: .8, max: 8 },
-        layoutCenter: ['50%', '50%'], layoutSize: cn ? '118%' : '96%',
+      // The official national map is shown whole (South China Sea at true extent, never cropped or rearranged);
+      // the DataV schematic keeps its inset layout.
+      geo: Object.assign({ map: cn ? 'china' : 'beijing', roam: true, scaleLimit: { min: .8, max: 8 }, layoutCenter: ['50%', '50%'] },
+        cn && root.dataset.chinaSource === 'tianditu' ? { zoom: 1, layoutSize: '94%' } : cn ? { zoom: 1.18, center: [104.5, 36.5], layoutSize: '118%' } : { zoom: 1, layoutSize: '96%' }, {
         label: { show: !cn, color: 'rgba(219,234,254,.38)', fontSize: 10 },
         itemStyle: { areaColor: '#0b2140', borderColor: 'rgba(56,189,248,.45)', borderWidth: .8, shadowColor: 'rgba(14,165,233,.35)', shadowBlur: 12 },
-        emphasis: { label: { show: true, color: '#fff' }, itemStyle: { areaColor: '#155e75' } }, select: { disabled: true } },
+        emphasis: { label: { show: true, color: '#fff' }, itemStyle: { areaColor: '#155e75' } }, select: { disabled: true },
+        regions: LINE_REGIONS.map(name => ({ name, silent: true, label: { show: false }, emphasis: { disabled: true }, itemStyle: { borderColor: 'rgba(125,211,252,.75)', borderWidth: 1 } })) }),
       series
     }, true);
     c.off('click');
     c.on('click', p => {
       const name = p.name || (p.data && p.data.name);
-      if (!name) return;
+      if (!name || LINE_REGIONS.includes(name)) return;
       if (p.seriesName === '项目地点') return;
       if (cn) {
         if (name === '北京市') { state.map = 'beijing'; segOn('map', 'beijing'); setFilters({ province: '北京市', district: '' }); }
@@ -305,6 +315,7 @@
       }
     });
     const cov = g.coverage;
+    $$('[data-attrib]').forEach(el => { el.hidden = el.dataset.attrib !== (cn ? 'china' : 'beijing'); });
     $('[data-coverage]').textContent = '已上图 ' + cov.located + '/' + cov.suppliers + ' 家（已确认 ' + cov.confirmed + '）· ' + cov.unlocated + ' 家无地域依据未上图 · 工程地点 ' + cov.sites + ' 份合同';
   }
   function segOn(kind, value) { $$('[data-' + kind + ']').forEach(b => b.classList.toggle('on', b.dataset[kind] === value)); }
