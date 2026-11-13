@@ -157,7 +157,7 @@
     kpi('suppliers', k.suppliers, int, '档案共 ' + fmt(k.suppliers_total) + ' 家 · ' + k.lines + ' 条业务线');
     kpi('contracts', k.contracts, int, '供应商归属人工确认 ' + fmt(k.contracts_confirmed) + ' 份');
     kpi('extracted', wan(k.extracted_amount), w1, fmt(k.extracted_n) + ' 份可读出金额 · ' + fmt(k.amount_missing_n) + ' 份缺失或待核');
-    kpi('verified', wan(k.verified_amount), w1, fmt(k.verified_n) + ' 份已核实合同（含有效补充协议）');
+    kpi('verified', wan(k.verified_amount), w1, k.verified_n ? fmt(k.verified_n) + ' 份已核实合同（含有效补充协议）' : '尚无已核实台账合同；核实后在此统计');
     kpi('quotes', k.quote_rows, int, '来自 ' + fmt(k.quote_suppliers) + ' 家供应商合同中的原表报价');
     const loc = $('[data-kpi="located"] strong');
     loc.textContent = k.located + ' / ' + k.suppliers;
