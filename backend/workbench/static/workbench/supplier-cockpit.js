@@ -113,6 +113,7 @@
     renderLines(d.lines);
     renderTrend(d.trend);
     renderMap(d.geo);
+    renderRegion(d);
     renderRanking(d.ranking);
     renderAlerts(d.alerts);
     renderGraph(d.graph);
@@ -270,7 +271,9 @@
     const maxV = Math.max(1, ...regions.map(r => r.value));
     const series = [{ type: 'map', map: cn ? 'china' : 'beijing', geoIndex: 0, data: regions }];
     const layer = state.layer;
-    const ptTip = p => !p ? '' : tip(p.name, [['供应商', p.suppliers + ' 家'], ['其中已确认', p.confirmed + ' 家'], ['合同', p.contracts + ' 份'], ['合同文本金额', moneyText(p.extracted)]], p.top && p.top.length ? '主要：' + p.top.slice(0, 4).join('、') : '');
+    const cue = name => cn ? (name === '北京市' ? '点击查看北京区县' : '点击筛选该省（省级，不再下钻）') : '点击筛选该区';
+    const ptTip = p => !p ? '' : tip(p.name, [['供应商', p.suppliers + ' 家'], ['其中已确认', p.confirmed + ' 家'], ['合同', p.contracts + ' 份'], ['合同文本金额', moneyText(p.extracted)]],
+      (p.top && p.top.length ? '主要：' + p.top.slice(0, 4).join('、') + '。' : '') + cue(p.name));
     if (layer === 'heat') {
       series.push({ type: 'heatmap', coordinateSystem: 'geo', pointSize: cn ? 18 : 30, blurSize: cn ? 22 : 36, data: pts.map(p => [p.lng, p.lat, p.suppliers]) });
     } else {
@@ -296,29 +299,33 @@
     series.push({ name: '项目地点', type: 'scatter', coordinateSystem: 'geo', zlevel: 5, symbol: 'pin', symbolSize: 26, symbolOffset: [0, '-40%'],
       itemStyle: { color: C.amber, shadowBlur: 10, shadowColor: 'rgba(251,191,36,.6)' },
       data: sites.map(s => ({ name: s.name, value: [s.lng, s.lat, s.contracts], raw: s })),
-      tooltip: { formatter: x => tip('项目实施地点 · ' + x.data.raw.name, [['合同', x.data.raw.contracts + ' 份'], ['合同文本金额', moneyText(x.data.raw.extracted)]], '原文：' + (x.data.raw.examples || []).slice(0, 2).join('；')) } });
+      tooltip: { formatter: x => tip('项目实施地点 · ' + x.data.raw.name, [['合同', x.data.raw.contracts + ' 份'], ['合同文本金额', moneyText(x.data.raw.extracted)]], '原文：' + (x.data.raw.examples || []).slice(0, 2).join('；') + '。' + cue(cn ? x.data.raw.province : x.data.raw.name)) } });
     const visual = [{ type: 'continuous', min: 0, max: maxV, seriesIndex: 0, calculable: false, left: 12, bottom: 12, itemWidth: 10, itemHeight: 90,
       text: ['多', '少'], textStyle: { color: C.muted, fontSize: 10 }, inRange: { color: ['#0f2c52', '#1d4f91', '#2563eb', '#22d3ee'] } }];
     if (layer === 'heat') visual.push({ type: 'continuous', min: 0, max: Math.max(...pts.map(p => p.suppliers), 1), seriesIndex: 1, show: false, inRange: { color: ['rgba(34,211,238,0)', '#22d3ee', '#fbbf24', '#fb7185'] } });
     c.setOption({
-      tooltip: Object.assign({}, TT, { formatter: p => p.seriesType === 'map' ? (LINE_REGIONS.includes(p.name) ? '' : p.data && p.data.raw ? ptTip(p.data.raw) : tip(p.name, [['供应商', '暂无有依据的供应商']])) : '' }),
+      tooltip: Object.assign({}, TT, { formatter: p => p.seriesType === 'map' ? (LINE_REGIONS.includes(p.name) ? '' : p.data && p.data.raw ? ptTip(p.data.raw) : tip(p.name, [['供应商', '暂无有地域依据的供应商']])) : '' }),
       visualMap: visual,
       // The official map is shown whole: South China Sea at its true extent, never cropped or rearranged.
       geo: Object.assign({ map: cn ? 'china' : 'beijing', roam: true, scaleLimit: { min: .8, max: 8 }, layoutCenter: ['50%', '50%'], zoom: 1, layoutSize: cn ? '94%' : '96%' }, {
         label: { show: !cn, color: 'rgba(219,234,254,.38)', fontSize: 10 },
         itemStyle: { areaColor: '#0b2140', borderColor: 'rgba(56,189,248,.45)', borderWidth: .8, shadowColor: 'rgba(14,165,233,.35)', shadowBlur: 12 },
         emphasis: { label: { show: true, color: '#fff' }, itemStyle: { areaColor: '#155e75' } }, select: { disabled: true },
-        regions: LINE_REGIONS.map(name => ({ name, silent: true, label: { show: false }, emphasis: { disabled: true }, itemStyle: { borderColor: 'rgba(125,211,252,.75)', borderWidth: 1 } })) }),
+        regions: LINE_REGIONS.map(name => ({ name, silent: true, label: { show: false }, emphasis: { disabled: true }, itemStyle: { borderColor: 'rgba(125,211,252,.75)', borderWidth: 1 } }))
+          .concat([cn ? state.filters.province : state.filters.district].filter(Boolean).map(name => ({ name, itemStyle: { borderColor: C.amber, borderWidth: 2, shadowColor: 'rgba(251,191,36,.6)', shadowBlur: 14 } }))) }),
       series
     }, true);
     c.off('click');
     c.on('click', p => {
-      const name = p.name || (p.data && p.data.name);
+      // A work-site pin sits on its region: clicking it acts as clicking that province (national) or district (Beijing).
+      const site = p.seriesName === '项目地点' && p.data && p.data.raw;
+      const name = site ? (cn ? site.province : (centers.beijing[site.name] ? site.name : '')) : p.name || (p.data && p.data.name);
       if (!name || LINE_REGIONS.includes(name)) return;
-      if (p.seriesName === '项目地点') return;
       if (cn) {
         if (name === '北京市') { state.map = 'beijing'; segOn('map', 'beijing'); setFilters({ province: '北京市', district: '' }); }
-        else setFilters({ province: state.filters.province === name ? '' : name, district: '' });
+        else if (state.filters.province === name) setFilters({ province: '', district: '' });
+        else if (!g.provinces.some(x => x.name === name)) showRegionNote(name);
+        else setFilters({ province: name, district: '' });
       } else {
         setFilters({ province: '北京市', district: state.filters.district === name ? '' : name });
       }
@@ -326,6 +333,36 @@
     const cov = g.coverage;
     $('[data-coverage]').textContent = '已上图 ' + cov.located + '/' + cov.suppliers + ' 家（已确认 ' + cov.confirmed + '）· ' + cov.unlocated + ' 家无地域依据未上图 · 工程地点 ' + cov.sites + ' 份合同';
   }
+  // 地区概览: the selected province (or Beijing district) from the same filtered, permission-scoped data as every panel.
+  function showRegionNote(name) {
+    const box = $('[data-region]');
+    box.hidden = false;
+    box.innerHTML = '<header><b>' + esc(name) + '</b><button type="button" class="ck-x small" data-region-close aria-label="关闭">×</button></header><p class="ck-empty">暂无有地域依据的供应商（信用代码、合同地址或档案登记），未作筛选。</p>';
+  }
+  function renderRegion(d) {
+    const box = $('[data-region]');
+    const f = state.filters;
+    const name = f.district || f.province;
+    if (!name) { box.hidden = true; box.innerHTML = ''; return; }
+    const k = d.kpis, rows = d.ranking || [];
+    // Counts come from the uncapped metrics; the ranking list itself is limited to the top 60.
+    const confirmed = k.located_confirmed, pending = k.located - k.located_confirmed;
+    const ys = k.years && k.years.length ? (k.years[0] === k.years[1] ? k.years[0] + ' 年' : k.years[0] + '–' + k.years[1] + ' 年') : '年份未注明';
+    const level = f.district ? '区县' : f.province === '北京市' ? '直辖市 · 可查看区县' : '省级 · 不再下钻';
+    box.hidden = false;
+    box.innerHTML = '<header><div><b>' + esc(name) + '</b><small>' + level + '</small></div><button type="button" class="ck-x small" data-clear="' + (f.district ? 'district' : 'province') + '" aria-label="清除地区筛选">×</button></header>'
+      + '<div class="ck-region-kpis"><div><span>供应商</span><b>' + fmt(k.suppliers) + '</b><small>地域已确认 ' + confirmed + ' · 待确认 ' + pending + '</small></div>'
+      + '<div><span>合同（项目）</span><b>' + fmt(k.contracts) + '</b><small>' + ys + '</small></div>'
+      + '<div><span>合同文本金额</span><b>' + moneyText(k.extracted_amount) + '</b><small>未核实 · ' + k.extracted_n + ' 份可读出</small></div>'
+      + '<div><span>正式金额</span><b>' + moneyText(k.verified_amount) + '</b><small>' + k.verified_n + ' 份已核实</small></div></div>'
+      + (d.lines.length ? '<p class="ck-region-lines">主要业务线：' + d.lines.slice(0, 3).map(l => esc(l.name) + ' ' + l.contracts + ' 份').join('，') + '</p>' : '')
+      + '<ol class="ck-region-list">' + rows.slice(0, 12).map(r => '<li><button type="button" data-region-sid="' + esc(r.id) + '"><span>' + esc(short(r.name.replace(/有限公司|有限责任公司/g, ''), 14)) + '</span><em>' + r.contracts + ' 份 · ' + moneyText(r.extracted) + '</em>'
+        + '<i class="' + (r.place_state === 'confirmed' ? 'ok' : 'cand') + '">' + (r.place_state === 'confirmed' ? '已确认' : '待确认') + '</i></button></li>').join('') + '</ol>'
+      + (k.suppliers > 12 ? '<p class="ck-note">另有 ' + (k.suppliers - Math.min(12, rows.length)) + ' 家，按金额见右侧排行榜</p>' : '')
+      + '<p class="ck-note">供应商按所在地筛选；地域依据见画像中的“地域证据”。</p>';
+    $$('[data-region-sid]', box).forEach(b => b.addEventListener('click', () => openProfile(b.dataset.regionSid)));
+  }
+
   function segOn(kind, value) { $$('[data-' + kind + ']').forEach(b => b.classList.toggle('on', b.dataset[kind] === value)); }
 
   // ------------------------------------------------------------------ ranking / alerts
@@ -620,6 +657,7 @@
     else if (b.dataset.action === 'reset') { state.map = 'china'; segOn('map', 'china'); setFilters({}, true); }
     else if (b.dataset.action === 'graph-reset') setFilters({ supplier: '' });
     else if (b.dataset.action === 'fullscreen') { if (root.classList.contains('ck-full')) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); } else { setFull(true); if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); } }
+    else if (b.hasAttribute('data-region-close')) { $('[data-region]').hidden = true; }
     else if (b.dataset.q) { $('[data-ask-form] input').value = b.dataset.q; ask(b.dataset.q); }
   });
   $$('[data-filter]').forEach(sel => sel.addEventListener('change', () => setFilters({ [sel.dataset.filter]: sel.value })));

@@ -264,6 +264,9 @@ def contract_url(scope, row):
     return reverse('workbench:supplier_history_detail', args=[row.pk]) if scope.links else ''
 
 
+CONCENTRATION_MIN = 6
+
+
 def concentration(amounts):
     values = sorted((v for v in amounts.values() if v > 0), reverse=True)
     total = sum(values, ZERO)
@@ -471,7 +474,8 @@ def alerts(scope, rows, by_supplier, extracted, lines, quotes, places, conc, tre
     """管理提示 computed from the data; each says its basis and links to the rows behind it."""
     out = []
     names = {r.supplier_id: r.supplier.name for r in rows}
-    if conc and conc['level'] != 'low':
+    # Concentration says something only across enough suppliers: three suppliers are trivially '100% in the top five'.
+    if conc and conc['level'] != 'low' and conc['suppliers'] >= CONCENTRATION_MIN:
         out.append({'level': 'high' if conc['level'] == 'high' else 'medium', 'kind': 'concentration', 'title': '合作金额集中度偏高',
                     'detail': f"前 5 家供应商占合同文本金额 {conc['top5']}%，HHI {conc['hhi']}；{conc['n80']} 家覆盖 80% 金额。",
                     'basis': conc['basis'], 'action': {'type': 'panel', 'target': 'concentration'}})

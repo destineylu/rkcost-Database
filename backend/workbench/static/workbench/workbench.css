@@ -1099,3 +1099,27 @@ body.ck-presenting{overflow:hidden}
 .ck-orig{font-size:11px;margin-left:6px;padding:0 6px;border:1px solid rgba(56,189,248,.4);border-radius:5px}
 .ck-drawer{--ck-panel:rgba(9,26,50,.78);--ck-line:rgba(56,189,248,.18);--ck-line-2:rgba(56,189,248,.34);--ck-ink:#e2efff;--ck-muted:#87a2c4;--ck-teal:#2dd4bf;--ck-cyan:#38bdf8;--ck-amber:#fbbf24;--ck-rose:#fb7185}
 .ck-drawer h2,.ck-drawer h3{color:var(--ck-ink)}.ck-drawer a{color:var(--ck-cyan)}.ck-drawer a:hover{color:#7dd3fc}
+
+/* cockpit · province summary card (province-level filter; Beijing keeps its districts) */
+.ck-map-wrap{position:relative}
+.ck-region{position:absolute;top:8px;left:8px;width:min(300px,46%);max-height:calc(100% - 16px);overflow:auto;z-index:3;padding:10px 12px;border-radius:12px;
+  background:rgba(6,18,36,.88);border:1px solid rgba(251,191,36,.45);box-shadow:0 10px 30px rgba(0,0,0,.4);backdrop-filter:blur(6px);animation:ck-in .25s ease;scrollbar-width:thin;scrollbar-color:#1e3a5f transparent}
+.ck-region[hidden]{display:none}
+.ck-region header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.ck-region header b{display:block;font-size:15px;color:#fff;letter-spacing:1px}
+.ck-region header small{font-size:11px;color:#fcd34d}
+.ck .ck-region .ck-x.small,.ck .ck-x.small{width:24px;height:24px;font-size:14px;min-height:0;padding:0;background:transparent;border:1px solid var(--ck-line-2);color:var(--ck-ink);border-radius:6px}
+.ck-region-kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ck-region-kpis div{background:rgba(15,40,72,.55);border:1px solid var(--ck-line);border-radius:8px;padding:5px 7px;min-width:0}
+.ck-region-kpis span{display:block;font-size:10.5px;color:var(--ck-muted)}
+.ck-region-kpis b{display:block;font-size:15px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-region-kpis small{display:block;font-size:10px;color:var(--ck-muted)}
+.ck-region-lines{font-size:11.5px;color:#bcd0ea;margin:8px 0 4px}
+.ck-region-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ck .ck-region-list button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;text-align:left;min-height:0;font-weight:400;padding:5px 7px;border-radius:7px;background:rgba(15,40,72,.4);border:1px solid var(--ck-line);color:var(--ck-ink)}
+.ck .ck-region-list button:hover{border-color:rgba(45,212,191,.6);background:rgba(45,212,191,.1)}
+.ck-region-list span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-region-list em{grid-column:1;font-style:normal;font-size:10.5px;color:var(--ck-muted)}
+.ck-region-list i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:10px;padding:0 5px;border-radius:4px}
+.ck-region-list i.ok{color:#99f6e4;border:1px solid rgba(45,212,191,.45)}.ck-region-list i.cand{color:#bae6fd;border:1px dashed rgba(56,189,248,.5)}
+@media (max-width:760px){.ck-region{position:static;width:auto;max-height:none;margin-top:8px}}

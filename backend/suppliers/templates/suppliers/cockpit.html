@@ -43,7 +43,7 @@
     <section class="ck-panel ck-map-panel"><header><h2>供应商地域分布与合作流向</h2>
       <div class="ck-seg" role="group" aria-label="地图范围"><button type="button" class="on" data-map="china">全国</button><button type="button" data-map="beijing">北京</button></div>
       <div class="ck-seg" role="group" aria-label="图层"><button type="button" class="on" data-layer="bubble">分布</button><button type="button" data-layer="heat">热力</button><button type="button" data-layer="flow">流向</button></div></header>
-      <div class="ck-chart ck-map" data-chart="map"></div>
+      <div class="ck-map-wrap"><div class="ck-chart ck-map" data-chart="map"></div><aside class="ck-region" data-region hidden aria-live="polite"></aside></div>
       <footer class="ck-map-foot"><span class="ck-legend"><i class="dot solid"></i>已确认/档案</span><span class="ck-legend"><i class="dot ring"></i>原文提取·待确认</span><span class="ck-legend"><i class="dot site"></i>项目实施地点</span><span data-coverage></span>{% if not limited %}<a href="{% url 'workbench:supplier_cockpit_locations' %}">补充与确认地域 →</a>{% endif %}
         {% for key, src in map_source.layers.items %}<span class="ck-attrib{% if src.key != 'tianditu' %} warn{% endif %}" data-attrib="{{ key }}"{% if key != 'china' %} hidden{% endif %}>{% if src.key == 'tianditu' %}{{ src.layer }}：{{ src.label }} · {{ src.approval }} · {{ src.use }}{% else %}{{ src.layer }}未显示：{{ src.note }}{% endif %}</span>{% endfor %}</footer>
     </section>

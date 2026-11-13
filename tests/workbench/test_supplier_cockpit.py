@@ -181,6 +181,11 @@ class CockpitTests(CockpitFixture, TestCase):
         self.assertEqual({p['name'] for p in d['geo']['provinces']}, {'北京市', '上海市'})
         self.assertTrue(d['geo']['flows'])       # 上海 supplier -> 海淀 site, both from the originals
 
+    def test_small_selection_raises_no_concentration_alert(self):
+        d = cockpit.build(self.admin, {'line': '设备设施中心'})
+        self.assertLess(d['concentration']['suppliers'], cockpit.CONCENTRATION_MIN)
+        self.assertFalse([a for a in d['alerts'] if a['kind'] == 'concentration'])
+
     def test_filters(self):
         d = cockpit.build(self.admin, {'year_from': '2025', 'year_to': '2025', 'line': '设备设施中心'})
         self.assertEqual(d['kpis']['contracts'], 2)
@@ -339,6 +344,9 @@ class CockpitDeliveryTests(CockpitFixture, TestCase):
             self.assertIsNone(geo.boundary('china'))
             self.tianditu_file(folder, 'china.geojson', provinces, lines=8)
             self.tianditu_file(folder, 'beijingshi.geojson', ['110000'])           # city outline: neither layer uses it
+            # Single-province downloads (other provinces are filtered at province level only) never form a layer.
+            self.tianditu_file(folder, '江苏省_省.geojson', ['320000'])
+            self.tianditu_file(folder, '上海市_市.geojson', ['310000'])
             # One file per district, as 天地图 downloads them, merged into one layer.
             for code in districts[:15]:
                 self.tianditu_file(folder, f'{code}_县.geojson', [code])
@@ -354,6 +362,8 @@ class CockpitDeliveryTests(CockpitFixture, TestCase):
             self.assertIn('GS（2024）0650', src['approval'])
             beijing = json.loads(geo.boundary('beijing'))
             self.assertEqual(sorted(f['properties']['code'] for f in beijing['features']), districts)
+            self.assertEqual(set(src['layers']), {'china', 'beijing'})
+            self.assertEqual(src['layers']['china']['files'], ['china.geojson'])
             china = json.loads(geo.boundary('china'))
             self.assertEqual(sum(f['properties']['name'] == '境界线' for f in china['features']), 8)
             for feature in china['features'] + beijing['features']:
