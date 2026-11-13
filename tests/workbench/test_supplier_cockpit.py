@@ -229,6 +229,21 @@ class CockpitTests(CockpitFixture, TestCase):
         self.assertIn('没有', r['text'])
         self.assertFalse(r.get('table'))
 
+    def test_questions_about_a_place(self):
+        geo.scan()
+        r = insight.answer(self.admin, '上海的供应商有哪些')
+        self.assertEqual((r['intent'], r['filters']['province']), ('place', '上海市'))
+        self.assertEqual([row[0] for row in r['table']['rows']], [self.c.name])
+        self.assertIn('待确认', r['text'])
+        r = insight.answer(self.admin, '海淀区合作金额前5')
+        self.assertEqual((r['filters']['province'], r['filters']['district']), ('北京市', '海淀区'))
+        self.assertEqual([row[0] for row in r['table']['rows']], [self.a.name])
+        r = insight.answer(self.admin, '四川省的供应商有哪些')
+        self.assertIn('暂无有地域依据', r['text'])
+        self.assertFalse(r.get('table'))
+        # A place inside a supplier's own name is not a place filter.
+        self.assertEqual(insight.answer(self.admin, '北京甲机电合作历史')['filters']['province'], '')
+
     def test_assistant_tool_runs_in_scope(self):
         from backend.assistant import tools
         out = tools.run('supplier_insight', {'actor': self.admin, 'can_sql': False}, {'q': '合作金额前5的供应商'})

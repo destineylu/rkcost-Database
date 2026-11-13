@@ -605,14 +605,20 @@
       + (r.evidence && r.evidence.length ? '<div class="ck-evidence"><h3>证据来源</h3>' + r.evidence.map(e => '<div class="ck-ev"><b>' + esc(short(e.label, 30)) + '</b><span>' + esc(e.snippet || '') + '</span>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">原始记录 →</a>' : '') + '</div>').join('') + '</div>' : '')
       + '<p class="ck-note">' + esc(r.program) + '</p>';
     const apply = $('[data-apply]', box);
-    if (apply) apply.addEventListener('click', () => { setFilters({ year_from: r.filters.year_from ? String(r.filters.year_from) : '', year_to: r.filters.year_to ? String(r.filters.year_to) : '', line: r.filters.line || '', supplier: r.filters.supplier || '' }, true); root.scrollIntoView({ behavior: 'smooth' }); });
+    if (apply) apply.addEventListener('click', () => {
+      const f = r.filters;
+      if (f.district || f.province === '北京市') { state.map = 'beijing'; segOn('map', 'beijing'); } else { state.map = 'china'; segOn('map', 'china'); }
+      setFilters({ year_from: f.year_from ? String(f.year_from) : '', year_to: f.year_to ? String(f.year_to) : '', line: f.line || '', supplier: f.supplier || '',
+                   province: f.province || '', district: f.district || '' }, true);
+      root.scrollIntoView({ behavior: 'smooth' });
+    });
     const op = $('[data-open-profile]', box);
     if (op) op.addEventListener('click', () => openProfile(r.profile_id));
     $$('tr[data-sid]', box).forEach(tr => tr.addEventListener('click', e => { if (e.target.tagName !== 'A') openProfile(tr.dataset.sid); }));
     if (r.chart) answerChart(r.chart);
     if (r.map_focus) { state.map = 'china'; segOn('map', 'china'); renderMap(state.data.geo); }
   }
-  const hasFilters = f => f && (f.year_from || f.year_to || f.line || f.supplier);
+  const hasFilters = f => f && (f.year_from || f.year_to || f.line || f.supplier || f.province || f.district);
   function answerChart(spec) {
     if (charts.answer) charts.answer.dispose();
     delete charts.answer;

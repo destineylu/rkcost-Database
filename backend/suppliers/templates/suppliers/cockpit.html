@@ -68,7 +68,7 @@
   <section class="ck-panel ck-ask" id="cockpit-ask"><header><h2><svg class="icon"><use href="#i-spark"/></svg> 智能问答</h2><small>程序按你的权限范围计算并给出证据；需要更深入的推理可转到 AI 助手</small></header>
     <form class="ck-ask-form" data-ask-form>{% csrf_token %}<input name="question" maxlength="300" autocomplete="off" placeholder="例如：2025年合作金额前10的供应商 / 迅达电梯合作历史 / 冷却水泵单价对比 / 供应商集中度如何" aria-label="向驾驶舱提问"><button class="ck-btn" type="submit">提问</button></form>
     <div class="ck-suggest" data-suggest>
-      <button type="button" data-q="合作金额前10的供应商">合作金额前10</button><button type="button" data-q="供应商集中度如何">集中度</button><button type="button" data-q="有哪些风险和异常">风险与异常</button><button type="button" data-q="供应商分布在哪些地区">地域分布</button><button type="button" data-q="近三年合作趋势">近三年趋势</button><button type="button" data-q="控制器安装单价对比">报价对比</button>
+      <button type="button" data-q="合作金额前10的供应商">合作金额前10</button><button type="button" data-q="供应商集中度如何">集中度</button><button type="button" data-q="有哪些风险和异常">风险与异常</button><button type="button" data-q="供应商分布在哪些地区">地域分布</button><button type="button" data-q="江苏省的供应商有哪些">某省供应商</button><button type="button" data-q="近三年合作趋势">近三年趋势</button><button type="button" data-q="控制器安装单价对比">报价对比</button>
     </div>
     <div class="ck-answer" data-answer hidden></div>
   </section>

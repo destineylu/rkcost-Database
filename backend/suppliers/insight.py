@@ -10,7 +10,7 @@ from datetime import date
 from urllib.parse import quote
 from decimal import Decimal
 
-from . import cockpit, history
+from . import cockpit, geo, history
 
 STOP = re.compile(r'供应商|单位|公司|合作|历史|情况|分析|对比|比较|比价|价格|单价|报价|多少|哪些|哪家|哪个|是否|有没有|请|帮我|帮忙|看看|看下|一下|查询|查一下|查|列出|显示|给我|'
                   r'各家|各个|各|所有|全部|的|了|吗|呢|和|与|及|在|是|有|最|贵|便宜|高|低|差异|差距|区别|多|年度|每年|近|年|份|元|万元|什么|怎么样|如何|统计|金额|合同|项目|'
@@ -102,12 +102,43 @@ def match_line(scope, q):
     return max(hits, key=len) if hits else ''
 
 
-def term_of(q, supplier, line):
+def without_supplier(q, supplier):
     text = q
     if supplier:
         for k in sorted(keys_of(supplier.name)[0], key=len, reverse=True):
             text = text.replace(k, ' ')
         text = text.replace(supplier.name, ' ')
+        prefix = keys_of(supplier.name)[1]
+        if prefix:
+            # “北京甲机电…”: the short form may be written with its city in front; neither is a place in the question.
+            text = re.sub('(?:' + REGION.pattern.lstrip('^') + ')?' + re.escape(prefix), ' ', text)
+    return text
+
+
+def match_place(q, supplier=None):
+    """(province, district) named in the question: a province in full or short form (江苏省/江苏), or a Beijing district
+    (海淀区/海淀) — the only district level the map has. A matched supplier's own name never counts as a place."""
+    text = without_supplier(q, supplier)
+    best, best_len = ('', ''), 0
+    for code, row in geo.divisions().items():
+        if row['level'] == 'province':
+            forms, found = (row['name'], geo.short(row['name'])), (row['name'], '')
+        elif code.startswith('1101') and row['level'] == 'district':
+            forms, found = (row['name'], row['name'][:-1]), ('北京市', row['name'])
+        else:
+            continue
+        for form in forms:
+            if len(form) >= 2 and form in text and len(form) > best_len:
+                best, best_len = found, len(form)
+    return best
+
+
+def term_of(q, supplier, line):
+    text = without_supplier(q, supplier)
+    province, district = match_place(q, supplier)
+    for name in (district, district[:-1] if district else '', province, geo.short(province) if province else ''):
+        if name:
+            text = text.replace(name, ' ')
     if line:
         text = text.replace(line, ' ')
     text = re.sub(r'20\d\d', ' ', text)
@@ -129,10 +160,13 @@ def answer(actor, question, *, scope=None, action='preview'):
     year_from, year_to = years_of(q)
     supplier = match_supplier(scope, q)
     line = match_line(scope, q)
+    province, district = match_place(q, supplier)
     intent = next((name for name, rx in INTENTS if rx.search(q)), 'supplier' if supplier else 'overview')
-    params = {'year_from': year_from or '', 'year_to': year_to or '', 'line': line}
+    if (province or district) and intent in ('geo', 'overview'):
+        intent = 'place'          # “江苏省的供应商有哪些”: that place's suppliers, not the national distribution
+    params = {'year_from': year_from or '', 'year_to': year_to or '', 'line': line, 'province': province, 'district': district}
     span = (f'{year_from}–{year_to} 年' if year_from != year_to else f'{year_from} 年') if year_from else '全部年份'
-    scope_text = '、'.join(x for x in (span, line, supplier.name if supplier else '') if x)
+    scope_text = '、'.join(x for x in (span, district or province, line, supplier.name if supplier else '') if x)
     out = {'question': q, 'intent': intent, 'scope': scope_text, 'filters': {**params, 'supplier': str(supplier.pk) if supplier else ''},
            'chart': None, 'table': None, 'evidence': [], 'program': '程序按当前账号可见数据计算，数值可追溯到合同与报价原件。',
            'assistant_url': '/assistant/?q=' + quote(q)}
@@ -168,6 +202,21 @@ def ranking(actor, scope, q, params, supplier, line, out):
         table={'columns': ['供应商', '合同份数', '合同文本金额', '正式金额', '楼栋', '所在地', '最近合作'],
                'rows': [[r['name'], r['contracts'], money_text(r['extracted']), money_text(r['verified']), '、'.join(b + '座' for b in r['buildings']) or '—', (r['place'] + ('' if r['place_state'] == 'confirmed' else '（待确认）')) if r['place'] else '无依据', r['last'] or '—'] for r in rows],
                'links': [r['url'] for r in rows], 'ids': [r['id'] for r in rows]})
+    return out
+
+
+def place_answer(actor, scope, q, params, supplier, line, out):
+    data = cockpit.build(actor, params, scope=scope)
+    k, name = data['kpis'], params['district'] or params['province']
+    if not k['suppliers']:
+        out.update(title=f'{name}合作供应商', text=f'{name}暂无有地域依据（信用代码、合同地址或档案登记）的合作供应商；无依据的供应商不按名称推断所在地。')
+        return out
+    out = ranking(actor, scope, q, params, supplier, line, out)
+    pending = k['located'] - k['located_confirmed']
+    out['title'] = f'{name}合作供应商（{k["suppliers"]} 家）'
+    out['text'] = (f"{out['scope']}：{k['suppliers']} 家供应商（所在地已确认 {k['located_confirmed']} 家、原文提取待确认 {pending} 家），"
+                   f"{k['contracts']} 份历史合同，合同文本金额 {money_text(k['extracted_amount'])}（未核实），正式金额 {money_text(k['verified_amount'])}。"
+                   + ('主要业务线：' + '、'.join(f"{l['name']} {l['contracts']} 份" for l in data['lines'][:3]) + '。' if data['lines'] else ''))
     return out
 
 
@@ -251,7 +300,9 @@ def line_answer(actor, scope, q, params, supplier, line, out):
 
 def price(actor, scope, q, params, supplier, line, out):
     term = term_of(q, supplier, line)
-    rows = cockpit.apply(scope, cockpit.parse_filters(params))
+    filters = cockpit.parse_filters(params)
+    places = geo.supplier_places(list({r.supplier_id: r.supplier for r in scope.rows}.values())) if (filters['province'] or filters['district']) else None
+    rows = cockpit.apply(scope, filters, places)
     quotes = cockpit.quote_rows(rows)
     comps = cockpit.price_comparisons(quotes, focus=supplier.pk if supplier else None, term=term, limit=12,
                                       min_ratio=None if (term or supplier) else Decimal('2'))
@@ -302,7 +353,7 @@ def supplier_answer(actor, scope, q, params, supplier, line, out):
     return out
 
 
-HANDLERS = {'overview': overview, 'ranking': ranking, 'concentration': concentration, 'risk': risk, 'geo': geo_answer,
+HANDLERS = {'place': place_answer, 'overview': overview, 'ranking': ranking, 'concentration': concentration, 'risk': risk, 'geo': geo_answer,
             'trend': trend, 'line': line_answer, 'price': price, 'supplier': supplier_answer}
 
 
