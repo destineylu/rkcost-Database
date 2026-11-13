@@ -60,6 +60,11 @@ def line_of(row):
     return head or LINE_UNKNOWN
 
 
+def simulated_contract(contract):
+    return (history.is_simulated(contract.supplier.name) or history.is_simulated(contract.title)
+            or contract.contract_number.upper().startswith('SIMULATION'))
+
+
 class Scope:
     """The contracts and ledger rows one account may see, for one action (preview or ai)."""
 
@@ -79,8 +84,13 @@ class Scope:
             from backend.workbench.document_business import allowed_contracts
             ids = set(allowed_contracts(actor, action).exclude(supplier_contract__isnull=True).values_list('supplier_contract_id', flat=True))
             ledger = [r for r in ledger if r['contract'].pk in ids]
-        self.rows, self.ledger = rows, ledger
-        self.supplier_total = scoped_suppliers(actor).count() if not self.limited else len({r.supplier_id for r in rows})
+        # Simulation records left by acceptance runs (【模拟】 suppliers, SIMULATION- contracts) are never business data.
+        real_rows = [r for r in rows if not history.is_simulated(r.supplier.name)]
+        real_ledger = [r for r in ledger if not simulated_contract(r['contract'])]
+        self.simulated = (len(rows) - len(real_rows)) + (len(ledger) - len(real_ledger))
+        self.rows, self.ledger = real_rows, real_ledger
+        self.supplier_total = (sum(1 for s in scoped_suppliers(actor).only('name') if not history.is_simulated(s.name)) if not self.limited
+                               else len({r.supplier_id for r in real_rows}))
 
     def _documents_allowed(self, rows):
         from backend.core.models import SourceOccurrence
@@ -389,7 +399,8 @@ def build(actor, params=None, *, scope=None):
             'notes': {'extracted': '合同文本金额：从合同正文金额条款读取，可追溯到文件与段落，未经核实，不与正式金额相加。',
                       'verified': '正式金额：已核实合同台账＋已核实补充协议。',
                       'location': '地域：统一社会信用代码登记机关、合同乙方地址或档案地址；候选为原文提取、待人工确认，绝不按名称推断。',
-                      'performance': '履约评分、风险评级：系统中尚无已确认的评价记录时不显示分数。'}}
+                      'performance': '履约评分、风险评级：系统中尚无已确认的评价记录时不显示分数。',
+                      'simulation': f'验收演练留下的模拟记录（【模拟】供应商、SIMULATION- 合同）不计入任何指标{"（本范围已排除 %d 条）" % scope.simulated if scope.simulated else ""}。'}}
 
 
 def building_counts(rows):

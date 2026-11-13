@@ -186,6 +186,17 @@ class CockpitTests(CockpitFixture, TestCase):
         self.assertLess(d['concentration']['suppliers'], cockpit.CONCENTRATION_MIN)
         self.assertFalse([a for a in d['alerts'] if a['kind'] == 'concentration'])
 
+    def test_simulation_records_never_count(self):
+        from datetime import date
+        sim = Supplier.objects.create(supplier_code='SIM', name='【模拟】验收演示供应商有限公司')
+        project = SupplierProject.objects.get(project_code='P1')
+        SupplierContract.objects.create(contract_number='SIMULATION-ACCEPT-01', title='模拟合同', supplier=sim, project=project,
+                                        signed_date=date(2025, 1, 1), base_amount=Decimal('100000'), record_state='verified', evidence_reference='模拟验收记录 SIM-01')
+        d = cockpit.build(self.admin, {})
+        self.assertEqual(Decimal(d['kpis']['verified_amount']), Decimal('88000'))   # the real verified contract only
+        self.assertEqual(d['kpis']['suppliers_total'], 3)
+        self.assertIn('已排除 1 条', d['notes']['simulation'])
+
     def test_filters(self):
         d = cockpit.build(self.admin, {'year_from': '2025', 'year_to': '2025', 'line': '设备设施中心'})
         self.assertEqual(d['kpis']['contracts'], 2)
