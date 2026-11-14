@@ -1262,10 +1262,22 @@ main button:not([class]){font-weight:550;box-shadow:0 1px 2px rgba(16,24,40,.08)
 @media(max-width:640px){.data-strip{grid-template-columns:1fr}.data-strip>div{border-right:0!important;border-bottom:1px solid var(--line)!important}.data-strip>div:last-child{border-bottom:0!important}}
 
 /* Labelled form stacks (label above control, one consistent column) */
-.upload-form{display:grid;gap:14px;max-width:760px}
-form.upload-form>label{display:flex!important;flex-direction:column;align-items:stretch!important;text-align:left;justify-content:flex-start;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);margin:0}
-.upload-form>label>input,.upload-form>label>select{width:100%;font-weight:400}
-.upload-form>p{margin:0;color:var(--muted);font-size:12.5px}
-.upload-form>button{justify-self:start}
+:is(.upload-form,.fee-form){display:grid;gap:14px;max-width:760px}
+form:is(.upload-form,.fee-form)>label{display:flex!important;flex-direction:column;align-items:stretch!important;text-align:left;justify-content:flex-start;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);margin:0}
+:is(.upload-form,.fee-form)>label>:is(input,select,textarea){width:100%;font-weight:400;margin:0!important}
+:is(.upload-form,.fee-form)>p{margin:0;color:var(--muted);font-size:12.5px}
+:is(.upload-form,.fee-form)>button{justify-self:start}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:13px;color:var(--ink-2);background:#fff;border:1px solid var(--line-strong);border-radius:8px;padding:5px 12px;margin-right:12px;cursor:pointer;box-shadow:var(--shadow)}
 input[type=file]::file-selector-button:hover{background:var(--surface-2)}
+
+/* Quote fee & tax breakdown (estimate or explicit) */
+.fee-summary{margin-top:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);padding:14px 16px}
+.fee-summary.is-estimate{border-color:#f3d9a4;background:linear-gradient(180deg,#fffbf2,#fff 80%)}
+.fee-summary-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.fee-summary-head strong{font-size:14px}
+.fee-table{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 10px}
+.fee-table th,.fee-table td{padding:7px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:500;vertical-align:top}
+.fee-table th small{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:1px}
+.fee-table td.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
+.fee-table tfoot th,.fee-table tfoot td{border-bottom:0;padding-top:10px;font-size:15px;font-weight:650;color:var(--primary-700)}
+.fee-summary.is-estimate .fee-table tfoot th,.fee-summary.is-estimate .fee-table tfoot td{color:#8a5a00}

@@ -46,6 +46,21 @@ def require_admin(actor):
     if not actor.is_active or not actor.is_superuser:raise PermissionDenied('需要系统超级管理员权限')
 
 
+
+def fee_rates(post):
+    """Default quote estimate rates (percent); validated so a typo cannot reach every quote."""
+    from decimal import Decimal,InvalidOperation
+    from backend.quotation.services import FEE_DEFAULTS
+    out={}
+    labels={'quote_measures_rate':'措施费默认费率','quote_fees_rate':'规费默认费率','quote_vat_rate':'增值税默认税率'}
+    for key,fallback in FEE_DEFAULTS.items():
+        raw=(post.get(key) or fallback).strip()
+        try:value=Decimal(raw)
+        except InvalidOperation:raise ValueError(labels[key]+'请输入数字')
+        if not value.is_finite() or not 0<=value<=100:raise ValueError(labels[key]+'应在0至100之间')
+        out[key]=format(value.normalize(),'f')
+    return out
+
 @login_required
 @require_http_methods(['GET','POST'])
 def settings_page(request):
@@ -76,6 +91,7 @@ def settings_page(request):
                 models,active=model_settings.parse(request.POST)
                 values={'upload_batch_limit':count,'upload_file_mb':size,'ai_models':models,'ai_active':active,
                     'quote_template_title':request.POST.get('quote_template_title','工程报价书').strip()[:100],
+                    **fee_rates(request.POST),
                     'ai_inference_enabled':False,
                     'assistant_enabled':request.POST.get('assistant_enabled')=='yes',
                     'assistant_routing_enabled':request.POST.get('assistant_routing_enabled')=='yes',

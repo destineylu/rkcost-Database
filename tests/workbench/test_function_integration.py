@@ -80,7 +80,7 @@ class FunctionIntegrationTests(TestCase):
         self.assertEqual(book['工程报价书']['H8'].value,'=ROUND(F8*G8,2)')
         values={row[0].value:row[7].value for row in list(book['工程报价书'].rows) if len(row)>=8}
         self.assertEqual(values['清单合计（数据库核算）'],55.53);self.assertEqual(values['报价总价'],58.86)
-        self.assertEqual(book['编辑后重算']['B7'].value,'=SUM(B3:B4)+B6')
+        self.assertEqual(book['编辑后重算']['B9'].value,'=SUM(B3:B5)+B8');self.assertEqual(book['编辑后重算']['B8'].value,'=ROUND((B3-B7+B4+B5)*B6/100,2)')
         self.assertEqual(self.client.get(f'/quotations/{self.quote.pk}/history/').status_code,200)
         self.assertGreaterEqual(AuditEvent.objects.filter(entity_id=self.quote.pk).count(),3)
 

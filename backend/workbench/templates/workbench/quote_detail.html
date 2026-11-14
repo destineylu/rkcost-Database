@@ -19,7 +19,7 @@
 <div id="quote-lines">{% include "workbench/quote_lines.html" %}</div></section>
 <aside class="quote-side">
 <section class="panel quote-panel" id="quote-summary"><h2>专业汇总</h2><div id="quote-totals">{% include "workbench/quote_totals.html" %}</div>
-<p class="small muted mb0">未另计措施费、规费、税费时不改变历史单价原有费用口径；可在“费用参数”中明确。</p></section>
+<p class="small muted mb0"><a href="{% url 'workbench:quote_options' quote.pk %}">调整费用参数（措施费、规费、税率）→</a></p></section>
 </aside></div>
 
 <section class="panel quote-panel" id="quote-search"><div class="quote-heading"><div><h2>查询历史清单价格并组价</h2><p class="small muted mb0">在当前报价页面内检索第二批及第一批Excel历史价格，每条可直接点击“引用”加入报价。选用时标记“人工参考，未批准”，旧PDF机器候选不参与组价。</p></div></div>

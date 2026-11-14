@@ -494,32 +494,85 @@ def reference_candidates(actor,quote_id,version,records,request_key,acknowledged
     return quote
 
 
+FEE_DEFAULTS={'quote_measures_rate':'5','quote_fees_rate':'0','quote_vat_rate':'9'}
+
+
+def fee_defaults():
+    """Administrator-set default rates (percent) used only to estimate fees a quote has not set."""
+    from backend.workbench.runtime_config import current
+    stored=current();out={}
+    for key,fallback in FEE_DEFAULTS.items():
+        try:
+            value=Decimal(str(stored.get(key,fallback)))
+            out[key]=value if 0<=value<=100 else Decimal(fallback)
+        except Exception:
+            out[key]=Decimal(fallback)
+    return out
+
+
+def percent(value,label):
+    rate=manual_rate(value) if value.strip() else ''
+    if rate and Decimal(rate)>100:fail(label+'应在0至100之间。')
+    return rate
+
+
 @transaction.atomic
-def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes):
+def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes,measures_rate='',fees_rate=''):
     if tax_basis not in ('unset','included','add'):fail('请选择税费口径。')
-    rate=manual_rate(tax_rate) if tax_rate.strip() else ''
-    if rate and Decimal(rate)>100:fail('税率百分数应在0至100之间。')
+    rate=percent(tax_rate,'税率百分数')
     if tax_basis=='add' and not rate:fail('另计税费需要明确税率。')
     measures=manual_rate(measures_amount) if measures_amount.strip() else ''
     quote=lock_quote(actor,quote_id,version);before=quote_state(quote,version=quote.version-1)
     quote.pricing_options={'tax_basis':tax_basis,'tax_rate':rate,'measures_amount':measures,
+                           'measures_rate':percent(measures_rate,'措施费费率'),'fees_rate':percent(fees_rate,'规费费率'),
                            'notes':text(notes,'报价说明',3000)}
     quote.save(update_fields=['pricing_options']);audit_quote(quote,'configure',before)
     return quote
 
 
+def money(value):
+    return value.quantize(Decimal('.01'),rounding=ROUND_HALF_UP)
+
+
+def rate_text(value):
+    return format(value.normalize(),'f')
+
+
 def pricing_summary(quote,result=None):
-    result=result or summary(quote);options=quote.pricing_options
-    measure=Decimal(options['measures_amount']) if options.get('measures_amount') else None
+    """Fee breakdown on top of the bill subtotal.
+
+    Explicit quote settings always win. Anything not set is estimated from the administrator's default rates, so
+    every quote shows an estimated all-in price; the formal total ("total"/"ready") still requires a complete bill
+    and an explicitly chosen tax basis and measures, exactly as before. Unit prices are treated as tax-exclusive
+    comprehensive unit prices unless a line's source says it already includes tax; such lines are left out of the tax base."""
+    result=result or summary(quote);options=quote.pricing_options;defaults=fee_defaults()
     basis=options.get('tax_basis','unset')
-    ready=result['complete'] and measure is not None and basis in ('included','add')
-    tax=None;total=None
     with localcontext() as context:
         context.prec=70
-        if ready:
-            base=Decimal(result['total'])+measure
-            tax=(base*Decimal(options['tax_rate'])/100).quantize(Decimal('.01'),rounding=ROUND_HALF_UP) if basis=='add' else Decimal('0.00')
-            total=base+tax
-    return {'measures':format(measure,'.2f') if measure is not None else None,
-            'tax':format(tax,'.2f') if tax is not None else None,'total':format(total,'.2f') if total is not None else None,
-            'ready':ready,'tax_basis':basis,'tax_basis_label':{'unset':'未设置','included':'已含税，不再另计','add':'另计税费'}[basis],'tax_rate':options.get('tax_rate','')}
+        base=Decimal(result['total'])
+        included=sum((Decimal(r['amount']) for r in result['rows'] if r['amount'] is not None and r['data'].get('tax_basis')=='included'),Decimal('0'))
+        if options.get('measures_amount'):
+            measures=money(Decimal(options['measures_amount']));measures_note='已设置金额';measures_set=True;measures_rate=None
+        elif options.get('measures_rate'):
+            measures_rate=Decimal(options['measures_rate']);measures=money(base*measures_rate/100);measures_note='按清单合计 '+rate_text(Decimal(options['measures_rate']))+'%';measures_set=True
+        else:
+            measures_rate=defaults['quote_measures_rate'];measures=money(base*measures_rate/100);measures_note='按默认费率 '+rate_text(defaults['quote_measures_rate'])+'% 估算';measures_set=False
+        fees_rate=Decimal(options['fees_rate']) if options.get('fees_rate') else defaults['quote_fees_rate']
+        fees=money(base*fees_rate/100)
+        fees_note=('按清单合计 ' if options.get('fees_rate') else '按默认费率 ')+rate_text(fees_rate)+'%'+('' if options.get('fees_rate') else ' 估算')
+        if basis=='included':
+            tax_rate=Decimal('0');tax=Decimal('0.00');tax_note='清单单价已含税，不再另计'
+        else:
+            tax_rate=Decimal(options['tax_rate']) if basis=='add' else defaults['quote_vat_rate']
+            tax=money((base-included+measures+fees)*tax_rate/100)
+            tax_note=('增值税 ' if basis=='add' else '按默认增值税率 ')+rate_text(tax_rate)+'%'+('' if basis=='add' else ' 估算')
+            if included:tax_note+='；已含税子目 '+format(included,'.2f')+' 元不重复计税'
+        all_in=base+measures+fees+tax
+    ready=result['complete'] and measures_set and basis in ('included','add')
+    return {'measures':format(measures,'.2f') if measures_set else None,
+            'tax':format(tax,'.2f') if ready else None,'total':format(all_in,'.2f') if ready else None,
+            'ready':ready,'tax_basis':basis,'tax_basis_label':{'unset':'未设置','included':'已含税，不再另计','add':'另计税费'}[basis],'tax_rate':options.get('tax_rate',''),
+            'estimate':{'base':format(base,'.2f'),'measures':format(measures,'.2f'),'measures_note':measures_note,'measures_rate':rate_text(measures_rate) if measures_rate is not None else '',
+                'fees':format(fees,'.2f'),'fees_note':fees_note,'fees_rate':rate_text(fees_rate),'tax':format(tax,'.2f'),'tax_note':tax_note,
+                'tax_rate':rate_text(tax_rate),'tax_exempt':format(included,'.2f'),'total':format(all_in,'.2f'),
+                'estimated':not ready,'partial':not result['complete'],'has_rows':bool(result['rows'])}}

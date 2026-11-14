@@ -53,9 +53,10 @@ def options(request,quote_id):
     try:
         quote=quotes.owned(request.user,quote_id)
         if request.method=='POST':
-            quotes.configure(request.user,quote_id,request.POST.get('version'),**{k:request.POST.get(k,'') for k in ['tax_basis','tax_rate','measures_amount','notes']})
+            quotes.configure(request.user,quote_id,request.POST.get('version'),**{k:request.POST.get(k,'') for k in ['tax_basis','tax_rate','measures_amount','measures_rate','fees_rate','notes']})
             return redirect('workbench:quote_detail',quote_id=quote_id)
-        return render(request,'workbench/quote_options.html',{'quote':quote,'options':quote.pricing_options,'nav':'quotations'})
+        return render(request,'workbench/quote_options.html',{'quote':quote,'options':quote.pricing_options,'nav':'quotations',
+            'defaults':{k:format(v.normalize(),'f') for k,v in quotes.fee_defaults().items()}})
     except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
 

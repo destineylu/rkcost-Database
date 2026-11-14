@@ -6,6 +6,10 @@
 <label>每批Excel上传数量（1–30）<input type="number" name="upload_batch_limit" min="1" max="30" value="{{ values.upload_batch_limit|default:30 }}"></label>
 <label>单文件上限MB（1–40）<input type="number" name="upload_file_mb" min="1" max="40" value="{{ values.upload_file_mb|default:40 }}"></label>
 <label>报价书标题<input name="quote_template_title" maxlength="100" value="{{ values.quote_template_title|default:'工程报价书' }}"></label>
+<label>措施费默认费率（%）<input name="quote_measures_rate" inputmode="decimal" value="{{ values.quote_measures_rate|default:'5' }}"></label>
+<label>规费默认费率（%）<input name="quote_fees_rate" inputmode="decimal" value="{{ values.quote_fees_rate|default:'0' }}"></label>
+<label>增值税默认税率（%）<input name="quote_vat_rate" inputmode="decimal" value="{{ values.quote_vat_rate|default:'9' }}"></label>
+<p class="field-note small muted">报价未明确费用参数时，按以上费率估算取费及税费；单份报价可在“费用参数”中改写。</p>
 </div></section>
 
 <section class="panel"><div class="panel-heading"><div><h2>大模型</h2><p>AI 助手、分析报告、报告问答和供应商 AI 读取都使用这里的模型。选一个作为默认；默认模型调用失败（连接失败、超时、服务报错、返回格式不对）时，按顺序自动改用其他已启用的模型，全部失败才提示错误。密钥只填环境变量名称，不保存在数据库或页面中；项目密钥文件只用于内置端脑云地址。</p></div></div><div class="panel-body">
