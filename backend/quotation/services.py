@@ -516,16 +516,32 @@ def percent(value,label):
     return rate
 
 
+TAX_METHODS={'general':('add','9','一般计税 增值税 9%'),'simplified':('add','3','简易计税 征收率 3%'),
+             'included':('included','','清单单价已含税，不再另计'),'custom':('add',None,'自定义税率')}
+
+
 @transaction.atomic
-def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes,measures_rate='',fees_rate=''):
+def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes,measures_rate='',fees_rate='',
+              safety_rate='',other_measures_rate='',other_items_amount='',tax_method='',fee_category=''):
+    """Fee parameters of one quote. A taxation method fixes the statutory rate; only 'custom' takes a typed rate."""
+    from . import fee_samples
+    if tax_method:
+        if tax_method not in TAX_METHODS:fail('请选择计税方法。')
+        tax_basis,fixed,_=TAX_METHODS[tax_method]
+        if fixed is not None:tax_rate=fixed
     if tax_basis not in ('unset','included','add'):fail('请选择税费口径。')
     rate=percent(tax_rate,'税率百分数')
     if tax_basis=='add' and not rate:fail('另计税费需要明确税率。')
     measures=manual_rate(measures_amount) if measures_amount.strip() else ''
+    other_items=manual_rate(other_items_amount) if other_items_amount.strip() else ''
+    safety=percent(safety_rate,'安全文明施工费费率');other_measures=percent(other_measures_rate,'其他措施费费率')
+    if fee_category and fee_category not in fee_samples.CATEGORY_LABELS:fail('工程类别无效。')
     quote=lock_quote(actor,quote_id,version);before=quote_state(quote,version=quote.version-1)
-    quote.pricing_options={'tax_basis':tax_basis,'tax_rate':rate,'measures_amount':measures,
-                           'measures_rate':percent(measures_rate,'措施费费率'),'fees_rate':percent(fees_rate,'规费费率'),
-                           'notes':text(notes,'报价说明',3000)}
+    quote.pricing_options={'tax_basis':tax_basis,'tax_rate':rate if tax_basis=='add' else '','tax_method':tax_method,
+                           'measures_amount':measures,'measures_rate':percent(measures_rate,'措施费费率'),
+                           'safety_rate':safety,'other_measures_rate':other_measures,
+                           'fees_rate':percent(fees_rate,'规费费率'),'other_items_amount':other_items,
+                           'fee_category':fee_category,'notes':text(notes,'报价说明',3000)}
     quote.save(update_fields=['pricing_options']);audit_quote(quote,'configure',before)
     return quote
 
@@ -538,41 +554,81 @@ def rate_text(value):
     return format(value.normalize(),'f')
 
 
-def pricing_summary(quote,result=None):
-    """Fee breakdown on top of the bill subtotal.
+def pricing_summary(quote,result=None,calibration=None):
+    """Complete fee composition on top of the bill (分部分项工程费).
 
-    Explicit quote settings always win. Anything not set is estimated from the administrator's default rates, so
-    every quote shows an estimated all-in price; the formal total ("total"/"ready") still requires a complete bill
-    and an explicitly chosen tax basis and measures, exactly as before. Unit prices are treated as tax-exclusive
-    comprehensive unit prices unless a line's source says it already includes tax; such lines are left out of the tax base."""
+    Measures, in order of precedence: a fixed amount; the quote's own 安全文明施工费 + 其他措施费 rates; a single
+    measures rate; the recommendation from comparable real fee samples; the administrator default (labelled as such
+    because no reliable samples exist). Tax follows the taxation method, never history. Unit prices are treated as
+    tax-exclusive comprehensive unit prices; lines whose source states tax-inclusive prices are kept out of the tax base.
+    "total"/"ready" (the formal price) still require a complete bill and explicitly chosen measures and tax.
+    """
+    from . import fee_calibration
     result=result or summary(quote);options=quote.pricing_options;defaults=fee_defaults()
     basis=options.get('tax_basis','unset')
+    if calibration is None and result['rows']:
+        calibration=fee_calibration.calibrate(quote,result,category=options.get('fee_category') or None)
+    recommended=(calibration or {}).get('recommended')
     with localcontext() as context:
         context.prec=70
         base=Decimal(result['total'])
         included=sum((Decimal(r['amount']) for r in result['rows'] if r['amount'] is not None and r['data'].get('tax_basis')=='included'),Decimal('0'))
+        safety=None;safety_rate=None;other_rate=None;measures_rate=None
         if options.get('measures_amount'):
-            measures=money(Decimal(options['measures_amount']));measures_note='已设置金额';measures_set=True;measures_rate=None
+            measures=money(Decimal(options['measures_amount']));source='amount';measures_note='已设置固定金额';measures_set=True
+        elif options.get('safety_rate') or options.get('other_measures_rate'):
+            safety_rate=Decimal(options.get('safety_rate') or '0');other_rate=Decimal(options.get('other_measures_rate') or '0')
+            source='rates';measures_set=True
+            measures_note='按本报价费率：安全文明施工费 '+rate_text(safety_rate)+'% + 其他措施费 '+rate_text(other_rate)+'%'
         elif options.get('measures_rate'):
-            measures_rate=Decimal(options['measures_rate']);measures=money(base*measures_rate/100);measures_note='按清单合计 '+rate_text(Decimal(options['measures_rate']))+'%';measures_set=True
+            measures_rate=Decimal(options['measures_rate']);source='rate';measures_set=True
+            measures_note='按清单合计 '+rate_text(measures_rate)+'%'
+        elif recommended:
+            safety_rate=recommended['safety_rate'];other_rate=recommended['other_measures_rate'];source='recommended';measures_set=False
+            measures_note=(f"按 {calibration['used_count']} 个{calibration['category_label']}历史样本中位数推荐"
+                           f"（可信度{calibration['credibility_label']}）")
         else:
-            measures_rate=defaults['quote_measures_rate'];measures=money(base*measures_rate/100);measures_note='按默认费率 '+rate_text(defaults['quote_measures_rate'])+'% 估算';measures_set=False
+            measures_rate=defaults['quote_measures_rate'];source='default';measures_set=False
+            measures_note='缺少可靠历史样本，暂按系统默认费率 '+rate_text(measures_rate)+'% 估算，请人工核定'
+        if source in ('rates','recommended'):
+            safety=money(base*safety_rate/100) if safety_rate is not None else None
+            other_measures=money(base*other_rate/100)
+            measures=(safety or Decimal('0'))+other_measures
+            measures_rate=(safety_rate or Decimal('0'))+other_rate
+        elif source!='amount':
+            measures=money(base*measures_rate/100)
+        other_items=money(Decimal(options['other_items_amount'])) if options.get('other_items_amount') else Decimal('0.00')
         fees_rate=Decimal(options['fees_rate']) if options.get('fees_rate') else defaults['quote_fees_rate']
         fees=money(base*fees_rate/100)
-        fees_note=('按清单合计 ' if options.get('fees_rate') else '按默认费率 ')+rate_text(fees_rate)+'%'+('' if options.get('fees_rate') else ' 估算')
+        fees_note=('按清单合计 ' if options.get('fees_rate') else '按默认费率 ')+rate_text(fees_rate)+'%'
+        if not options.get('fees_rate') and fees_rate==0:
+            fees_note='现行北京清单格式规费含于综合单价，不另计'
+        method=options.get('tax_method') or ''
         if basis=='included':
             tax_rate=Decimal('0');tax=Decimal('0.00');tax_note='清单单价已含税，不再另计'
         else:
             tax_rate=Decimal(options['tax_rate']) if basis=='add' else defaults['quote_vat_rate']
-            tax=money((base-included+measures+fees)*tax_rate/100)
-            tax_note=('增值税 ' if basis=='add' else '按默认增值税率 ')+rate_text(tax_rate)+'%'+('' if basis=='add' else ' 估算')
-            if included:tax_note+='；已含税子目 '+format(included,'.2f')+' 元不重复计税'
-        all_in=base+measures+fees+tax
+            tax=money((base-included+measures+other_items+fees)*tax_rate/100)
+            label=TAX_METHODS[method][2] if method in TAX_METHODS and method!='custom' else '增值税 '+rate_text(tax_rate)+'%'
+            tax_note=label if basis=='add' else '未选计税方法，暂按一般计税 '+rate_text(tax_rate)+'% 估算'
+            tax_note+='；计税基数＝分部分项＋措施＋其他项目＋规费'
+            if included:
+                tax_note+='；已含税子目 '+format(included,'.2f')+' 元不重复计税'
+        all_in=base+measures+other_items+fees+tax
     ready=result['complete'] and measures_set and basis in ('included','add')
+    estimate={'base':format(base,'.2f'),'measures':format(measures,'.2f'),'measures_note':measures_note,'measures_source':source,
+        'measures_rate':rate_text(measures_rate) if measures_rate is not None else '',
+        'safety':format(safety,'.2f') if safety is not None else None,'safety_rate':rate_text(safety_rate) if safety_rate is not None else '',
+        'other_measures':format(measures-(safety or Decimal('0')),'.2f'),'other_measures_rate':rate_text(other_rate) if other_rate is not None else '',
+        'other_items':format(other_items,'.2f'),
+        'fees':format(fees,'.2f'),'fees_note':fees_note,'fees_rate':rate_text(fees_rate),'tax':format(tax,'.2f'),'tax_note':tax_note,
+        'tax_rate':rate_text(tax_rate),'tax_exempt':format(included,'.2f'),'total':format(all_in,'.2f'),
+        'estimated':not ready,'partial':not result['complete'],'has_rows':bool(result['rows'])}
+    if calibration:
+        estimate['calibration']={'category_label':calibration['category_label'],'scale_label':calibration['scale_label'],
+            'used_count':calibration['used_count'],'credibility':calibration['credibility'],'credibility_label':calibration['credibility_label'],
+            'recommended':{k:(rate_text(v) if v is not None else '') for k,v in recommended.items()} if recommended else None}
     return {'measures':format(measures,'.2f') if measures_set else None,
             'tax':format(tax,'.2f') if ready else None,'total':format(all_in,'.2f') if ready else None,
             'ready':ready,'tax_basis':basis,'tax_basis_label':{'unset':'未设置','included':'已含税，不再另计','add':'另计税费'}[basis],'tax_rate':options.get('tax_rate',''),
-            'estimate':{'base':format(base,'.2f'),'measures':format(measures,'.2f'),'measures_note':measures_note,'measures_rate':rate_text(measures_rate) if measures_rate is not None else '',
-                'fees':format(fees,'.2f'),'fees_note':fees_note,'fees_rate':rate_text(fees_rate),'tax':format(tax,'.2f'),'tax_note':tax_note,
-                'tax_rate':rate_text(tax_rate),'tax_exempt':format(included,'.2f'),'total':format(all_in,'.2f'),
-                'estimated':not ready,'partial':not result['complete'],'has_rows':bool(result['rows'])}}
+            'estimate':estimate}

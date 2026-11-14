@@ -1,9 +1,82 @@
-{% extends 'workbench/base.html' %}{% block title %}费用参数 · {{ quote.name }}{% endblock %}{% block breadcrumb %}{{ quote.name }} / 费用参数{% endblock %}{% block content %}<a class="back-link" href="{% url 'workbench:quote_detail' quote.pk %}">← 返回报价：{{ quote.name }}</a><div class="page-heading"><div><h1>费用参数与报价说明</h1><p>版本 {{ quote.version }} · 明确税费口径与措施费后，报价书将给出含费用总价。</p></div></div>
-<div class="notice neutral">留空的项目按系统默认费率估算：措施费 {{ defaults.quote_measures_rate }}%、规费 {{ defaults.quote_fees_rate }}%（以清单合计为基数），增值税 {{ defaults.quote_vat_rate }}%（以清单、措施费、规费之和为基数）。历史单价按不含税综合单价处理。明确税费口径和措施费后，报价总价由“估算”转为正式。</div>
-<section class="panel quote-panel"><form class="fee-form" method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}">
-<label>税费口径<select name="tax_basis"><option value="unset">尚未确定</option><option value="included" {% if options.tax_basis == 'included' %}selected{% endif %}>清单单价已含税，不再另计</option><option value="add" {% if options.tax_basis == 'add' %}selected{% endif %}>清单及另计措施费之和另计税费</option></select></label>
-<label>增值税率（%，税费口径为“另计”时必填）<input name="tax_rate" value="{{ options.tax_rate }}" inputmode="decimal"></label>
-<label>措施费金额（元，填写后优先使用；无需另计请填0）<input name="measures_amount" value="{{ options.measures_amount }}" inputmode="decimal"></label>
-<label>措施费费率（%，未填金额时按清单合计计取）<input name="measures_rate" value="{{ options.measures_rate }}" inputmode="decimal" placeholder="默认 {{ defaults.quote_measures_rate }}"></label>
-<label>规费费率（%，按清单合计计取，留空按默认）<input name="fees_rate" value="{{ options.fees_rate }}" inputmode="decimal" placeholder="默认 {{ defaults.quote_fees_rate }}"></label>
-<label>报价说明<textarea name="notes" maxlength="3000">{{ options.notes }}</textarea></label><button class="button primary">保存费用参数</button></form></section>{% endblock %}
+{% extends 'workbench/base.html' %}{% block title %}费用测算 · {{ quote.name }}{% endblock %}{% block breadcrumb %}{{ quote.name }} / 费用测算{% endblock %}{% block content %}
+<a class="back-link" href="{% url 'workbench:quote_detail' quote.pk %}">← 返回报价：{{ quote.name }}</a>
+<div class="page-heading"><div><h1>费用测算</h1><p>版本 {{ quote.version }} · 以本报价清单合计为分部分项工程费，按同类历史报价推荐措施费率，按计税方法计算税金，形成完整报价汇总。</p></div></div>
+
+{% with c=calibration %}
+<section class="fee-overview" aria-label="测算概况">
+  <div><span>工程类别</span><b>{{ c.category_label }}</b><small>{% if c.category == c.detected_category %}按清单子目自动识别{% else %}已手动指定{% endif %}</small></div>
+  <div><span>工程规模</span><b>{{ c.scale_label }}</b><small>分部分项 {{ result.total }} 元</small></div>
+  <div><span>可用历史样本</span><b>{{ c.used_count }} 个</b><small>{{ c.project_count }} 个项目{% if c.same_source_count %} · 同源 {{ c.same_source_count }} 个{% endif %}</small></div>
+  <div class="cred-{{ c.credibility }}"><span>数据可信度</span><b>{{ c.credibility_label }}</b><small>{{ c.credibility_reason }}</small></div>
+</section>
+{% for w in c.warnings %}<div class="notice warning">{{ w }}</div>{% endfor %}
+{% endwith %}
+
+<div class="fee-workspace">
+<section class="panel quote-panel">
+<form class="fee-form" method="post" id="fee-form">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}">
+<label>工程类别（决定可比样本）<select name="fee_category" id="fee-category">{% for key, label in categories %}<option value="{% if key != calibration.detected_category %}{{ key }}{% endif %}" {% if key == selected_category %}selected{% endif %}>{{ label }}{% if key == calibration.detected_category %}（自动识别）{% endif %}</option>{% endfor %}</select></label>
+<p class="fee-hint">改选类别后点 <a href="?category={{ selected_category }}" id="fee-reload">按此类别重新推荐 →</a>，推荐费率与样本随之更新（保存后记入本报价）。</p>
+
+<h3 class="fee-section">措施项目费</h3>
+{% if calibration.recommended %}<div class="fee-reco"><div><strong>推荐费率</strong> {% if calibration.recommended.safety_rate is not None %}安全文明施工费 <b>{{ calibration.recommended.safety_rate }}%</b> + {% endif %}其他措施费 <b>{{ calibration.recommended.other_measures_rate }}%</b> = <b>{{ calibration.recommended.measures_rate }}%</b><small>同类 {{ calibration.used_count }} 个历史样本中位数 · 可信度{{ calibration.credibility_label }}</small></div><button type="button" class="button secondary compact" id="fee-adopt">采用推荐费率</button></div>
+{% else %}<div class="notice warning">缺少可靠历史样本，系统不推荐措施费率。请依据施工方案人工核定并在下方填写；未填写时按系统默认 {{ defaults.quote_measures_rate }}% 估算并标注。</div>{% endif %}
+<label>安全文明施工费费率（%，占分部分项）<input name="safety_rate" value="{{ options.safety_rate }}" inputmode="decimal" placeholder="{% if calibration.recommended.safety_rate is not None %}推荐 {{ calibration.recommended.safety_rate }}{% endif %}" data-fee="safety"></label>
+<p class="fee-hint">不可竞争费用，不得作为让利因素。规定计费基数为人工费＋机械费（原件中如 (RGF+JXF)×费率），综合单价报价拆不出人工机械，此处按历史样本占分部分项的比例估算，正式报价应按规定费率核定。{% if stats.safety %}同类历史区间 {{ stats.safety.min }}%–{{ stats.safety.max }}%。{% endif %} <span class="fee-warn" id="fee-safety-warn" hidden>低于同类历史最低值，请核实。</span></p>
+<label>其他措施费费率（%，占分部分项）<input name="other_measures_rate" value="{{ options.other_measures_rate }}" inputmode="decimal" placeholder="{% if calibration.recommended %}推荐 {{ calibration.recommended.other_measures_rate }}{% endif %}" data-fee="other"></label>
+<p class="fee-hint">夜间施工、垃圾外运、成品保护、现场管理、单价措施等。{% if stats.other_measures %}同类历史区间 {{ stats.other_measures.min }}%–{{ stats.other_measures.max }}%，中位数 {{ stats.other_measures.median }}%。{% endif %}</p>
+<label>或措施费固定金额（元，填写后优先于费率）<input name="measures_amount" value="{{ options.measures_amount }}" inputmode="decimal" data-fee="amount"></label>
+{% if options.measures_rate %}<input type="hidden" name="measures_rate" value="{{ options.measures_rate }}" data-fee="legacyrate">{% endif %}
+
+<h3 class="fee-section">其他项目费与规费</h3>
+<label>其他项目费（元，暂列金额、计日工、总承包服务费等）<input name="other_items_amount" value="{{ options.other_items_amount }}" inputmode="decimal" data-fee="otheritems"></label>
+<label>规费费率（%，占分部分项）<input name="fees_rate" value="{{ options.fees_rate }}" inputmode="decimal" placeholder="默认 {{ defaults.quote_fees_rate }}" data-fee="fees"></label>
+<p class="fee-hint">现行北京清单格式规费已含在综合单价中，不另计，避免重复计费。{% if stats.fees_legacy %}同类旧格式样本单列规费 {{ stats.fees_legacy.n }} 个，占比 {{ stats.fees_legacy.min }}%–{{ stats.fees_legacy.max }}%；仅当组价单价来自不含规费的旧格式报价时填写。{% endif %}</p>
+
+<h3 class="fee-section">税金</h3>
+<label>计税方法<select name="tax_method" id="fee-tax-method" data-fee="method"><option value="">尚未确定（暂按一般计税 {{ defaults.quote_vat_rate }}% 估算）</option>{% for key, label in tax_methods %}<option value="{{ key }}" {% if options.tax_method == key %}selected{% elif not options.tax_method and key == 'custom' and options.tax_basis == 'add' %}selected{% elif not options.tax_method and key == 'included' and options.tax_basis == 'included' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label id="fee-tax-rate-row">自定义税率（%）<input name="tax_rate" value="{{ options.tax_rate }}" inputmode="decimal" data-fee="taxrate"></label>
+<p class="fee-hint">税金按计税方法的法定税率计算，不取历史平均：一般计税增值税 9%，简易计税征收率 3%。计税基数＝分部分项＋措施项目＋其他项目＋规费（专业工程暂估价已含税，不计入）。{% if calibration.tax_counts %}同类样本计税方式：{% for label, n in calibration.tax_counts %}{{ label }} {{ n }} 个{% if not forloop.last %}，{% endif %}{% endfor %}。{% endif %}</p>
+<label>报价说明<textarea name="notes" maxlength="3000">{{ options.notes }}</textarea></label>
+<button class="button primary">保存并应用到报价</button>
+</form>
+</section>
+
+<aside class="fee-side"><section class="panel quote-panel fee-live" aria-live="polite">
+<div class="fee-summary-head"><strong>报价汇总（实时）</strong><span class="tag {% if estimate.estimated %}tag-warn{% else %}tag-ok{% endif %}" id="fee-state">{% if estimate.estimated %}估算{% else %}已明确{% endif %}</span></div>
+<table class="fee-table"><tbody>
+<tr><th>分部分项工程费</th><td class="money" id="fv-base">{{ estimate.base }}</td></tr>
+<tr><th>措施项目费<small id="fn-measures">{% if estimate.measures_rate %}{{ estimate.measures_rate }}%{% else %}固定金额{% endif %}</small></th><td class="money" id="fv-measures">{{ estimate.measures }}</td></tr>
+<tr class="sub"><th>其中：安全文明施工费<small id="fn-safety">{% if estimate.safety_rate %}{{ estimate.safety_rate }}%{% else %}未单列{% endif %}</small></th><td class="money" id="fv-safety">{{ estimate.safety|default:'—' }}</td></tr>
+<tr class="sub"><th>其中：其他措施费</th><td class="money" id="fv-other">{{ estimate.other_measures }}</td></tr>
+<tr><th>其他项目费</th><td class="money" id="fv-otheritems">{{ estimate.other_items }}</td></tr>
+<tr><th>规费<small id="fn-fees">{{ estimate.fees_rate }}%</small></th><td class="money" id="fv-fees">{{ estimate.fees }}</td></tr>
+<tr><th>税金<small id="fn-tax">{{ estimate.tax_rate }}%</small></th><td class="money" id="fv-tax">{{ estimate.tax }}</td></tr>
+</tbody><tfoot><tr><th>报价总价</th><td class="money" id="fv-total">{{ estimate.total }}</td></tr></tfoot></table>
+<p class="small muted mb0" id="fee-note">{{ estimate.measures_note }}。修改费率即时重算；保存后写入报价汇总与导出的 Excel 报价书。</p>
+</section></aside>
+</div>
+
+<section class="panel"><div class="panel-heading"><div><h2>测算依据</h2><p>比例＝该项费用 ÷ 分部分项工程费，取自原始报价汇总表；只使用金额勾稽一致（各项之和＝总价）的汇总表。</p></div></div><div class="panel-body">
+<div class="table-scroll"><table class="fee-stats"><thead><tr><th>指标</th><th class="num">样本数</th><th class="num">最小</th><th class="num">P25</th><th class="num">中位数</th><th class="num">平均</th><th class="num">P75</th><th class="num">最大</th></tr></thead><tbody>
+{% if stats.measures %}<tr><th>措施项目费比例</th><td class="num">{{ stats.measures.n }}</td><td class="num">{{ stats.measures.min }}%</td><td class="num">{{ stats.measures.p25 }}%</td><td class="num"><b>{{ stats.measures.median }}%</b></td><td class="num">{{ stats.measures.mean }}%</td><td class="num">{{ stats.measures.p75 }}%</td><td class="num">{{ stats.measures.max }}%</td></tr>{% endif %}
+{% if stats.safety %}<tr><th>安全文明施工费比例</th><td class="num">{{ stats.safety.n }}</td><td class="num">{{ stats.safety.min }}%</td><td class="num">{{ stats.safety.p25 }}%</td><td class="num"><b>{{ stats.safety.median }}%</b></td><td class="num">{{ stats.safety.mean }}%</td><td class="num">{{ stats.safety.p75 }}%</td><td class="num">{{ stats.safety.max }}%</td></tr>{% endif %}
+{% if stats.other_measures %}<tr><th>其他措施费比例</th><td class="num">{{ stats.other_measures.n }}</td><td class="num">{{ stats.other_measures.min }}%</td><td class="num">{{ stats.other_measures.p25 }}%</td><td class="num"><b>{{ stats.other_measures.median }}%</b></td><td class="num">{{ stats.other_measures.mean }}%</td><td class="num">{{ stats.other_measures.p75 }}%</td><td class="num">{{ stats.other_measures.max }}%</td></tr>{% endif %}
+{% if not stats.measures %}<tr><td colspan="8" class="muted">没有可用的同类历史样本。</td></tr>{% endif %}
+</tbody></table></div>
+<ul class="fee-rules">
+<li>样本选取：先取与本报价同源（同一原始文件或项目目录）的报价，再取同类别、同规模（{{ calibration.scale_label }}）；不足 6 个时放宽到同类别全部规模；不跨类别。</li>
+<li>剔除：措施费为 0 的样本（措施已含于单价或未计取）不参与；样本不少于 8 个时，超出四分位距 1.5 倍的离群值不参与。</li>
+<li>推荐值取中位数，可用样本少于 3 个时不推荐。安全文明施工费与其他措施费分别取中位数后相加。</li>
+<li>同一份汇总表在合同、附件、结算等文件夹重复归档时只计一次，优先采用合同阶段文件。</li>
+</ul>
+</div></section>
+
+<section class="panel"><div class="panel-heading"><div><h2>历史样本</h2><p>本次比对的 {{ samples|length }} 份同类费用汇总表（已按资料权限过滤）；标“参与”的为推荐实际使用的样本。点文件名可在资料检索中找到并打开原件。</p></div></div>
+<div class="table-scroll"><table class="fee-samples"><thead><tr><th>工程</th><th>匹配</th><th>阶段</th><th class="num">分部分项（元）</th><th class="num">措施</th><th class="num">安全文明</th><th class="num">其他措施</th><th>计税</th><th>参与</th><th>原始文件 / 工作表 / 行</th></tr></thead><tbody>
+{% for s in samples %}<tr class="{% if s.used %}is-used{% else %}is-idle{% endif %}"><td>{{ s.project }}<small>{{ s.category }}{% if s.year %} · {{ s.year }}年{% endif %}</small></td><td>{{ s.tier }}</td><td>{{ s.stage }}</td><td class="num">{{ s.part }}</td><td class="num">{{ s.measures_pct }}%</td><td class="num">{% if s.safety_pct is not None %}{{ s.safety_pct }}%{% else %}—{% endif %}</td><td class="num">{% if s.other_pct is not None %}{{ s.other_pct }}%{% else %}—{% endif %}</td><td>{{ s.tax }}</td><td>{% if s.used %}<span class="tag tag-ok">参与</span>{% else %}{% for f in s.flags %}<span class="tag">{{ f }}</span>{% empty %}<span class="muted small">未选入</span>{% endfor %}{% endif %}</td><td class="fee-source"><a href="{% url 'workbench:contract_search' %}?q={{ s.file|urlencode }}" title="{{ s.path }}">{{ s.file }}</a><small>{{ s.sheet }} · 第{{ s.row }}行 · SHA-256 {{ s.sha256|slice:':12' }}…</small></td></tr>{% empty %}<tr><td colspan="10" class="muted">没有可访问的同类历史费用汇总表。</td></tr>{% endfor %}
+</tbody></table></div>
+{% if other_samples %}<details class="fee-more"><summary>其他类别样本 {{ other_samples|length }} 份（不参与本次推荐）</summary><div class="table-scroll"><table class="fee-samples"><thead><tr><th>工程</th><th>匹配</th><th>阶段</th><th class="num">分部分项（元）</th><th class="num">措施</th><th class="num">安全文明</th><th class="num">其他措施</th><th>计税</th><th>参与</th><th>原始文件 / 工作表 / 行</th></tr></thead><tbody>{% for s in other_samples %}<tr class="{% if s.used %}is-used{% else %}is-idle{% endif %}"><td>{{ s.project }}<small>{{ s.category }}{% if s.year %} · {{ s.year }}年{% endif %}</small></td><td>{{ s.tier }}</td><td>{{ s.stage }}</td><td class="num">{{ s.part }}</td><td class="num">{{ s.measures_pct }}%</td><td class="num">{% if s.safety_pct is not None %}{{ s.safety_pct }}%{% else %}—{% endif %}</td><td class="num">{% if s.other_pct is not None %}{{ s.other_pct }}%{% else %}—{% endif %}</td><td>{{ s.tax }}</td><td>{% if s.used %}<span class="tag tag-ok">参与</span>{% else %}{% for f in s.flags %}<span class="tag">{{ f }}</span>{% empty %}<span class="muted small">未选入</span>{% endfor %}{% endif %}</td><td class="fee-source"><a href="{% url 'workbench:contract_search' %}?q={{ s.file|urlencode }}" title="{{ s.path }}">{{ s.file }}</a><small>{{ s.sheet }} · 第{{ s.row }}行 · SHA-256 {{ s.sha256|slice:':12' }}…</small></td></tr>{% endfor %}</tbody></table></div></details>{% endif %}</section>
+{{ fee_data|json_script:"fee-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% url 'workbench:fee_js' %}" defer></script>{% endblock %}

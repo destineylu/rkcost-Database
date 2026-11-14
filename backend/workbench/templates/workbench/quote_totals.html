@@ -1,11 +1,16 @@
 <div class="table-scroll"><table class="quote-summary-table"><thead><tr><th>专业</th><th class="num">金额（元）</th></tr></thead><tbody>{% for subtotal in result.subtotals %}<tr><td>{{ subtotal.label }}{% if subtotal.pending %}<small>{{ subtotal.pending }}行待补工程量或单价</small>{% endif %}</td><td class="money">{{ subtotal.amount }}</td></tr>{% empty %}<tr><td colspan="2" class="muted">尚无子目</td></tr>{% endfor %}</tbody><tfoot><tr><th>{% if result.complete %}合计{% else %}已填写子目合计（未完成）{% endif %}</th><th class="money" id="quote-grand-total">{{ result.total }}</th></tr></tfoot></table></div>
 <p class="small {% if result.pending %}amber{% else %}muted{% endif %} mt">{% if result.pending %}尚有{{ result.pending }}行待补工程量或单价{% elif not result.rows %}尚无子目{% else %}已计算全部{{ result.rows|length }}行{% endif %}</p>{% if pricing and pricing.estimate.has_rows %}{% with e=pricing.estimate %}<div class="fee-summary{% if e.estimated %} is-estimate{% endif %}" id="quote-fee-summary">
-<div class="fee-summary-head"><strong>取费及税费</strong>{% if e.estimated %}<span class="tag tag-warn">估算</span>{% else %}<span class="tag tag-ok">已明确</span>{% endif %}</div>
+<div class="fee-summary-head"><strong>报价汇总</strong>{% if e.estimated %}<span class="tag tag-warn">估算</span>{% else %}<span class="tag tag-ok">已明确</span>{% endif %}</div>
 <table class="fee-table"><tbody>
-<tr><th>清单合计{% if e.partial %}<small>按已填写子目</small>{% endif %}</th><td class="money">{{ e.base }}</td></tr>
-<tr><th>措施费<small>{{ e.measures_note }}</small></th><td class="money">{{ e.measures }}</td></tr>
+<tr><th>分部分项工程费{% if e.partial %}<small>按已填写子目</small>{% endif %}</th><td class="money">{{ e.base }}</td></tr>
+<tr><th>措施项目费<small>{{ e.measures_note }}</small></th><td class="money">{{ e.measures }}</td></tr>
+{% if e.safety %}<tr class="sub"><th>其中：安全文明施工费<small>{{ e.safety_rate }}% · 不可竞争费用</small></th><td class="money">{{ e.safety }}</td></tr>
+<tr class="sub"><th>其中：其他措施费<small>{{ e.other_measures_rate }}%</small></th><td class="money">{{ e.other_measures }}</td></tr>{% endif %}
+{% if e.other_items != '0.00' %}<tr><th>其他项目费</th><td class="money">{{ e.other_items }}</td></tr>{% endif %}
 <tr><th>规费<small>{{ e.fees_note }}</small></th><td class="money">{{ e.fees }}</td></tr>
-<tr><th>增值税<small>{{ e.tax_note }}</small></th><td class="money">{{ e.tax }}</td></tr>
-</tbody><tfoot><tr><th>{% if e.estimated %}含费用报价总价（估算）{% else %}含费用报价总价{% endif %}</th><td class="money" id="quote-all-in-total">{{ e.total }}</td></tr></tfoot></table>
-<p class="small muted mb0">{% if e.partial %}尚有子目缺工程量或单价，估算仅含已填写部分；{% endif %}{% if e.estimated %}未明确的费用按系统默认费率估算，供报价参考；在“费用参数”中明确税费口径与措施费后转为正式报价总价。{% else %}费用参数已明确，以上为正式含费用报价总价。{% endif %}</p>
+<tr><th>税金<small>{{ e.tax_note }}</small></th><td class="money">{{ e.tax }}</td></tr>
+</tbody><tfoot><tr><th>{% if e.estimated %}报价总价（估算）{% else %}报价总价{% endif %}</th><td class="money" id="quote-all-in-total">{{ e.total }}</td></tr></tfoot></table>
+{% if e.calibration %}<p class="fee-basis">推荐依据：{{ e.calibration.category_label }} · {{ e.calibration.scale_label }} · {% if e.calibration.used_count %}{{ e.calibration.used_count }} 个历史样本{% else %}无可靠样本{% endif %} · 可信度<b class="cred-{{ e.calibration.credibility }}">{{ e.calibration.credibility_label }}</b></p>{% endif %}
+<p class="small muted mb0">{% if e.partial %}尚有子目缺工程量或单价，汇总仅含已填写部分；{% endif %}{% if e.estimated %}措施费按历史样本推荐、税金按计税方法估算，确认费率与计税方法后转为正式报价总价。{% else %}费用参数已确认，以上为正式报价总价。{% endif %}</p>
+<a class="button secondary compact fee-open" href="{% url 'workbench:quote_options' quote.pk %}">费用测算：查看样本、调整费率 →</a>
 </div>{% endwith %}{% endif %}

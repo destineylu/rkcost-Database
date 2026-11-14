@@ -173,6 +173,7 @@ urlpatterns=[
     path('assets/workbench.css',views.stylesheet,name='stylesheet'),
     path('assets/app.js',views.app_javascript,name='app_js'),
     path('assets/quotation.js',quotation_views.javascript,name='quotation_js'),
+    path('assets/fee-calculator.js',quote_integration_views.fee_javascript,name='fee_js'),
     path('assets/file-review.js',file_review_views.javascript,name='file_review_js'),
     path('assets/human-review.js',real_review_views.javascript,name='human_review_js'),
     path('human-review-files/<str:source_id>/',file_review_views.review,name='file_review'),

@@ -41,7 +41,7 @@ class DocumentPermissionsMiddleware:
         if not access.enabled():
             return None
         name=request.resolver_match.url_name
-        public={'login','logout','change_password','stylesheet','app_js','quotation_js','business_selection_js','human_review_js','file_review_js','operations_health'}
+        public={'login','logout','change_password','stylesheet','app_js','quotation_js','fee_js','business_selection_js','human_review_js','file_review_js','operations_health'}
         if name in public:
             return None
         actor=access.fresh(request.user)

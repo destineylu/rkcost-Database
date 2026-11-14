@@ -1281,3 +1281,47 @@ input[type=file]::file-selector-button:hover{background:var(--surface-2)}
 .fee-table td.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
 .fee-table tfoot th,.fee-table tfoot td{border-bottom:0;padding-top:10px;font-size:15px;font-weight:650;color:var(--primary-700)}
 .fee-summary.is-estimate .fee-table tfoot th,.fee-summary.is-estimate .fee-table tfoot td{color:#8a5a00}
+
+/* 费用测算 (fee calibration) */
+.fee-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin:0 0 16px}
+.fee-overview>div{padding:14px 18px;border-left:1px solid var(--line);min-width:0}
+.fee-overview>div:first-child{border-left:0}
+.fee-overview span{display:block;font-size:12px;color:var(--muted)}
+.fee-overview b{display:block;font-size:19px;font-weight:650;margin:4px 0 2px;color:var(--ink)}
+.fee-overview small{display:block;font-size:11.5px;color:var(--muted)}
+.cred-high b,b.cred-high{color:var(--ok)}.cred-medium b,b.cred-medium{color:var(--primary-700)}
+.cred-low b,b.cred-low{color:var(--warn)}.cred-none b,b.cred-none{color:var(--danger)}
+.fee-workspace{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start;margin-bottom:20px}
+.fee-workspace>.panel{margin:0}
+.fee-side{position:sticky;top:76px}
+.fee-side .panel{margin:0}
+.fee-section{font-size:14px;font-weight:650;margin:10px 0 0;padding-top:14px;border-top:1px solid var(--line);color:var(--ink)}
+.fee-form .fee-section:first-of-type{border-top:0;padding-top:4px}
+.fee-hint{margin:-6px 0 0!important;font-size:12px;color:var(--muted);line-height:1.6}
+.fee-warn{color:var(--danger);font-weight:600}
+.fee-reco{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--primary-50);border:1px solid var(--primary-100);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px}
+.fee-reco b{color:var(--primary-700)}
+.fee-reco small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.fee-table tr.sub th{padding-left:14px;font-weight:400;color:var(--ink-2)}
+.fee-table tr.sub td{color:var(--ink-2)}
+.fee-live .fee-table{margin-top:4px}
+.fee-basis{font-size:12px;color:var(--ink-2);margin:0 0 6px}
+.fee-basis b{margin-left:2px}
+.fee-open{margin-top:10px}
+.fee-stats{width:100%;border-collapse:collapse;font-size:13px}
+.fee-stats th,.fee-stats td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.fee-stats td.num,.fee-stats th.num{text-align:right;font-variant-numeric:tabular-nums}
+.fee-stats thead th{font-size:12px;color:var(--muted);font-weight:600;background:var(--surface-2)}
+.fee-rules{margin:14px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-2);line-height:1.8}
+.fee-samples td small,.fee-source small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.fee-samples tr.is-idle td{color:var(--muted)}
+.fee-samples td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fee-samples .tag{margin:1px 2px 1px 0}
+.fee-source a{font-weight:500;word-break:break-all}
+@media(max-width:1100px){.fee-workspace{grid-template-columns:1fr}.fee-side{position:static}.fee-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.fee-overview>div:nth-child(3){border-left:0}}
+.fee-form>label[hidden]{display:none!important}
+.fee-samples th,.fee-samples td:nth-child(2),.fee-samples td:nth-child(3),.fee-samples td:nth-child(8),.fee-samples td:nth-child(9){white-space:nowrap}
+.fee-samples td:first-child{min-width:220px}
+.fee-samples td.fee-source{min-width:260px;max-width:380px}
+.fee-more{border-top:1px solid var(--line)}
+.fee-more>summary{padding:12px 22px;cursor:pointer;color:var(--primary-700);font-size:13px;font-weight:550}

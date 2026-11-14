@@ -47,17 +47,47 @@ def candidates(request,quote_id):
         return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
 
+FEE_FIELDS=['tax_basis','tax_rate','tax_method','measures_amount','measures_rate','safety_rate','other_measures_rate',
+            'fees_rate','other_items_amount','fee_category','notes']
+
+
 @login_required
 @require_http_methods(['GET','POST'])
 def options(request,quote_id):
+    """费用测算: recommended rates from real fee samples, live recalculation, and the samples behind them."""
+    from backend.quotation import fee_calibration,fee_samples
     try:
         quote=quotes.owned(request.user,quote_id)
         if request.method=='POST':
-            quotes.configure(request.user,quote_id,request.POST.get('version'),**{k:request.POST.get(k,'') for k in ['tax_basis','tax_rate','measures_amount','measures_rate','fees_rate','notes']})
+            values={k:request.POST.get(k,'') for k in FEE_FIELDS}
+            values['tax_basis']='unset'      # a chosen taxation method sets the basis and its statutory rate
+            quotes.configure(request.user,quote_id,request.POST.get('version'),**values)
+            messages.success(request,'费用参数已保存，报价汇总已按新费率重新计算。')
             return redirect('workbench:quote_detail',quote_id=quote_id)
-        return render(request,'workbench/quote_options.html',{'quote':quote,'options':quote.pricing_options,'nav':'quotations',
-            'defaults':{k:format(v.normalize(),'f') for k,v in quotes.fee_defaults().items()}})
+        options=quote.pricing_options
+        category=request.GET.get('category') or options.get('fee_category') or None
+        result=quotes.summary(quote)
+        calibration=fee_calibration.calibrate(quote,result,user=request.user,category=category)
+        pricing=quotes.pricing_summary(quote,result,calibration)
+        defaults={k:format(v.normalize(),'f') for k,v in quotes.fee_defaults().items()}
+        recommended=calibration['recommended']
+        data={'base':result['total'],'complete':result['complete'],'tax_exempt':pricing['estimate']['tax_exempt'],'defaults':defaults,
+              'recommended':{k:(format(v,'f') if v is not None else '') for k,v in recommended.items()} if recommended else None,
+              'safety_min':format(calibration['stats']['safety']['min'],'f') if calibration['stats']['safety'] else '',
+              'methods':{k:v[1] for k,v in quotes.TAX_METHODS.items()}}
+        return render(request,'workbench/quote_options.html',{'quote':quote,'options':options,'nav':'quotations',
+            'defaults':defaults,'calibration':calibration,'pricing':pricing,'estimate':pricing['estimate'],'result':result,
+            'samples':[r for r in fee_calibration.sample_rows(calibration) if r['tier']!='其他类别'],
+            'other_samples':[r for r in fee_calibration.sample_rows(calibration) if r['tier']=='其他类别'],'stats':calibration['stats'],'fee_data':data,
+            'categories':[(k,v) for k,v in fee_samples.CATEGORY_LABELS.items()],
+            'selected_category':calibration['category'],'tax_methods':[(k,v[2]) for k,v in quotes.TAX_METHODS.items()]})
     except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
+
+
+@require_GET
+def fee_javascript(request):
+    from django.http import FileResponse
+    return FileResponse((Path(__file__).parent/'static/workbench/fee-calculator.js').open('rb'),content_type='text/javascript')
 
 
 @login_required

@@ -68,12 +68,12 @@ class QuoteFeeEstimateTests(TestCase):
     def test_detail_page_and_export_show_breakdown(self):
         self.client.force_login(self.actor)
         page = self.client.get(f'/quotations/{self.quote.pk}/').content.decode()
-        self.assertIn('含费用报价总价（估算）', page); self.assertIn('114.45', page); self.assertIn('按默认费率 5% 估算', page)
+        self.assertIn('报价总价（估算）', page); self.assertIn('114.45', page); self.assertIn('暂按系统默认费率 5% 估算', page)
         book = load_workbook(io.BytesIO(export_quote(self.quote)), data_only=False)
         values = {row[0].value: row[7].value for row in book['工程报价书'].rows if len(row) >= 8}
-        self.assertEqual(values['含费用报价总价（估算）'], 114.45); self.assertEqual(values['措施费'], 5.0); self.assertEqual(values['增值税'], 9.45)
+        self.assertEqual(values['报价总价（估算）'], 114.45); self.assertEqual(values['措施项目费'], 5.0); self.assertEqual(values['税金'], 9.45)
         sheet = book['编辑后重算']
-        self.assertEqual(sheet['B4'].value, '=ROUND(B3*5.0/100,2)'); self.assertEqual(sheet['B9'].value, '=SUM(B3:B5)+B8')
+        self.assertEqual(sheet['B5'].value, '=ROUND(B3*5.0/100,2)'); self.assertEqual(sheet['B11'].value, '=SUM(B3:B7)+B10')
 
     def test_default_rate_validation(self):
         self.assertEqual(fee_rates({'quote_measures_rate': '5', 'quote_fees_rate': '0', 'quote_vat_rate': '9'}),
