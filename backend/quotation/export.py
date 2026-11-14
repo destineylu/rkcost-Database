@@ -47,15 +47,22 @@ def export_quote(quote):
     for sub in result['subtotals']:ws.append([sub['label'],None,None,None,None,None,None,numeric(sub['amount'])])
     ws.append(['清单合计（数据库核算）'+('——'+incomplete if incomplete else ''),None,None,None,None,None,None,numeric(result['total'])])
     est=pricing['estimate'];label_total='报价总价' if pricing['ready'] else '报价总价（估算）'
-    blank=[None]*5
+    blank=[None]*5;states=est['state_labels']
+    ws.append(['报价状态',est['overall_label']+('；待按计价规定核对：'+'、'.join(est['regulation_pending']) if est['regulation_pending'] else '')])
+    if est['all_fees']!='0.00':
+        ws.append(['措施费、规费计取基数',f"分部分项 {est['base']} 扣除已含全部取费子目 {est['all_fees']}",*blank,numeric(est['fee_base'])])
     ws.append(['措施项目费',est['measures_note'],*blank,numeric(est['measures'])])
     if est['safety'] is not None:
-        ws.append(['其中：安全文明施工费',est['safety_rate']+'%，不可竞争费用；按历史样本占分部分项比例估算，正式报价按规定费率核定',*blank,numeric(est['safety'])])
+        ws.append(['其中：安全文明施工费',('核定金额' if est['safety_fixed'] else est['safety_rate']+'%，按历史样本占分部分项比例估算')
+                   +'；不可竞争费用；'+states['safety'],*blank,numeric(est['safety'])])
         ws.append(['其中：其他措施费',est['other_measures_rate']+'%',*blank,numeric(est['other_measures'])])
     if est['other_items']!='0.00':ws.append(['其他项目费','暂列金额、计日工、总承包服务费等',*blank,numeric(est['other_items'])])
-    ws.append(['规费',est['fees_note'],*blank,numeric(est['fees'])])
+    ws.append(['规费',est['fees_note']+'；'+states['fees'],*blank,numeric(est['fees'])])
     ws.append(['税费口径',{'unset':'未选计税方法（按一般计税估算）','included':'已含税，不另计','add':'另计税金'}[pricing['tax_basis']],pricing['tax_rate'] or est['tax_rate']])
-    ws.append(['税金',est['tax_note'],*blank,numeric(est['tax'])])
+    ws.append(['税金',est['tax_note']+'；'+states['tax'],*blank,numeric(est['tax'])])
+    for check in est['source_checks']:
+        ws.append(['计价口径核查',f"{check['count']} 行 · {check['amount']} 元：{check['text']}"
+                   +(f"（潜在多计税金 {est['basis_check']['unknown_tax_risk']} 元）" if check['kind']=='unknown' else '')])
     ws.append([label_total,'' if pricing['ready'] else '措施费按历史样本推荐或默认费率、税金按计税方法估算，仅供参考'+('；'+incomplete if incomplete else ''),*blank,numeric(est['total'])])
     ws.append(['精度说明','超过Excel15位有效数字的数值按原始文本保留，以数据库金额核算为准。'])
     ws.append(['编辑说明','本页汇总保留导出时数据库核算结果。修改清单后请查看“编辑后重算”表；修改不会回写系统草稿。'])
@@ -66,16 +73,18 @@ def export_quote(quote):
     safety_rate=numeric(est['safety_rate']) if est['safety_rate'] else None
     other_rate=numeric(est['other_measures_rate']) if est['other_measures_rate'] else None
     single_rate=numeric(est['measures_rate']) if est['measures_rate'] and est['safety'] is None and est['measures_source']!='amount' else None
-    editable.append(['安全文明施工费',f'=ROUND(B3*{safety_rate}/100,2)' if isinstance(safety_rate,(int,float)) else 0,numeric(est['safety'] or '0')])
-    other_formula=(f'=ROUND(B3*{other_rate}/100,2)' if isinstance(other_rate,(int,float)) else
-                   f'=ROUND(B3*{single_rate}/100,2)' if isinstance(single_rate,(int,float)) else numeric(est['other_measures']))
+    editable.append(['安全文明施工费',f'=ROUND((B3-B12)*{safety_rate}/100,2)' if isinstance(safety_rate,(int,float)) and not est['safety_fixed']
+                     else numeric(est['safety'] or '0'),numeric(est['safety'] or '0')])
+    other_formula=(f'=ROUND((B3-B12)*{other_rate}/100,2)' if isinstance(other_rate,(int,float)) else
+                   f'=ROUND((B3-B12)*{single_rate}/100,2)' if isinstance(single_rate,(int,float)) else numeric(est['other_measures']))
     editable.append(['其他措施费',other_formula,numeric(est['other_measures'])])
     editable.append(['其他项目费',numeric(est['other_items']),numeric(est['other_items'])])
-    editable.append(['规费',f"=ROUND(B3*{numeric(est['fees_rate'])}/100,2)",numeric(est['fees'])])
+    editable.append(['规费',f"=ROUND((B3-B12)*{numeric(est['fees_rate'])}/100,2)",numeric(est['fees'])])
     editable.append(['税率（百分数）',numeric(est['tax_rate'])])
     editable.append(['已含税子目（不计税）',numeric(est['tax_exempt'])])
     editable.append(['税金','=ROUND((B3-B9+B4+B5+B6+B7)*B8/100,2)',numeric(est['tax'])])
     editable.append([label_total,'=SUM(B3:B7)+B10',numeric(est['total'])])
+    editable.append(['已含全部取费子目（不计措施费、规费）',numeric(est['all_fees']),numeric(est['all_fees'])])
     trusted_formulas.update((editable.title,cell) for cell in ['B3','B4','B5','B7','B10','B11'] if editable[cell].data_type=='f')
     basis=wb.create_sheet('费用测算依据');basis.append(['项目','内容'])
     if calibration:
@@ -87,13 +96,21 @@ def export_quote(quote):
         basis.append(['推荐措施费率',(f"安全文明施工费 {rec['safety_rate']}% + " if rec and rec['safety_rate'] is not None else '')+(f"其他措施费 {rec['other_measures_rate']}% = {rec['measures_rate']}%" if rec else '缺少可靠历史样本，不推荐')])
         basis.append(['本报价采用',est['measures_note']])
         basis.append(['税金',est['tax_note']])
+        basis.append(['报价状态',est['overall_label']])
+        for key,record in est['regulation'].items():
+            basis.append(['计价规定核对：'+record['label'],f"{record['basis']}（{record['by']} {record['at']}）"+('' if record['fresh'] else '——核对后已变更，失效')])
         for warning in calibration['warnings']:basis.append(['提示',warning])
         basis.append(['计算规则','比例＝费用÷分部分项工程费，取自金额勾稽一致的原始报价汇总表；先同源、再同类同规模、再同类，不跨类别；措施费为0及离群样本不参与；取中位数；少于3个样本不推荐。'])
         basis.append([]);basis.append(['工程','匹配','阶段','分部分项（元）','措施比例%','安全文明比例%','其他措施比例%','计税','是否参与','原始文件','工作表','行','SHA-256'])
+        allowed={str(i) for i in fee_calibration.exportable(quote.owner,[r['sample'] for r in calibration['samples']])}
+        hidden=0
         for row in fee_calibration.sample_rows(calibration):
+            if row['id'] not in allowed:
+                hidden+=1;continue
             basis.append([row['project'],row['tier'],row['stage'],numeric(row['part']),numeric(row['measures_pct']),
                 numeric(row['safety_pct']) if row['safety_pct'] is not None else '',numeric(row['other_pct']) if row['other_pct'] is not None else '',
                 row['tax'],'参与' if row['used'] else '；'.join(row['flags']) or '未选入',row['path'],row['sheet'],row['row'],row['sha256']])
+        if hidden:basis.append([f'另有 {hidden} 个样本无原件导出权限，明细未导出（推荐值统计已包含其比例）。'])
     else:
         basis.append(['说明','尚无子目，未进行费用测算。'])
     for sheet in wb:

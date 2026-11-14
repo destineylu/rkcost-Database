@@ -203,6 +203,15 @@ def tax_table(rows):
 
 def category_of(text):
     text = text or ''
+    # "…卫生间装修改造消防工程": the trade named right before the closing 工程 is the job.
+    for chunk in re.split(r'\s+', text):
+        title = re.sub(r'[（(][^）)]*[）)]$', '', chunk).strip()
+        ending = re.search(r'(.{0,8})工程(合同|报价|清单)?$', title)
+        if ending:
+            tail = ending.group(1)
+            for key, _, words in CATEGORIES:
+                if key != 'decoration' and any(tail.endswith(w) or tail.endswith(w + '改造') or tail.endswith(w + '更换') for w in words):
+                    return key
     scores, last = {}, {}
     for key, _, words in CATEGORIES:
         hits = [(text.rfind(word), word) for word in words if word in text]

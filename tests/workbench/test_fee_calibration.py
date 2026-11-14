@@ -209,7 +209,7 @@ class CalibrationTests(TestCase):
         values = {row[0].value: row[7].value for row in book['工程报价书'].rows if len(row) >= 8}
         self.assertEqual(values['其中：安全文明施工费'], 6000.0); self.assertEqual(values['报价总价（估算）'], 119900.0)
         sheet = book['编辑后重算']
-        self.assertEqual(sheet['B4'].value, '=ROUND(B3*6.0/100,2)'); self.assertEqual(sheet['B5'].value, '=ROUND(B3*4.0/100,2)')
+        self.assertEqual(sheet['B4'].value, '=ROUND((B3-B12)*6.0/100,2)'); self.assertEqual(sheet['B5'].value, '=ROUND((B3-B12)*4.0/100,2)')
         basis = [[c.value for c in r] for r in book['费用测算依据'].rows]
         self.assertTrue(any(r[0] == '样本0' and r[8] == '参与' for r in basis))
         self.assertTrue(any(r[0] == '推荐措施费率' and '6.00%' in r[1] for r in basis))

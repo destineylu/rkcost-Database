@@ -11,6 +11,8 @@
 </section>
 {% for w in c.warnings %}<div class="notice warning">{{ w }}</div>{% endfor %}
 {% endwith %}
+<div class="fee-status state-{{ estimate.overall_state }}"><strong>报价状态：{{ estimate.overall_label }}</strong>{% if estimate.regulation_pending %}<span>待按计价规定核对：{{ estimate.regulation_pending|join:'、' }}</span>{% endif %}<small>历史样本推荐值 ≠ 用户已确认参数 ≠ 已按计价规定核对；采用推荐费率不代表符合法定计价要求。</small></div>
+{% if estimate.source_checks %}<div class="fee-checks"><strong>计价口径核查（按单价来源原件）</strong><ul>{% for c in estimate.source_checks %}<li class="{{ c.level }}">{{ c.count }} 行 · {{ c.amount }} 元：{{ c.text }}{% if c.kind == 'unknown' %}（潜在多计税金 {{ estimate.basis_check.unknown_tax_risk }} 元）{% endif %}</li>{% endfor %}</ul></div>{% endif %}
 
 <div class="fee-workspace">
 <section class="panel quote-panel">
@@ -23,6 +25,7 @@
 {% else %}<div class="notice warning">缺少可靠历史样本，系统不推荐措施费率。请依据施工方案人工核定并在下方填写；未填写时按系统默认 {{ defaults.quote_measures_rate }}% 估算并标注。</div>{% endif %}
 <label>安全文明施工费费率（%，占分部分项）<input name="safety_rate" value="{{ options.safety_rate }}" inputmode="decimal" placeholder="{% if calibration.recommended.safety_rate is not None %}推荐 {{ calibration.recommended.safety_rate }}{% endif %}" data-fee="safety"></label>
 <p class="fee-hint">不可竞争费用，不得作为让利因素。规定计费基数为人工费＋机械费（原件中如 (RGF+JXF)×费率），综合单价报价拆不出人工机械，此处按历史样本占分部分项的比例估算，正式报价应按规定费率核定。{% if stats.safety %}同类历史区间 {{ stats.safety.min }}%–{{ stats.safety.max }}%。{% endif %} <span class="fee-warn" id="fee-safety-warn" hidden>低于同类历史最低值，请核实。</span></p>
+<label>安全文明施工费核定金额（元，按规定费率和计费基数核定后填写，优先于上面的费率）<input name="safety_amount" value="{{ options.safety_amount }}" inputmode="decimal" data-fee="safetyamount"></label>
 <label>其他措施费费率（%，占分部分项）<input name="other_measures_rate" value="{{ options.other_measures_rate }}" inputmode="decimal" placeholder="{% if calibration.recommended %}推荐 {{ calibration.recommended.other_measures_rate }}{% endif %}" data-fee="other"></label>
 <p class="fee-hint">夜间施工、垃圾外运、成品保护、现场管理、单价措施等。{% if stats.other_measures %}同类历史区间 {{ stats.other_measures.min }}%–{{ stats.other_measures.max }}%，中位数 {{ stats.other_measures.median }}%。{% endif %}</p>
 <label>或措施费固定金额（元，填写后优先于费率）<input name="measures_amount" value="{{ options.measures_amount }}" inputmode="decimal" data-fee="amount"></label>
@@ -37,21 +40,25 @@
 <label>计税方法<select name="tax_method" id="fee-tax-method" data-fee="method"><option value="">尚未确定（暂按一般计税 {{ defaults.quote_vat_rate }}% 估算）</option>{% for key, label in tax_methods %}<option value="{{ key }}" {% if options.tax_method == key %}selected{% elif not options.tax_method and key == 'custom' and options.tax_basis == 'add' %}selected{% elif not options.tax_method and key == 'included' and options.tax_basis == 'included' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label id="fee-tax-rate-row">自定义税率（%）<input name="tax_rate" value="{{ options.tax_rate }}" inputmode="decimal" data-fee="taxrate"></label>
 <p class="fee-hint">税金按计税方法的法定税率计算，不取历史平均：一般计税增值税 9%，简易计税征收率 3%。计税基数＝分部分项＋措施项目＋其他项目＋规费（专业工程暂估价已含税，不计入）。{% if calibration.tax_counts %}同类样本计税方式：{% for label, n in calibration.tax_counts %}{{ label }} {{ n }} 个{% if not forloop.last %}，{% endif %}{% endfor %}。{% endif %}</p>
+<h3 class="fee-section">计价规定核对（由造价人员填写）</h3>
+<p class="fee-hint">仅在已按适用计价规定（文件名称、费率、计费基数）核对后勾选并写明依据；系统不会因采用推荐费率自动标记。核对后金额或参数变化，记录自动失效，需重新核对。</p>
+{% for key, label, placeholder, record in regulation_items %}<div class="fee-reg"><label class="fee-reg-check"><input type="checkbox" name="reg_{{ key }}_checked" value="yes" {% if record %}checked{% endif %}> {{ label }}已按计价规定核对{% if record %}<span class="tag {% if record.fresh %}tag-ok{% else %}tag-warn{% endif %}">{% if record.fresh %}{{ record.by }} · {{ record.at|slice:':16' }}{% else %}核对后已变更，需重新核对{% endif %}</span>{% endif %}</label>
+<input name="reg_{{ key }}" value="{{ record.basis|default:'' }}" maxlength="500" placeholder="{{ placeholder }}" aria-label="{{ label }}核对依据"></div>{% endfor %}
 <label>报价说明<textarea name="notes" maxlength="3000">{{ options.notes }}</textarea></label>
 <button class="button primary">保存并应用到报价</button>
 </form>
 </section>
 
 <aside class="fee-side"><section class="panel quote-panel fee-live" aria-live="polite">
-<div class="fee-summary-head"><strong>报价汇总（实时）</strong><span class="tag {% if estimate.estimated %}tag-warn{% else %}tag-ok{% endif %}" id="fee-state">{% if estimate.estimated %}估算{% else %}已明确{% endif %}</span></div>
+<div class="fee-summary-head"><strong>报价汇总（实时）</strong><span class="tag {% if estimate.estimated %}tag-warn{% else %}tag-ok{% endif %}" id="fee-state">{% if estimate.estimated %}估算{% else %}参数已确认{% endif %}</span></div>
 <table class="fee-table"><tbody>
-<tr><th>分部分项工程费</th><td class="money" id="fv-base">{{ estimate.base }}</td></tr>
+<tr><th>分部分项工程费{% if estimate.all_fees != '0.00' %}<small>措施费、规费计取基数 {{ estimate.fee_base }}（扣除已含全部取费子目 {{ estimate.all_fees }}）</small>{% endif %}</th><td class="money" id="fv-base">{{ estimate.base }}</td></tr>
 <tr><th>措施项目费<small id="fn-measures">{% if estimate.measures_rate %}{{ estimate.measures_rate }}%{% else %}固定金额{% endif %}</small></th><td class="money" id="fv-measures">{{ estimate.measures }}</td></tr>
-<tr class="sub"><th>其中：安全文明施工费<small id="fn-safety">{% if estimate.safety_rate %}{{ estimate.safety_rate }}%{% else %}未单列{% endif %}</small></th><td class="money" id="fv-safety">{{ estimate.safety|default:'—' }}</td></tr>
+<tr class="sub"><th>其中：安全文明施工费<small id="fn-safety">{% if estimate.safety_fixed %}核定金额{% elif estimate.safety_rate %}{{ estimate.safety_rate }}%{% else %}未单列{% endif %}</small><small class="state">{{ estimate.state_labels.safety }}</small></th><td class="money" id="fv-safety">{{ estimate.safety|default:'—' }}</td></tr>
 <tr class="sub"><th>其中：其他措施费</th><td class="money" id="fv-other">{{ estimate.other_measures }}</td></tr>
 <tr><th>其他项目费</th><td class="money" id="fv-otheritems">{{ estimate.other_items }}</td></tr>
-<tr><th>规费<small id="fn-fees">{{ estimate.fees_rate }}%</small></th><td class="money" id="fv-fees">{{ estimate.fees }}</td></tr>
-<tr><th>税金<small id="fn-tax">{{ estimate.tax_rate }}%</small></th><td class="money" id="fv-tax">{{ estimate.tax }}</td></tr>
+<tr><th>规费<small id="fn-fees">{{ estimate.fees_rate }}%</small><small class="state">{{ estimate.state_labels.fees }}</small></th><td class="money" id="fv-fees">{{ estimate.fees }}</td></tr>
+<tr><th>税金<small id="fn-tax">{{ estimate.tax_rate }}%</small><small class="state">{{ estimate.state_labels.tax }}</small></th><td class="money" id="fv-tax">{{ estimate.tax }}</td></tr>
 </tbody><tfoot><tr><th>报价总价</th><td class="money" id="fv-total">{{ estimate.total }}</td></tr></tfoot></table>
 <p class="small muted mb0" id="fee-note">{{ estimate.measures_note }}。修改费率即时重算；保存后写入报价汇总与导出的 Excel 报价书。</p>
 </section></aside>

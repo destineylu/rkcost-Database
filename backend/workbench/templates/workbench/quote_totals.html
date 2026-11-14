@@ -1,16 +1,17 @@
 <div class="table-scroll"><table class="quote-summary-table"><thead><tr><th>专业</th><th class="num">金额（元）</th></tr></thead><tbody>{% for subtotal in result.subtotals %}<tr><td>{{ subtotal.label }}{% if subtotal.pending %}<small>{{ subtotal.pending }}行待补工程量或单价</small>{% endif %}</td><td class="money">{{ subtotal.amount }}</td></tr>{% empty %}<tr><td colspan="2" class="muted">尚无子目</td></tr>{% endfor %}</tbody><tfoot><tr><th>{% if result.complete %}合计{% else %}已填写子目合计（未完成）{% endif %}</th><th class="money" id="quote-grand-total">{{ result.total }}</th></tr></tfoot></table></div>
 <p class="small {% if result.pending %}amber{% else %}muted{% endif %} mt">{% if result.pending %}尚有{{ result.pending }}行待补工程量或单价{% elif not result.rows %}尚无子目{% else %}已计算全部{{ result.rows|length }}行{% endif %}</p>{% if pricing and pricing.estimate.has_rows %}{% with e=pricing.estimate %}<div class="fee-summary{% if e.estimated %} is-estimate{% endif %}" id="quote-fee-summary">
-<div class="fee-summary-head"><strong>报价汇总</strong>{% if e.estimated %}<span class="tag tag-warn">估算</span>{% else %}<span class="tag tag-ok">已明确</span>{% endif %}</div>
+<div class="fee-summary-head"><strong>报价汇总</strong><span class="tag {% if e.overall_state == 'regulation_checked' %}tag-ok{% elif e.overall_state == 'confirmed' %}tag-info{% else %}tag-warn{% endif %}">{{ e.overall_label }}</span></div>
 <table class="fee-table"><tbody>
 <tr><th>分部分项工程费{% if e.partial %}<small>按已填写子目</small>{% endif %}</th><td class="money">{{ e.base }}</td></tr>
 <tr><th>措施项目费<small>{{ e.measures_note }}</small></th><td class="money">{{ e.measures }}</td></tr>
-{% if e.safety %}<tr class="sub"><th>其中：安全文明施工费<small>{{ e.safety_rate }}% · 不可竞争费用</small></th><td class="money">{{ e.safety }}</td></tr>
+{% if e.safety %}<tr class="sub"><th>其中：安全文明施工费<small>{% if e.safety_fixed %}核定金额{% else %}{{ e.safety_rate }}%{% endif %} · 不可竞争费用 · {{ e.state_labels.safety }}</small></th><td class="money">{{ e.safety }}</td></tr>
 <tr class="sub"><th>其中：其他措施费<small>{{ e.other_measures_rate }}%</small></th><td class="money">{{ e.other_measures }}</td></tr>{% endif %}
 {% if e.other_items != '0.00' %}<tr><th>其他项目费</th><td class="money">{{ e.other_items }}</td></tr>{% endif %}
-<tr><th>规费<small>{{ e.fees_note }}</small></th><td class="money">{{ e.fees }}</td></tr>
-<tr><th>税金<small>{{ e.tax_note }}</small></th><td class="money">{{ e.tax }}</td></tr>
-</tbody><tfoot><tr><th>{% if e.estimated %}报价总价（估算）{% else %}报价总价{% endif %}</th><td class="money" id="quote-all-in-total">{{ e.total }}</td></tr></tfoot></table>
+<tr><th>规费<small>{{ e.fees_note }} · {{ e.state_labels.fees }}</small></th><td class="money">{{ e.fees }}</td></tr>
+<tr><th>税金<small>{{ e.tax_note }} · {{ e.state_labels.tax }}</small></th><td class="money">{{ e.tax }}</td></tr>
+</tbody><tfoot><tr><th>{% if e.estimated %}报价总价（估算）{% else %}报价总价{% endif %}{% if e.all_fees != '0.00' %}<small>措施费、规费基数已扣除含全部取费子目 {{ e.all_fees }} 元</small>{% endif %}</th><td class="money" id="quote-all-in-total">{{ e.total }}</td></tr></tfoot></table>
 {% if e.calibration %}<p class="fee-basis">推荐依据：{{ e.calibration.category_label }} · {{ e.calibration.scale_label }} · {% if e.calibration.used_count %}{{ e.calibration.used_count }} 个历史样本{% else %}无可靠样本{% endif %} · 可信度<b class="cred-{{ e.calibration.credibility }}">{{ e.calibration.credibility_label }}</b></p>{% endif %}
-<p class="small muted mb0">{% if e.partial %}尚有子目缺工程量或单价，汇总仅含已填写部分；{% endif %}{% if e.estimated %}措施费按历史样本推荐、税金按计税方法估算，确认费率与计税方法后转为正式报价总价。{% else %}费用参数已确认，以上为正式报价总价。{% endif %}</p>
+{% if e.source_checks %}<div class="fee-checks"><strong>计价口径核查（按单价来源原件）</strong><ul>{% for c in e.source_checks %}<li class="{{ c.level }}">{{ c.count }} 行 · {{ c.amount }} 元：{{ c.text }}{% if c.kind == 'unknown' %}（潜在多计税金 {{ e.basis_check.unknown_tax_risk }} 元）{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+<p class="small muted mb0">{% if e.partial %}尚有子目缺工程量或单价，汇总仅含已填写部分；{% endif %}{% if e.estimated %}措施费为历史样本推荐值或默认估算、税金按计税方法估算，确认费率与计税方法后转为正式报价总价。{% elif e.overall_state == 'confirmed' %}费用参数已由编制人确认；{{ e.regulation_pending|join:'、' }}尚未按计价规定核对，不代表符合全部法定计价要求。{% else %}费用参数已确认，安全文明施工费、规费及税金已按计价规定核对。{% endif %}</p>
 <a class="button secondary compact fee-open" href="{% url 'workbench:quote_options' quote.pk %}">费用测算：查看样本、调整费率 →</a>
 </div>{% endwith %}{% endif %}

@@ -522,7 +522,8 @@ TAX_METHODS={'general':('add','9','一般计税 增值税 9%'),'simplified':('ad
 
 @transaction.atomic
 def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes,measures_rate='',fees_rate='',
-              safety_rate='',other_measures_rate='',other_items_amount='',tax_method='',fee_category=''):
+              safety_rate='',other_measures_rate='',other_items_amount='',tax_method='',fee_category='',
+              safety_amount='',regulation=None):
     """Fee parameters of one quote. A taxation method fixes the statutory rate; only 'custom' takes a typed rate."""
     from . import fee_samples
     if tax_method:
@@ -536,14 +537,42 @@ def configure(actor,quote_id,version,*,tax_basis,tax_rate,measures_amount,notes,
     other_items=manual_rate(other_items_amount) if other_items_amount.strip() else ''
     safety=percent(safety_rate,'安全文明施工费费率');other_measures=percent(other_measures_rate,'其他措施费费率')
     if fee_category and fee_category not in fee_samples.CATEGORY_LABELS:fail('工程类别无效。')
+    safety_fixed=manual_rate(safety_amount) if safety_amount.strip() else ''
     quote=lock_quote(actor,quote_id,version);before=quote_state(quote,version=quote.version-1)
+    previous=(quote.pricing_options or {}).get('regulation') or {}
     quote.pricing_options={'tax_basis':tax_basis,'tax_rate':rate if tax_basis=='add' else '','tax_method':tax_method,
                            'measures_amount':measures,'measures_rate':percent(measures_rate,'措施费费率'),
                            'safety_rate':safety,'other_measures_rate':other_measures,
                            'fees_rate':percent(fees_rate,'规费费率'),'other_items_amount':other_items,
-                           'fee_category':fee_category,'notes':text(notes,'报价说明',3000)}
+                           'fee_category':fee_category,'safety_amount':safety_fixed,'notes':text(notes,'报价说明',3000)}
+    # 按计价规定核对: recorded only from the person's own statement of the rule applied, never from a recommendation.
+    # Each record fixes the amount it was checked against; any later change of that amount makes it stale.
+    current=regulated_values(quote,pricing_summary(quote)['estimate'])
+    records={}
+    for item,statement in (regulation or {}).items():
+        if item not in REGULATED or not str(statement).strip():
+            continue
+        statement=text(statement,REGULATED[item]+'核对依据',500)
+        old=previous.get(item)
+        if old and old.get('basis')==statement and old.get('value')==current[item]:
+            records[item]=old
+        else:
+            records[item]={'basis':statement,'value':current[item],'by':actor_for(actor).get_username(),
+                           'at':timezone.now().isoformat(timespec='seconds')}
+    quote.pricing_options['regulation']=records
     quote.save(update_fields=['pricing_options']);audit_quote(quote,'configure',before)
     return quote
+
+
+REGULATED={'safety':'安全文明施工费','fees':'规费及农民工工伤保险费','tax':'税金'}
+
+
+def regulated_values(quote,estimate):
+    """The figures a regulation check vouches for; a check is stale once any of them changes."""
+    options=quote.pricing_options
+    return {'safety':f"{estimate['safety'] or ''}|{estimate['fee_base']}",
+            'fees':f"{estimate['fees']}|{options.get('fees_rate','')}|{estimate['fee_base']}",
+            'tax':f"{options.get('tax_method','')}|{estimate['tax_rate']}|{estimate['tax']}"}
 
 
 def money(value):
@@ -564,6 +593,7 @@ def pricing_summary(quote,result=None,calibration=None):
     "total"/"ready" (the formal price) still require a complete bill and explicitly chosen measures and tax.
     """
     from . import fee_calibration
+    from .price_basis import line_basis,TAX_LABELS
     result=result or summary(quote);options=quote.pricing_options;defaults=fee_defaults()
     basis=options.get('tax_basis','unset')
     if calibration is None and result['rows']:
@@ -572,14 +602,24 @@ def pricing_summary(quote,result=None,calibration=None):
     with localcontext() as context:
         context.prec=70
         base=Decimal(result['total'])
-        included=sum((Decimal(r['amount']) for r in result['rows'] if r['amount'] is not None and r['data'].get('tax_basis')=='included'),Decimal('0'))
+        # Each priced line's tax basis and fee scope come from its source table header (or formal record).
+        check={'inclusive':[0,Decimal('0')],'exclusive':[0,Decimal('0')],'unknown':[0,Decimal('0')],'all_fees':[0,Decimal('0')]}
+        for r in result['rows']:
+            if r['amount'] is None:continue
+            info=line_basis(r['data']);r['basis']=info;amount=Decimal(r['amount'])
+            check[info['tax']][0]+=1;check[info['tax']][1]+=amount
+            if info['scope']=='all_fees':check['all_fees'][0]+=1;check['all_fees'][1]+=amount
+        included=check['inclusive'][1]
+        all_fees=check['all_fees'][1]
+        fee_base=base-all_fees          # lines already carrying every fee except tax get no measures or 规费 again
         safety=None;safety_rate=None;other_rate=None;measures_rate=None
         if options.get('measures_amount'):
             measures=money(Decimal(options['measures_amount']));source='amount';measures_note='已设置固定金额';measures_set=True
-        elif options.get('safety_rate') or options.get('other_measures_rate'):
+        elif options.get('safety_rate') or options.get('other_measures_rate') or options.get('safety_amount'):
             safety_rate=Decimal(options.get('safety_rate') or '0');other_rate=Decimal(options.get('other_measures_rate') or '0')
             source='rates';measures_set=True
-            measures_note='按本报价费率：安全文明施工费 '+rate_text(safety_rate)+'% + 其他措施费 '+rate_text(other_rate)+'%'
+            measures_note=('按本报价参数：安全文明施工费 '+('核定金额' if options.get('safety_amount') else rate_text(safety_rate)+'%')
+                           +' + 其他措施费 '+rate_text(other_rate)+'%')
         elif options.get('measures_rate'):
             measures_rate=Decimal(options['measures_rate']);source='rate';measures_set=True
             measures_note='按清单合计 '+rate_text(measures_rate)+'%'
@@ -591,15 +631,17 @@ def pricing_summary(quote,result=None,calibration=None):
             measures_rate=defaults['quote_measures_rate'];source='default';measures_set=False
             measures_note='缺少可靠历史样本，暂按系统默认费率 '+rate_text(measures_rate)+'% 估算，请人工核定'
         if source in ('rates','recommended'):
-            safety=money(base*safety_rate/100) if safety_rate is not None else None
-            other_measures=money(base*other_rate/100)
+            safety=money(fee_base*safety_rate/100) if safety_rate is not None else None
+            if options.get('safety_amount'):      # amount fixed by the user under the applicable rules
+                safety=money(Decimal(options['safety_amount']));safety_rate=None
+            other_measures=money(fee_base*other_rate/100)
             measures=(safety or Decimal('0'))+other_measures
-            measures_rate=(safety_rate or Decimal('0'))+other_rate
+            measures_rate=None if options.get('safety_amount') else (safety_rate or Decimal('0'))+other_rate
         elif source!='amount':
-            measures=money(base*measures_rate/100)
+            measures=money(fee_base*measures_rate/100)
         other_items=money(Decimal(options['other_items_amount'])) if options.get('other_items_amount') else Decimal('0.00')
         fees_rate=Decimal(options['fees_rate']) if options.get('fees_rate') else defaults['quote_fees_rate']
-        fees=money(base*fees_rate/100)
+        fees=money(fee_base*fees_rate/100)
         fees_note=('按清单合计 ' if options.get('fees_rate') else '按默认费率 ')+rate_text(fees_rate)+'%'
         if not options.get('fees_rate') and fees_rate==0:
             fees_note='现行北京清单格式规费含于综合单价，不另计'
@@ -613,17 +655,28 @@ def pricing_summary(quote,result=None,calibration=None):
             tax_note=label if basis=='add' else '未选计税方法，暂按一般计税 '+rate_text(tax_rate)+'% 估算'
             tax_note+='；计税基数＝分部分项＋措施＋其他项目＋规费'
             if included:
-                tax_note+='；已含税子目 '+format(included,'.2f')+' 元不重复计税'
+                tax_note+='；含税单价子目 '+format(included,'.2f')+' 元不重复计税'
         all_in=base+measures+other_items+fees+tax
     ready=result['complete'] and measures_set and basis in ('included','add')
     estimate={'base':format(base,'.2f'),'measures':format(measures,'.2f'),'measures_note':measures_note,'measures_source':source,
         'measures_rate':rate_text(measures_rate) if measures_rate is not None else '',
+        'safety_fixed':bool(options.get('safety_amount')) and source in ('rates','recommended'),
         'safety':format(safety,'.2f') if safety is not None else None,'safety_rate':rate_text(safety_rate) if safety_rate is not None else '',
         'other_measures':format(measures-(safety or Decimal('0')),'.2f'),'other_measures_rate':rate_text(other_rate) if other_rate is not None else '',
         'other_items':format(other_items,'.2f'),
         'fees':format(fees,'.2f'),'fees_note':fees_note,'fees_rate':rate_text(fees_rate),'tax':format(tax,'.2f'),'tax_note':tax_note,
         'tax_rate':rate_text(tax_rate),'tax_exempt':format(included,'.2f'),'total':format(all_in,'.2f'),
+        'fee_base':format(fee_base,'.2f'),'all_fees':format(all_fees,'.2f'),
+        'source_checks':source_checks(result,check),
+        'basis_check':{'inclusive':(check['inclusive'][0],format(check['inclusive'][1],'.2f')),
+            'exclusive':(check['exclusive'][0],format(check['exclusive'][1],'.2f')),
+            'unknown':(check['unknown'][0],format(check['unknown'][1],'.2f')),
+            'all_fees':(check['all_fees'][0],format(check['all_fees'][1],'.2f')),
+            # If the unstated prices were in fact tax-inclusive, this much tax would be charged twice.
+            'unknown_tax_risk':format(money(check['unknown'][1]*tax_rate/100),'.2f')},
         'estimated':not ready,'partial':not result['complete'],'has_rows':bool(result['rows'])}
+    states=fee_states(quote,estimate,source,ready)
+    estimate.update(states)
     if calibration:
         estimate['calibration']={'category_label':calibration['category_label'],'scale_label':calibration['scale_label'],
             'used_count':calibration['used_count'],'credibility':calibration['credibility'],'credibility_label':calibration['credibility_label'],
@@ -632,3 +685,80 @@ def pricing_summary(quote,result=None,calibration=None):
             'tax':format(tax,'.2f') if ready else None,'total':format(all_in,'.2f') if ready else None,
             'ready':ready,'tax_basis':basis,'tax_basis_label':{'unset':'未设置','included':'已含税，不再另计','add':'另计税费'}[basis],'tax_rate':options.get('tax_rate',''),
             'estimate':estimate}
+
+
+
+STATE_LABELS={'recommended':'历史样本推荐值','default':'系统默认估算','confirmed':'用户已确认参数',
+              'regulation_checked':'已按计价规定核对','stale':'核对后已变更，需重新核对','estimated':'估算'}
+
+
+def fee_states(quote,estimate,source,ready):
+    """Three separate states: recommendation from history, parameters the user confirmed, and fees the user checked
+    against the applicable pricing rules. Adopting a recommendation only ever makes a parameter "confirmed"."""
+    options=quote.pricing_options;records=options.get('regulation') or {};current=regulated_values(quote,estimate)
+    def regulated(item,confirmed):
+        record=records.get(item)
+        if record:
+            return 'regulation_checked' if record.get('value')==current[item] else 'stale'
+        if confirmed:
+            return 'confirmed'
+        if item=='safety':
+            return 'recommended' if source=='recommended' else 'default' if source=='default' else 'estimated'
+        return 'default' if item=='fees' else 'estimated'
+    measures_state='confirmed' if source in ('amount','rates','rate') else source
+    states={'safety':regulated('safety',source in ('rates','amount') or bool(options.get('safety_amount'))),
+            'other_measures':measures_state,
+            'fees':regulated('fees',bool(options.get('fees_rate'))),
+            'tax':regulated('tax',options.get('tax_basis') in ('included','add'))}
+    checked=all(states[k]=='regulation_checked' for k in REGULATED)
+    overall='regulation_checked' if ready and checked else 'confirmed' if ready else 'estimated'
+    labels={k:STATE_LABELS[v] for k,v in states.items()}
+    pending=[REGULATED[k] for k in REGULATED if states[k]!='regulation_checked']
+    return {'states':states,'state_labels':labels,'overall_state':overall,
+            'overall_label':{'regulation_checked':'已按计价规定核对','confirmed':'参数已确认，尚未按计价规定核对',
+                             'estimated':'估算（含历史推荐或默认值）'}[overall],
+            'regulation':{k:{**v,'fresh':v.get('value')==current[k],'label':REGULATED[k]} for k,v in records.items()},
+            'regulation_pending':pending}
+
+
+def source_checks(result,check):
+    """Fee structure of the quotations the unit prices were taken from (same file, by SHA-256)."""
+    from .models import FeeSample
+    shas={}
+    for r in result['rows']:
+        evidence=r['data'].get('reference_evidence') or {}
+        sha=evidence.get('sha') or r['data'].get('source_sha256')
+        if sha and r['amount'] is not None:
+            shas.setdefault(sha,[]).append(Decimal(r['amount']))
+    out=[]
+    if check['inclusive'][0]:
+        out.append({'kind':'inclusive','level':'info','count':check['inclusive'][0],'amount':format(check['inclusive'][1],'.2f'),
+                    'text':'单价为含税价（原件表头注明），已从计税基数扣除，不重复计税'})
+    if check['all_fees'][0]:
+        out.append({'kind':'all_fees','level':'info','count':check['all_fees'][0],'amount':format(check['all_fees'][1],'.2f'),
+                    'text':'单价已含除税金外全部取费（原件表头注明），不再计取措施费和规费'})
+    if check['unknown'][0]:
+        out.append({'kind':'unknown','level':'warn','count':check['unknown'][0],'amount':format(check['unknown'][1],'.2f'),
+                    'text':'单价来源未注明含税口径，按不含税综合单价计税；如实为含税价，将重复计税'})
+    if not shas:
+        return out
+    samples={}
+    for sample in FeeSample.objects.filter(source_sha256__in=list(shas)).only('source_sha256','amounts','table_format'):
+        samples.setdefault(sample.source_sha256,sample)
+    groups={'legacy_fees':[0,Decimal('0')],'zero_measures':[0,Decimal('0')],'mgmt_extra':[0,Decimal('0')]}
+    for sha,amounts in shas.items():
+        sample=samples.get(sha)
+        if not sample:
+            continue
+        a=sample.amounts
+        key=('legacy_fees' if 'fees' in a else 'zero_measures' if Decimal(a.get('measures','0'))==0 else
+             'mgmt_extra' if 'management_profit' in a else None)
+        if key:
+            groups[key][0]+=len(amounts);groups[key][1]+=sum(amounts,Decimal('0'))
+    texts={'legacy_fees':'来源报价按旧格式单列规费，单价不含规费；如需与原口径一致，应在规费中计取',
+           'zero_measures':'来源报价措施费为0，单价可能已含措施费；按费率另计措施费前请核对，避免重复',
+           'mgmt_extra':'来源报价在汇总中另计企业管理费、利润，单价未含该部分'}
+    for key,(count,amount) in groups.items():
+        if count:
+            out.append({'kind':key,'level':'warn','count':count,'amount':format(amount,'.2f'),'text':texts[key]})
+    return out

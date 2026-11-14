@@ -47,8 +47,11 @@ def candidates(request,quote_id):
         return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
 
+REGULATION_HINTS={'safety':'例：依据北京市安全文明施工费现行规定，按人工费＋机械费×费率核定为××元',
+                  'fees':'例：现行北京清单计价规费已含于综合单价；农民工工伤保险按项目参保，不另计/另计××元',
+                  'tax':'例：施工方为一般纳税人、一般计税，增值税税率9%（合同约定）'}
 FEE_FIELDS=['tax_basis','tax_rate','tax_method','measures_amount','measures_rate','safety_rate','other_measures_rate',
-            'fees_rate','other_items_amount','fee_category','notes']
+            'fees_rate','other_items_amount','fee_category','safety_amount','notes']
 
 
 @login_required
@@ -61,7 +64,9 @@ def options(request,quote_id):
         if request.method=='POST':
             values={k:request.POST.get(k,'') for k in FEE_FIELDS}
             values['tax_basis']='unset'      # a chosen taxation method sets the basis and its statutory rate
-            quotes.configure(request.user,quote_id,request.POST.get('version'),**values)
+            regulation={item:request.POST.get('reg_'+item,'') for item in quotes.REGULATED
+                        if request.POST.get('reg_'+item+'_checked')=='yes'}
+            quotes.configure(request.user,quote_id,request.POST.get('version'),regulation=regulation,**values)
             messages.success(request,'费用参数已保存，报价汇总已按新费率重新计算。')
             return redirect('workbench:quote_detail',quote_id=quote_id)
         options=quote.pricing_options
@@ -71,7 +76,8 @@ def options(request,quote_id):
         pricing=quotes.pricing_summary(quote,result,calibration)
         defaults={k:format(v.normalize(),'f') for k,v in quotes.fee_defaults().items()}
         recommended=calibration['recommended']
-        data={'base':result['total'],'complete':result['complete'],'tax_exempt':pricing['estimate']['tax_exempt'],'defaults':defaults,
+        data={'base':result['total'],'complete':result['complete'],'tax_exempt':pricing['estimate']['tax_exempt'],
+              'fee_base':pricing['estimate']['fee_base'],'defaults':defaults,
               'recommended':{k:(format(v,'f') if v is not None else '') for k,v in recommended.items()} if recommended else None,
               'safety_min':format(calibration['stats']['safety']['min'],'f') if calibration['stats']['safety'] else '',
               'methods':{k:v[1] for k,v in quotes.TAX_METHODS.items()}}
@@ -80,7 +86,9 @@ def options(request,quote_id):
             'samples':[r for r in fee_calibration.sample_rows(calibration) if r['tier']!='其他类别'],
             'other_samples':[r for r in fee_calibration.sample_rows(calibration) if r['tier']=='其他类别'],'stats':calibration['stats'],'fee_data':data,
             'categories':[(k,v) for k,v in fee_samples.CATEGORY_LABELS.items()],
-            'selected_category':calibration['category'],'tax_methods':[(k,v[2]) for k,v in quotes.TAX_METHODS.items()]})
+            'selected_category':calibration['category'],'tax_methods':[(k,v[2]) for k,v in quotes.TAX_METHODS.items()],
+            'regulation_items':[(key,label,REGULATION_HINTS[key],pricing['estimate']['regulation'].get(key))
+                                for key,label in quotes.REGULATED.items()]})
     except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=400)
 
 

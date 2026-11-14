@@ -11,6 +11,7 @@ Rules (kept deliberately simple and visible to the user):
 - The recommendation is the median; with fewer than MIN_SAMPLES usable samples there is no recommendation.
 - Tax is never derived from history: it follows the taxation method. History only shows which methods were used.
 """
+import re
 import statistics
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import PureWindowsPath
@@ -82,6 +83,26 @@ def visible_samples(user):
     return [s for s in samples if (document_access.canonical_path(s.original_path), s.source_sha256) in pairs]
 
 
+SUFFIX = re.compile(r'(-?补充协议.*|[（(]?合同价[）)]?|-?合同清单|-?合同预算|-?审核|洽商.*|[（(]审核[）)])$')
+
+
+def project_key(name):
+    return SUFFIX.sub('', fs.clean(name)).replace('融科资讯中心', '')
+
+
+def exportable(user, samples):
+    """Ids of the samples whose source file the user may export (export also requires copy)."""
+    from backend.workbench import document_access
+    if not document_access.enabled():
+        return {s.id for s in samples}
+    policy = document_access.Policy(user)
+    if policy.admin:
+        return {s.id for s in samples}
+    pairs = {(document_access.canonical_path(o.original_path), o.asset.sha256) for o in policy.occurrences('export')
+             if policy.allows('copy', o)}
+    return {s.id for s in samples if (document_access.canonical_path(s.original_path), s.source_sha256) in pairs}
+
+
 def ratios(sample):
     a = {k: Decimal(v) for k, v in sample.amounts.items()}
     part = a['part']
@@ -113,13 +134,22 @@ def calibrate(quote, result, user=None, category=None):
     for tier in (1, 2, 3):
         selection += [row for row in rows if row['tier'] == tier]
         tier_used = tier
-        usable = [row for row in selection if row['ratios']['measures'] > 0]
+        usable = {project_key(row['sample'].project) for row in selection if row['ratios']['measures'] > 0}
         if len(usable) >= TARGET_SAMPLES:
             break
     for row in rows:
         if row['ratios']['measures'] == 0:
             row['flags'].append('zero_measures')
-    usable = [row for row in selection if 'zero_measures' not in row['flags']]
+    # One project counts once: several bids, or a contract and its change orders, would otherwise outvote other projects.
+    # The representative is the most authoritative stage, then the one closest in size to this quote.
+    chosen_by_project = {}
+    for row in sorted((r for r in selection if 'zero_measures' not in r['flags']),
+                      key=lambda r: (fs.STAGE_PRIORITY.get(r['sample'].stage, 9), abs(r['ratios']['part'] - base))):
+        chosen_by_project.setdefault(project_key(row['sample'].project), row)
+    for row in selection:
+        if 'zero_measures' not in row['flags'] and chosen_by_project.get(project_key(row['sample'].project)) is not row:
+            row['flags'].append('same_project')
+    usable = [row for row in selection if not row['flags']]
     if len(usable) >= OUTLIER_MIN:
         low, high = quartiles([row['ratios']['measures'] for row in usable])
         spread = high - low
@@ -171,7 +201,7 @@ def calibrate(quote, result, user=None, category=None):
 
 
 TIER_LABELS = {1: '同源', 2: '同类同规模', 3: '同类', 4: '其他类别'}
-FLAG_LABELS = {'zero_measures': '措施费为0，不参与', 'outlier': '离群，不参与'}
+FLAG_LABELS = {'zero_measures': '措施费为0，不参与', 'outlier': '离群，不参与', 'same_project': '同一项目其他报价，不重复计入'}
 
 
 def sample_rows(calibration, limit=None):

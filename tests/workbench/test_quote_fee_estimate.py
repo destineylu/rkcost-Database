@@ -73,7 +73,7 @@ class QuoteFeeEstimateTests(TestCase):
         values = {row[0].value: row[7].value for row in book['工程报价书'].rows if len(row) >= 8}
         self.assertEqual(values['报价总价（估算）'], 114.45); self.assertEqual(values['措施项目费'], 5.0); self.assertEqual(values['税金'], 9.45)
         sheet = book['编辑后重算']
-        self.assertEqual(sheet['B5'].value, '=ROUND(B3*5.0/100,2)'); self.assertEqual(sheet['B11'].value, '=SUM(B3:B7)+B10')
+        self.assertEqual(sheet['B5'].value, '=ROUND((B3-B12)*5.0/100,2)'); self.assertEqual(sheet['B11'].value, '=SUM(B3:B7)+B10')
 
     def test_default_rate_validation(self):
         self.assertEqual(fee_rates({'quote_measures_rate': '5', 'quote_fees_rate': '0', 'quote_vat_rate': '9'}),

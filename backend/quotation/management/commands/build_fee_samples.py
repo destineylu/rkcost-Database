@@ -30,7 +30,8 @@ class Command(BaseCommand):
                 failures.append(f'{relative}: {type(exc).__name__}')
                 continue
             for item in found:
-                category = fs.category_of(item['project'])
+                # Title plus file name: file names often carry the real scope ("…风机盘管、风管及空调腐蚀管道更换工程").
+                category = fs.category_of(item['project'] + ' ' + path.stem)
                 if category == 'other':
                     category = fs.category_of(relative)
                 rows.append(FeeSample(original_path=str(path), relative_path=relative, source_sha256=item['sha256'],
