@@ -1,27 +1,42 @@
 {% extends 'workbench/base.html' %}{% block title %}工作台{% endblock %}{% block breadcrumb %}首页{% endblock %}{% block content %}
-<section class="hero start-work"><h1>{{ request.user.username }}，今天要处理什么工程？</h1>
-{% if can_price %}<form class="hero-search" method="get" action="{% url 'workbench:unified_prices' %}"><input id="hero-q" name="q" maxlength="200" required placeholder="输入清单名称、材料或规格，例如：石膏板吊顶、风机盘管" aria-label="快速查价关键词"><button class="button primary" type="submit">快速查价</button><button class="button secondary" type="submit" formaction="{% url 'workbench:assistant' %}">问 AI</button></form>
-<form class="hero-search file-search" method="get" action="{% url 'workbench:contract_search' %}" role="search"><input name="q" maxlength="150" required placeholder="找资料：项目、文件夹或文件名，例如：A座装修改造、结算" aria-label="查找原件资料"><button class="button secondary" type="submit">找资料</button></form>
-<p class="hero-link"><a href="{% url 'workbench:analysis_reference' %}">有完整的工程需求？进入智能造价分析 →</a><span class="muted">接收整段工程描述，生成带依据的参考报告</span></p>{% endif %}
-<div class="start-actions"><a class="start-card" href="{% url 'workbench:quotations' %}#new-quote"><strong>导入清单报价</strong><span>上传工程量清单，匹配历史单价，导出报价书</span></a>{% if can_framework %}<a class="start-card" href="{% url 'workbench:framework_hub' %}"><strong>框架协议结算</strong><span>协议单价 → 工单 → 自动计价 → 独立复核</span></a>{% endif %}</div></section>
+<section class="home-hero start-work">
+  <div class="home-hero-head"><div><div class="eyebrow">融科工程造价工作台</div><h1>{{ request.user.username }}，今天要处理什么工程？</h1>
+    <p class="home-sub">历史价格、合同原件与 AI 分析集中在一处，每个数字都能追溯到原件。</p></div>
+    <span class="home-date">{% now "Y年n月j日" %}</span></div>
+  {% if can_price %}<form class="command" method="get" action="{% url 'workbench:unified_prices' %}" role="search">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <input id="hero-q" name="q" maxlength="200" required placeholder="输入清单名称、材料、规格或工程问题，例如：石膏板吊顶、风机盘管" aria-label="查价、问 AI 或找资料">
+    <button class="button primary" type="submit">快速查价</button>
+    <button class="button ai" type="submit" formaction="{% url 'workbench:assistant' %}"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>问 AI</button>
+    <button class="button secondary" type="submit" formaction="{% url 'workbench:contract_search' %}">找资料</button></form>
+  <div class="command-hints"><span>试试</span><button type="button" data-fill="hero-q">石膏板吊顶</button><button type="button" data-fill="hero-q">风机盘管</button><button type="button" data-fill="hero-q">卫生间翻新</button><button type="button" data-fill="hero-q">冷却水泵</button></div>{% endif %}
+</section>
+
+<div class="quick-grid">
+  {% if can_price %}<a class="quick-card ai" href="{% url 'workbench:analysis_reference' %}"><span class="quick-icon"><svg class="icon"><use href="#i-spark"/></svg></span><strong>智能造价分析</strong><span>输入整段工程描述，生成带价格依据的参考报告</span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
+  <a class="quick-card" href="{% url 'workbench:quotations' %}#new-quote"><span class="quick-icon"><svg class="icon"><use href="#i-calc"/></svg></span><strong>导入清单报价</strong><span>上传工程量清单，匹配历史单价，导出报价书</span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  {% if can_framework %}<a class="quick-card" href="{% url 'workbench:framework_hub' %}"><span class="quick-icon"><svg class="icon"><use href="#i-stamp"/></svg></span><strong>框架协议结算</strong><span>协议单价 → 工单 → 自动计价 → 独立复核</span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
+  {% if perms.suppliers.view_supplier %}<a class="quick-card" href="{% url 'workbench:supplier_dashboard' %}"><span class="quick-icon"><svg class="icon"><use href="#i-building"/></svg></span><strong>供应商驾驶舱</strong><span>合作地图、全景画像与报价对比</span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
+</div>
+
+{% if can_status %}<section class="data-strip" aria-label="数据状态">
+  <div><span>历史参考记录</span><b>{{ status.history_rows }}</b><small>候选，不代表批准</small></div>
+  <div><span>正式发布价格</span><b>{{ status.published }}</b><small>经提交人以外的一人确认</small></div>
+  <div><span>待确认资料包</span><b>{{ status.pending_packages }}</b><small>在资料中心处理</small></div>
+</section>
+<p class="data-note"><strong>数据状态</strong> · 技术核验一致不等于业务批准；只有经提交人以外的一人确认发布的价格才能用于正式结算。{% if can_framework and sim.total or can_framework and status.simulated_published %} <a href="{% url 'workbench:simulation_records' %}">查看模拟记录（{{ sim.total|add:status.simulated_published }}）</a>{% endif %}{% if show_sim %} · <a href="{% url 'workbench:home' %}">隐藏模拟记录</a>{% endif %}</p>{% endif %}
 
 {% if todos %}{% if reviewer_first %}{% include 'workbench/_home_todos.html' %}{% endif %}{% endif %}
 
 <div class="grid-2">
-<section class="panel"><div class="panel-heading"><div><h2>最近报价</h2></div><a class="button ghost compact" href="{% url 'workbench:quotations' %}">全部 →</a></div><div class="panel-body">
-{% if quotes %}<ul class="list-rows">{% for row in quotes %}<li><div class="row-main"><a href="{% url 'workbench:quote_detail' row.quote.id %}">{{ row.quote.name }}</a><span class="row-meta">{{ row.quote.updated_at|date:'m-d H:i' }}{% if row.lines %} · {{ row.lines }}行{% endif %}</span></div><span class="row-side">{% if row.total is None %}—{% elif row.pending %}已填 {{ row.total }} · <span class="amber">未完成</span>{% else %}{{ row.total }}{% endif %}</span></li>{% endfor %}</ul>
+<section class="panel"><div class="panel-heading"><div><h2>最近报价</h2><p>继续未完成的报价，或打开已导出的报价书</p></div><a class="button ghost compact" href="{% url 'workbench:quotations' %}">全部 →</a></div><div class="panel-body">
+{% if quotes %}<ul class="list-rows">{% for row in quotes %}<li><div class="row-main"><a href="{% url 'workbench:quote_detail' row.quote.id %}">{{ row.quote.name }}</a><span class="row-meta">{{ row.quote.updated_at|date:'m-d H:i' }}{% if row.lines %} · {{ row.lines }} 行{% endif %}</span></div><span class="row-side">{% if row.total is None %}—{% elif row.pending %}已填 {{ row.total }} · <span class="amber">未完成</span>{% else %}{{ row.total }}{% endif %}</span></li>{% endfor %}</ul>
 {% else %}<p class="empty-line">暂无报价 · <a href="{% url 'workbench:quotations' %}#new-quote">开始报价</a></p>{% endif %}</div></section>
-<section class="panel"><div class="panel-heading"><div><h2>最近分析</h2></div>{% if can_price %}<a class="button ghost compact" href="{% url 'workbench:analysis_reference' %}">全部 →</a>{% endif %}</div><div class="panel-body">
+<section class="panel"><div class="panel-heading"><div><h2>最近分析</h2><p>AI 生成的造价参考报告，数字均可追溯</p></div>{% if can_price %}<a class="button ghost compact" href="{% url 'workbench:analysis_reference' %}">全部 →</a>{% endif %}</div><div class="panel-body">
 {% if reports %}<ul class="list-rows">{% for r in reports %}<li><div class="row-main"><a href="{% url 'workbench:analysis_report' r.pk %}">{{ r.requirement|truncatechars:48 }}</a><span class="row-meta">{{ r.created_at|date:'m-d H:i' }}</span></div></li>{% endfor %}</ul>
 {% else %}<p class="empty-line">暂无分析报告{% if can_price %} · <a href="{% url 'workbench:analysis_reference' %}">开始分析</a>{% endif %}</p>{% endif %}</div></section>
 </div>
 
 {% if todos and not reviewer_first %}{% include 'workbench/_home_todos.html' %}{% endif %}
-
-{% if can_status %}<section class="panel status-line"><div class="panel-body"><p class="status-summary"><strong>数据状态</strong>
-<span>历史参考记录 <b>{{ status.history_rows }}</b>（候选，不代表批准）</span>
-<span>正式发布价格 <b>{{ status.published }}</b></span>
-<span>待确认资料包 <b>{{ status.pending_packages }}</b></span></p>
-<p class="small muted mb0">技术核验一致不等于业务批准；只有经提交人以外的一人确认发布的价格才能用于正式结算。{% if can_framework and sim.total or can_framework and status.simulated_published %}<a href="{% url 'workbench:simulation_records' %}">查看模拟记录（{{ sim.total|add:status.simulated_published }}）</a>{% endif %}{% if show_sim %} · <a href="{% url 'workbench:home' %}">隐藏模拟记录</a>{% endif %}</p></div></section>{% endif %}
-<p class="small muted">已授权原件检索：{{ authorized_total }} 份结果{% if can_price %} · <a href="{% url 'workbench:contract_search' %}">进入资料检索：查找文件、打开文件夹或原件 →</a>{% endif %}</p>
+<p class="authorized-line"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>已授权原件检索：<b>{{ authorized_total }} 份结果</b>{% if can_price %} · <a href="{% url 'workbench:contract_search' %}">进入资料检索：查找文件、打开文件夹或原件 →</a>{% endif %}</p>
 {% endblock %}

@@ -181,13 +181,19 @@
   function renderLines(lines) {
     const c = chart('lines');
     if (!lines.length) return empty('lines');
+    // Narrow panels put the legend under the donut; wide ones beside it. The centre label is drawn as the series' own label.
+    const narrow = c.getWidth() < 340;
+    const total = lines.reduce((a, l) => a + l.contracts, 0);
     c.setOption({
       color: PALETTE,
       tooltip: Object.assign({}, TT, { formatter: p => tip(p.name, [['合同', p.data.contracts + ' 份'], ['供应商', p.data.suppliers + ' 家'], ['合同文本金额', moneyText(p.data.extracted)]], '点击按业务线筛选') }),
-      legend: { orient: 'vertical', right: 0, top: 'middle', itemWidth: 9, itemHeight: 9, icon: 'circle', textStyle: { color: C.text, fontSize: 11 },
-        formatter: name => { const l = lines.find(x => x.name === name); return short(name, 7) + '  ' + (l ? l.contracts : ''); } },
-      graphic: [{ type: 'text', left: '24%', top: '44%', style: { text: lines.reduce((a, l) => a + l.contracts, 0) + '\n份合同', fill: C.text, fontSize: 13, textAlign: 'center', lineHeight: 17 } }],
-      series: [{ type: 'pie', radius: ['48%', '74%'], center: ['30%', '52%'], itemStyle: { borderColor: '#071426', borderWidth: 2, borderRadius: 4 },
+      legend: narrow ? { type: 'scroll', orient: 'horizontal', bottom: 0, left: 'center', itemWidth: 8, itemHeight: 8, icon: 'circle', pageIconColor: C.cyan, pageTextStyle: { color: C.muted },
+          textStyle: { color: C.text, fontSize: 10.5 }, formatter: name => short(name, 6) }
+        : { orient: 'vertical', right: 0, top: 'middle', itemWidth: 9, itemHeight: 9, icon: 'circle', textStyle: { color: C.text, fontSize: 11 },
+          formatter: name => { const l = lines.find(x => x.name === name); return short(name, 7) + '  ' + (l ? l.contracts : ''); } },
+      title: { text: String(total), subtext: '份合同', left: narrow ? 'center' : '26%', top: narrow ? '30%' : '38%', textAlign: narrow ? 'left' : 'center',
+        textStyle: { color: '#fff', fontSize: 18, fontWeight: 600 }, subtextStyle: { color: C.muted, fontSize: 11 }, itemGap: 2 },
+      series: [{ type: 'pie', radius: narrow ? ['40%', '60%'] : ['44%', '66%'], center: narrow ? ['50%', '42%'] : ['27%', '50%'], itemStyle: { borderColor: '#071426', borderWidth: 2, borderRadius: 4 },
         label: { show: false }, labelLine: { show: false },
         emphasis: { scale: true, scaleSize: 6 },
         data: lines.map(l => ({ name: l.name, value: l.contracts, contracts: l.contracts, suppliers: l.suppliers, extracted: l.extracted,

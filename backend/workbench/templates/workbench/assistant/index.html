@@ -38,12 +38,12 @@
 {% endif %}
 <details class="assistant-steps"><summary class="small muted">AI 查了什么（{{ t.steps|length }} 次调用 · {{ t.elapsed_seconds }} 秒 · {{ t.model }}）</summary><ol class="small">{% for s in t.steps %}<li><span class="mono">{{ s.tool }}</span> {{ s.args }}{% if s.note %} — {{ s.note }}{% endif %}{% if not s.ok %} <span class="amber">未成功</span>{% endif %} <span class="muted">{{ s.chars }} 字 · {{ s.seconds }} 秒</span></li>{% empty %}<li>没有调用工具</li>{% endfor %}</ol><p class="small muted">发送给模型约 {{ t.sent_chars }} 字符（{{ t.data_scope }}）。</p></details>
 </div></section>{% endfor %}
-<section class="panel"><div class="panel-body">{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
+<section class="panel composer"><div class="panel-body">{% if issue %}<div class="notice warning" role="alert">{{ issue }}</div>{% endif %}
 <form method="post" data-busy="正在提交…">{% csrf_token %}<label for="question" class="sr-only">问题</label>
 <textarea id="question" name="question" rows="3" minlength="2" maxlength="2000" required placeholder="例如：石膏板吊顶近三年的历史单价是多少？不同项目差别大吗？">{{ question }}</textarea>
 <div class="filters"><label>业务流程<select name="workflow">{% for key,label,detail in workflows %}<option value="{{ key }}" title="{{ detail }}" {% if key == last_workflow %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>使用模型<select name="model_choice"><option value="auto" {% if model_choice == 'auto' %}selected{% endif %}>自动（按业务类型）</option><option value="default">系统默认</option>{% for c in settings.connections %}<option value="{{ c.id }}">{{ c.label }}</option>{% endfor %}</select></label></div>
-<div class="ask-row"><span class="small muted">提交后可看到 AI 的查询进度和逐字生成的回答，可随时取消。问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button primary">{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
+<div class="ask-row"><span class="small muted">提交后可看到 AI 的查询进度和逐字生成的回答，可随时取消。问题和查到的数据会发送至 {{ settings.model }}（{{ scope_label }}），每次调用都有记录。</span><button class="button ai"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>{% if turns %}继续提问{% else %}提问{% endif %}</button></div></form>
 {% include 'workbench/assistant/preferences.html' %}
 {% if not turns %}<div class="chips">{% for e in examples %}<button type="button" class="chip" data-fill="question" data-text="{{ e }}">{{ e|truncatechars:34 }}</button>{% endfor %}</div>{% endif %}
 </div></section></div></div>{% endblock %}

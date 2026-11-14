@@ -76,7 +76,10 @@ class NavigationTests(TestCase):
         for retired in ('审核中心', '历史价格库', '造价指标库', '资料检索'):
             self.assertNotIn(retired, sidebar)
         self.assertEqual([t['label'] for t in response.context['nav_tabs'] if t['active']], ['使用指南'])
-        self.assertContains(response, 'class="menu-card tone-5 active" aria-current="page"')
+        # Design system 2.0: one module bar with underlined tabs replaces the colourful card grid.
+        self.assertContains(response, 'class="module-bar"')
+        self.assertContains(response, 'class="module-tab active" aria-current="page"')
+        self.assertNotContains(response, 'menu-card')
         self.assertNotContains(response, 'style="')
 
     def test_reader_without_price_rights_sees_no_restricted_modules(self):

@@ -30,10 +30,11 @@
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></symbol>
 <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></symbol>
 <symbol id="i-sum" viewBox="0 0 24 24"><path d="M18 5H6l6 7-6 7h12"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
 </defs></svg>
 <div class="shell">
-<aside class="sidebar" id="sidebar"><a class="brand" href="{% url 'workbench:home' %}"><span class="brand-mark">融</span><span class="brand-text"><strong>融科造价工作台</strong><small>智能参考 · 报价 · 结算</small></span></a>
+<aside class="sidebar" id="sidebar"><a class="brand" href="{% url 'workbench:home' %}"><span class="brand-mark">融</span><span class="brand-text"><strong>融科造价工作台</strong><small>AI 工程造价平台</small></span></a>
 {% if request.user.is_authenticated %}<nav aria-label="主导航">
 {% for group in nav_groups %}<div class="nav-group">{% if group.title %}<span class="nav-group-title">{{ group.title }}</span>{% endif %}{% for item in group.items %}<a class="{% if item.active %}active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}><svg class="icon"><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}</a>{% endfor %}</div>{% endfor %}
 </nav>{% endif %}
@@ -45,7 +46,7 @@
 {% if quotation_demo_only %}<div class="environment-banner"><strong>演示</strong>合成示例报价，独立数据库；草稿不能用于正式审定含税报价。<a href="{% url 'workbench:home' %}">返回工作台</a></div>{% endif %}
 {% if demo_mode %}<div class="environment-banner"><strong>演示</strong>合成示例与未审候选均非正式批准历史价格，仅限隔离走查。</div>{% endif %}
 {% if deployment_rehearsal %}<div class="environment-banner"><strong>预演</strong>企业部署隔离预演，模拟业务流程，不是真实批准。</div>{% endif %}
-{% if nav_tabs %}<nav class="module-cards{% if not nav_cards_full %} compact{% endif %}" aria-label="{{ nav_title }}">{% if nav_cards_full %}<div class="module-cards-head"><svg class="icon"><use href="#i-{{ nav_module.icon|default:'grid' }}"/></svg><span>{{ nav_title }}</span></div>{% endif %}<div class="module-cards-grid count-{{ nav_tabs|length }}">{% for tab in nav_tabs %}<a href="{{ tab.url }}" class="menu-card tone-{{ tab.tone }}{% if tab.active %} active{% endif %}"{% if tab.active %} aria-current="page"{% endif %}><span class="menu-card-icon"><svg class="icon"><use href="#i-{{ tab.icon }}"/></svg></span><span class="menu-card-text"><strong>{{ tab.label }}</strong>{% if nav_cards_full and tab.desc %}<small>{{ tab.desc }}</small>{% endif %}</span></a>{% endfor %}</div></nav>{% endif %}
+{% if nav_tabs %}<nav class="module-bar" aria-label="{{ nav_title }}"><div class="module-bar-title"><span class="module-bar-icon"><svg class="icon"><use href="#i-{{ nav_module.icon|default:'grid' }}"/></svg></span><strong>{{ nav_title }}</strong></div><div class="module-tabs">{% for tab in nav_tabs %}<a href="{{ tab.url }}" class="module-tab{% if tab.active %} active{% endif %}{% if tab.icon == 'spark' %} ai{% endif %}"{% if tab.active %} aria-current="page"{% endif %}{% if tab.desc %} title="{{ tab.desc }}"{% endif %}><svg class="icon"><use href="#i-{{ tab.icon }}"/></svg>{{ tab.label }}</a>{% endfor %}</div></nav>{% endif %}
 <main id="main" class="main">{% for message in messages %}{% if 'model' in message.extra_tags %}{% include 'workbench/_model_error.html' with text=message.message %}{% else %}<div class="notice {% if message.level_tag == 'error' %}warning{% else %}success{% endif %}" role="status">{{ message }}</div>{% endif %}{% endfor %}{% block content %}{% endblock %}</main>
 <footer class="footer"><span>融科工程造价工作台</span><span>价格均可追溯原件 · 候选与批准分别管理</span></footer></div></div>
 <script src="{% url 'workbench:app_js' %}" defer></script>
