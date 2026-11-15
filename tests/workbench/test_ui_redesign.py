@@ -95,6 +95,33 @@ class NavigationTests(TestCase):
         self.assertNotContains(response, 'name="q" placeholder="搜索历史价格')
 
 
+class FrameworkStepNavigationTests(TestCase):
+    def test_admin_steps_have_real_navigation_targets(self):
+        admin = User.objects.create_superuser('ui-framework-steps-admin', password='fixture-only')
+        self.client.force_login(admin)
+        response = self.client.get('/framework/')
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        steps = html.split('<nav class="stepper"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('href="/framework/agreements/"', steps)
+        self.assertIn('href="/business/contracts/new/"', steps)
+        self.assertIn('href="/review-center/"', steps)
+        self.assertEqual(steps.count('href="/framework/summary/"'), 2)
+        self.assertIn('class="step-unavailable"', steps)
+        self.assertEqual(steps.count('class="step-link'), 5)
+
+    def test_settlement_reader_is_not_sent_to_price_review(self):
+        from django.contrib.auth.models import Permission
+        reader = User.objects.create_user('ui-framework-steps-reader', password='fixture-only')
+        reader.user_permissions.add(Permission.objects.get(codename='view_business_settlement'))
+        self.client.force_login(reader)
+        response = self.client.get('/framework/')
+        self.assertEqual(response.status_code, 200)
+        steps = response.content.decode().split('<nav class="stepper"', 1)[1].split('</nav>', 1)[0]
+        self.assertNotIn('href="/review-center/"', steps)
+        self.assertIn('需相应权限方可办理', steps)
+
+
 class AgreementLedgerTests(TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

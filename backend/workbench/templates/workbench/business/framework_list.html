@@ -3,14 +3,24 @@
 <div class="actions"><a class="button secondary" href="{% url 'workbench:framework_agreements' %}">协议资料台账</a>{% if perms.core.confirm_contract_authority %}<a class="button primary" href="{% url 'workbench:business_authority_new' %}">＋ 登记协议版本</a>{% endif %}</div></div>
 
 {% if next_step %}<div class="notice neutral next-step"><p><strong>下一步：</strong>{{ next_step.text }}</p>{% if next_step.url_name %}{% if next_step.arg %}<a class="button primary compact" href="{% url next_step.url_name next_step.arg %}">{{ next_step.button }}</a>{% else %}<a class="button primary compact" href="{% url next_step.url_name %}">{{ next_step.button }}</a>{% endif %}{% endif %}</div>{% endif %}
-<div class="stepper">
-<div class="{% if stages.agreements.total %}step-done{% else %}step-now{% endif %}"><span class="step-no">1</span><strong>协议资料</strong><span class="step-count">{{ stages.agreements.total }}</span><p>其中{{ stages.agreements.with_price }}份含价格清单</p></div>
-<div class="{% if stages.contracts %}step-done{% else %}step-now{% endif %}"><span class="step-no">2</span><strong>协议确权</strong><span class="step-count">{{ stages.contracts }}</span><p>已确认身份与适用口径</p></div>
-<div class="{% if stages.contracts %}step-now{% endif %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次一人确认发布</p></div>
-<div><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>实际完工量独立录入</p></div>
-<div><span class="step-no">5</span><strong>结算复核</strong><span class="step-count">{{ stages.drafts }}</span><p>自动计价、独立复核</p></div>
-<div class="{% if stages.approved %}step-done{% endif %}"><span class="step-no">6</span><strong>批准归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p></div>
-</div>
+<nav class="stepper" aria-label="框架协议结算流程入口">
+<a class="step-link {% if stages.agreements.total %}step-done{% else %}step-now{% endif %}" href="{% url 'workbench:framework_agreements' %}"><span class="step-no">1</span><strong>协议资料</strong><span class="step-count">{{ stages.agreements.total }}</span><p>其中{{ stages.agreements.with_price }}份含价格清单</p><span class="step-action">查看资料 →</span></a>
+<a class="step-link {% if stages.contracts %}step-done{% else %}step-now{% endif %}" href="{% if contracts %}{% url 'workbench:business_contract' contracts.0.pk %}{% elif perms.core.confirm_contract_authority %}{% url 'workbench:business_authority_new' %}{% else %}{% url 'workbench:framework_agreements' %}{% endif %}"><span class="step-no">2</span><strong>协议确权</strong><span class="step-count">{{ stages.contracts }}</span><p>已确认身份与适用口径</p><span class="step-action">查看协议 →</span></a>
+{% if perms.core.view_nativeexcelpricecandidate %}
+<a class="step-link {% if stages.contracts %}step-now{% endif %}" href="{% url 'workbench:integration_reviews' %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次一人确认发布</p><span class="step-action">查看价格确认 →</span></a>
+{% elif contracts %}
+<a class="step-link {% if stages.contracts %}step-now{% endif %}" href="{% url 'workbench:business_contract' contracts.0.pk %}"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>按合同批次一人确认发布</p><span class="step-action">查看协议单价 →</span></a>
+{% else %}
+<div class="step-unavailable"><span class="step-no">3</span><strong>协议单价发布</strong><span class="step-count">—</span><p>需相应权限方可办理</p></div>
+{% endif %}
+{% if contracts and perms.core.submit_work_order %}
+<a class="step-link" href="{% url 'workbench:business_contract' contracts.0.pk %}"><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>实际完工量独立录入</p><span class="step-action">打开协议办理 →</span></a>
+{% else %}
+<div class="step-unavailable"><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>需先完成协议准备及授权</p></div>
+{% endif %}
+<a class="step-link" href="{% url 'workbench:framework_summary' %}"><span class="step-no">5</span><strong>结算复核</strong><span class="step-count">{{ stages.drafts }}</span><p>自动计价、独立复核</p><span class="step-action">查看结算汇总 →</span></a>
+<a class="step-link {% if stages.approved %}step-done{% endif %}" href="{% url 'workbench:framework_summary' %}"><span class="step-no">6</span><strong>批准归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p><span class="step-action">查看归档汇总 →</span></a>
+</nav>
 
 <div class="grid-2">
 <section class="panel"><div class="panel-heading"><div><h2>已确权框架协议</h2><p>身份与适用口径已确认；确权不等于单价已批准，请看“单价状态”</p></div><span class="count-tag">{{ contracts|length }}</span></div>
