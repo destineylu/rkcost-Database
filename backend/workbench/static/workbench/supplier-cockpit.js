@@ -12,10 +12,26 @@
   document.body.append(drawerEl, maskEl);
   const drawerBody = drawerEl.querySelector('[data-drawer-body]');
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // Claude classic palette: slate ink on ivory, clay as the lead accent, then olive, slate blue and kraft.
-  const C = { text: '#3d3929', muted: '#73726c', grid: 'rgba(115,114,108,0.15)', axis: 'rgba(115,114,108,0.35)', teal: '#788c5d', cyan: '#d97757',
-    blue: '#6a9bcc', amber: '#d4a27f', rose: '#bf4d43', violet: '#9c8aa5', green: '#5e7046', pink: '#c46a8a' };
-  const PALETTE = ['#d97757', '#6a9bcc', '#788c5d', '#d4a27f', '#9c8aa5', '#bf4d43', '#c46a8a', '#5e7046', '#b0aea5', '#8f6440'];
+  // Two switchable palettes: Claude's classic warm light theme (default) and the original dark data stage.
+  const THEMES = {
+    light: {
+      C: { text: '#3d3929', muted: '#73726c', grid: 'rgba(115,114,108,0.15)', axis: 'rgba(115,114,108,0.35)', teal: '#788c5d', cyan: '#d97757',
+        blue: '#6a9bcc', amber: '#d4a27f', rose: '#bf4d43', violet: '#9c8aa5', green: '#5e7046', pink: '#c46a8a' },
+      PALETTE: ['#d97757', '#6a9bcc', '#788c5d', '#d4a27f', '#9c8aa5', '#bf4d43', '#c46a8a', '#5e7046', '#b0aea5', '#8f6440'],
+      T: { t1: 'rgba(255,255,255,0.97)', t2: 'rgba(217,119,87,.35)', t3: 'rgba(31,30,29,0.225)', t4: '#1f1e1d', t5: '#f5f4ed', t6: 'rgba(120,98,76,0.072)', t7: 'rgba(120,98,76,0.135)', t8: 'rgba(212,162,127,0.28)', t9: 'rgba(212,162,127,0.0)', t10: 'rgba(120,98,76,0.144)', t11: '#f5f4ed', t12: '#b5552f', t13: 'rgba(212,162,127,0.6)', t14: '#f3f1e8', t15: '#ead2c4', t16: '#d97757', t17: '#b5552f', t18: 'rgba(217,119,87,0.0)', t19: '#d97757', t20: '#d4a27f', t21: '#bf4d43', t22: 'rgba(61,57,41,0.38)', t23: '#efece2', t24: 'rgba(217,119,87,.45)', t25: 'rgba(217,119,87,0.35)', t26: '#b7a48d', t27: 'rgba(181,85,47,0.75)', t28: 'rgba(120,140,93,0.25)', t29: 'rgba(115,114,108,0.06)', t30: 'rgba(217,119,87,.6)', t31: 'rgba(31,30,29,0.075)', t32: 'rgba(156,138,165,0.35)', t33: 'rgba(156,138,165,0.0)', t34: 'rgba(115,114,108,0.35)' }
+    },
+    dark: {
+      C: { text: '#dbeafe', muted: '#7f9bbd', grid: 'rgba(96,165,250,.12)', axis: 'rgba(148,184,230,.35)', teal: '#2dd4bf', cyan: '#38bdf8',
+        blue: '#3b82f6', amber: '#fbbf24', rose: '#fb7185', violet: '#a78bfa', green: '#34d399', pink: '#f472b6' },
+      PALETTE: ['#38bdf8', '#2dd4bf', '#a78bfa', '#fbbf24', '#fb7185', '#34d399', '#60a5fa', '#f472b6', '#facc15', '#22d3ee'],
+      T: { t1: 'rgba(6,18,36,.95)', t2: 'rgba(56,189,248,.35)', t3: 'rgba(0,0,0,.45)', t4: '#fff', t5: '#071426', t6: 'rgba(56,189,248,.08)', t7: 'rgba(56,189,248,.15)', t8: 'rgba(251,191,36,.28)', t9: 'rgba(251,191,36,0)', t10: 'rgba(56,189,248,.16)', t11: '#06101f', t12: '#a5f3fc', t13: 'rgba(251,191,36,.6)', t14: '#0f2c52', t15: '#1d4f91', t16: '#2563eb', t17: '#22d3ee', t18: 'rgba(34,211,238,0)', t19: '#22d3ee', t20: '#fbbf24', t21: '#fb7185', t22: 'rgba(219,234,254,.38)', t23: '#0b2140', t24: 'rgba(56,189,248,.45)', t25: 'rgba(14,165,233,.35)', t26: '#155e75', t27: 'rgba(125,211,252,.75)', t28: 'rgba(45,212,191,.25)', t29: 'rgba(148,184,230,.06)', t30: 'rgba(56,189,248,.6)', t31: 'rgba(255,255,255,.3)', t32: 'rgba(167,139,250,.35)', t33: 'rgba(167,139,250,0)', t34: 'rgba(148,184,230,.35)' }
+    }
+  };
+  const THEME_KEY = 'cost.cockpit.theme';
+  let themeName = 'light';
+  try { if (window.localStorage.getItem(THEME_KEY) === 'dark') themeName = 'dark'; } catch (e) { /* storage blocked: default theme */ }
+  let C = THEMES[themeName].C, PALETTE = THEMES[themeName].PALETTE, T = THEMES[themeName].T;
+  document.documentElement.dataset.ckTheme = themeName;
   const state = { filters: {}, map: 'china', layer: 'bubble', rank: 'amount', data: null, price: 0, profile: null, optionsLoaded: false };
   const charts = {};
   const drawerCharts = [];
@@ -27,9 +43,34 @@
   const moneyText = v => { const n = num(v); return n >= 1e8 ? '¥' + (n / 1e8).toFixed(2) + ' 亿' : n >= 1e4 ? '¥' + (n / 1e4).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + ' 万' : '¥' + n.toLocaleString('zh-CN', { maximumFractionDigits: 2 }); };
   const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; };
   const tip = (title, rows, note) => '<div class="ck-tip"><b>' + esc(title) + '</b>' + rows.map(r => '<span><i>' + esc(r[0]) + '</i>' + esc(r[1]) + '</span>').join('') + (note ? '<em>' + esc(note) + '</em>' : '') + '</div>';
-  const TT = { className: 'ck-tooltip', backgroundColor: 'rgba(255,255,255,0.97)', borderColor: 'rgba(217,119,87,.35)', borderWidth: 1, padding: 0,
-    textStyle: { color: C.text }, extraCssText: 'border-radius:10px;box-shadow:0 8px 30px rgba(31,30,29,0.225);' };
-  const axisBase = { axisLine: { lineStyle: { color: C.axis } }, axisLabel: { color: C.muted, fontSize: 11 }, splitLine: { lineStyle: { color: C.grid } }, axisTick: { show: false } };
+  let TT, axisBase;
+  function themeObjects() {
+    TT = { className: 'ck-tooltip', backgroundColor: T.t1, borderColor: T.t2, borderWidth: 1, padding: 0,
+    textStyle: { color: C.text }, extraCssText: 'border-radius:10px;box-shadow:0 8px 30px ' + T.t3 + ';' };
+    axisBase = { axisLine: { lineStyle: { color: C.axis } }, axisLabel: { color: C.muted, fontSize: 11 }, splitLine: { lineStyle: { color: C.grid } }, axisTick: { show: false } };
+  }
+  themeObjects();
+  function setTheme(name) {
+    themeName = name === 'dark' ? 'dark' : 'light';
+    C = THEMES[themeName].C; PALETTE = THEMES[themeName].PALETTE; T = THEMES[themeName].T;
+    themeObjects();
+    document.documentElement.dataset.ckTheme = themeName;
+    try { window.localStorage.setItem(THEME_KEY, themeName); } catch (e) { /* not remembered; still applied */ }
+    themeLabel();
+    // Charts keep the colours they were drawn with: redraw everything from the data already loaded.
+    Object.keys(charts).forEach(k => { if (charts[k] && !charts[k].isDisposed()) charts[k].dispose(); delete charts[k]; });
+    if (state.data) render(state.data);
+    if (state.lastAnswer) renderAnswer(state.lastAnswer);
+    if (drawerEl.classList.contains('open') && state.profileId) openProfile(state.profileId);
+  }
+  function themeLabel() {
+    const b = $('[data-action="theme"]');
+    if (!b) return;
+    const dark = themeName === 'dark';
+    b.querySelector('span').textContent = dark ? '浅色' : '深色';
+    b.setAttribute('aria-label', dark ? '切换为 Claude 浅色配色' : '切换为深色大屏配色');
+    b.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  }
 
   function chart(name, el) {
     if (charts[name] && !charts[name].isDisposed()) return charts[name];
@@ -193,8 +234,8 @@
         : { orient: 'vertical', right: 0, top: 'middle', itemWidth: 9, itemHeight: 9, icon: 'circle', textStyle: { color: C.text, fontSize: 11 },
           formatter: name => { const l = lines.find(x => x.name === name); return short(name, 7) + '  ' + (l ? l.contracts : ''); } },
       title: { text: String(total), subtext: '份合同', left: narrow ? 'center' : '26%', top: narrow ? '30%' : '38%', textAlign: narrow ? 'left' : 'center',
-        textStyle: { color: '#1f1e1d', fontSize: 18, fontWeight: 600 }, subtextStyle: { color: C.muted, fontSize: 11 }, itemGap: 2 },
-      series: [{ type: 'pie', radius: narrow ? ['40%', '60%'] : ['44%', '66%'], center: narrow ? ['50%', '42%'] : ['27%', '50%'], itemStyle: { borderColor: '#f5f4ed', borderWidth: 2, borderRadius: 4 },
+        textStyle: { color: T.t4, fontSize: 18, fontWeight: 600 }, subtextStyle: { color: C.muted, fontSize: 11 }, itemGap: 2 },
+      series: [{ type: 'pie', radius: narrow ? ['40%', '60%'] : ['44%', '66%'], center: narrow ? ['50%', '42%'] : ['27%', '50%'], itemStyle: { borderColor: T.t5, borderWidth: 2, borderRadius: 4 },
         label: { show: false }, labelLine: { show: false },
         emphasis: { scale: true, scaleSize: 6 },
         data: lines.map(l => ({ name: l.name, value: l.contracts, contracts: l.contracts, suppliers: l.suppliers, extracted: l.extracted,
@@ -210,17 +251,17 @@
     c.setOption({
       grid: { left: 40, right: 44, top: 28, bottom: 26 },
       legend: { top: 0, right: 0, textStyle: { color: C.muted, fontSize: 11 }, itemWidth: 10, itemHeight: 8 },
-      tooltip: Object.assign({}, TT, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(120,98,76,0.072)' } },
+      tooltip: Object.assign({}, TT, { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: T.t6 } },
         formatter: ps => { const x = t[ps[0].dataIndex]; return tip(x.year + ' 年', [['合同', x.contracts + ' 份'], ['供应商', x.suppliers + ' 家'], ['合同文本金额', moneyText(x.extracted)], ['正式金额', moneyText(x.verified)]], '点击筛选该年'); } }),
       xAxis: Object.assign({ type: 'category', data: t.map(x => String(x.year)) }, axisBase, { splitLine: { show: false } }),
       yAxis: [Object.assign({ type: 'value', name: '份', nameTextStyle: { color: C.muted, fontSize: 10 } }, axisBase),
         Object.assign({ type: 'value', name: '万元', nameTextStyle: { color: C.muted, fontSize: 10 } }, axisBase, { splitLine: { show: false } })],
       series: [
         { name: '合同份数', type: 'bar', barMaxWidth: 16, data: t.map(x => x.contracts),
-          itemStyle: { borderRadius: [3, 3, 0, 0], color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: C.cyan }, { offset: 1, color: 'rgba(120,98,76,0.135)' }]) } },
+          itemStyle: { borderRadius: [3, 3, 0, 0], color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: C.cyan }, { offset: 1, color: T.t7 }]) } },
         { name: '合同文本金额', type: 'line', yAxisIndex: 1, smooth: true, symbol: 'circle', symbolSize: 6, data: t.map(x => +wan(x.extracted).toFixed(1)),
           lineStyle: { color: C.amber, width: 2 }, itemStyle: { color: C.amber },
-          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(212,162,127,0.28)' }, { offset: 1, color: 'rgba(212,162,127,0.0)' }]) } }
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: T.t8 }, { offset: 1, color: T.t9 }]) } }
       ]
     }, true);
     c.off('click');
@@ -286,40 +327,40 @@
     } else {
       series.push({ name: '待确认', type: 'scatter', coordinateSystem: 'geo', symbol: 'circle', zlevel: 2,
         data: pts.map(p => ({ name: p.name, value: [p.lng, p.lat, p.suppliers], raw: p, symbolSize: size(p.suppliers) })),
-        itemStyle: { color: 'rgba(120,98,76,0.144)', borderColor: C.cyan, borderWidth: 1.5, borderType: 'dashed' }, emphasis: { itemStyle: { color: 'rgba(217,119,87,.35)' } }, tooltip: { formatter: x => ptTip(x.data.raw) } });
+        itemStyle: { color: T.t10, borderColor: C.cyan, borderWidth: 1.5, borderType: 'dashed' }, emphasis: { itemStyle: { color: T.t2 } }, tooltip: { formatter: x => ptTip(x.data.raw) } });
       series.push({ name: '已确认', type: 'effectScatter', coordinateSystem: 'geo', zlevel: 3, rippleEffect: { scale: 3, brushType: 'stroke' },
         data: pts.filter(p => p.confirmed).map(p => ({ name: p.name, value: [p.lng, p.lat, p.confirmed], raw: p, symbolSize: Math.max(7, size(p.confirmed) * .6) })),
         itemStyle: { color: C.teal, shadowBlur: 12, shadowColor: C.teal }, tooltip: { formatter: x => ptTip(x.data.raw) } });
       if (layer === 'bubble') {
         series.push({ type: 'scatter', coordinateSystem: 'geo', zlevel: 2, symbolSize: 0, silent: true,
           data: pts.slice(0, cn ? 6 : 8).map(p => ({ name: p.name, value: [p.lng, p.lat, p.suppliers] })), labelLayout: { hideOverlap: true },
-          label: { show: true, position: 'right', distance: 10, color: '#1f1e1d', fontSize: 11, fontWeight: 600, textBorderColor: '#f5f4ed', textBorderWidth: 3, formatter: x => x.name + ' ' + x.value[2] + '家' } });
+          label: { show: true, position: 'right', distance: 10, color: T.t4, fontSize: 11, fontWeight: 600, textBorderColor: T.t11, textBorderWidth: 3, formatter: x => x.name + ' ' + x.value[2] + '家' } });
       }
     }
     if (layer === 'flow') {
       const maxC = Math.max(1, ...flows.map(f => f.contracts));
-      series.push({ type: 'lines', coordinateSystem: 'geo', zlevel: 4, effect: { show: true, period: 4, trailLength: .45, symbol: 'arrow', symbolSize: 6, color: '#b5552f' },
+      series.push({ type: 'lines', coordinateSystem: 'geo', zlevel: 4, effect: { show: true, period: 4, trailLength: .45, symbol: 'arrow', symbolSize: 6, color: T.t12 },
         lineStyle: { color: C.teal, opacity: .55, curveness: .28 },
         data: flows.map(f => ({ coords: f.coords, raw: f, lineStyle: { width: 1 + f.contracts / maxC * 4 } })),
         tooltip: { formatter: x => tip((x.data.raw.from) + ' → ' + x.data.raw.to, [['合同', x.data.raw.contracts + ' 份'], ['供应商', x.data.raw.suppliers + ' 家'], ['合同文本金额', moneyText(x.data.raw.extracted)]], '供应商所在地 → 合同工程地点（均有原件依据）') } });
     }
     series.push({ name: '项目地点', type: 'scatter', coordinateSystem: 'geo', zlevel: 5, symbol: 'pin', symbolSize: 26, symbolOffset: [0, '-40%'],
-      itemStyle: { color: C.amber, shadowBlur: 10, shadowColor: 'rgba(212,162,127,0.6)' },
+      itemStyle: { color: C.amber, shadowBlur: 10, shadowColor: T.t13 },
       data: sites.map(s => ({ name: s.name, value: [s.lng, s.lat, s.contracts], raw: s })),
       tooltip: { formatter: x => tip('项目实施地点 · ' + x.data.raw.name, [['合同', x.data.raw.contracts + ' 份'], ['合同文本金额', moneyText(x.data.raw.extracted)]], '原文：' + (x.data.raw.examples || []).slice(0, 2).join('；') + '。' + cue(cn ? x.data.raw.province : x.data.raw.name)) } });
     const visual = [{ type: 'continuous', min: 0, max: maxV, seriesIndex: 0, calculable: false, left: 12, bottom: 12, itemWidth: 10, itemHeight: 90,
-      text: ['多', '少'], textStyle: { color: C.muted, fontSize: 10 }, inRange: { color: ['#f3f1e8', '#ead2c4', '#d97757', '#b5552f'] } }];
-    if (layer === 'heat') visual.push({ type: 'continuous', min: 0, max: Math.max(...pts.map(p => p.suppliers), 1), seriesIndex: 1, show: false, inRange: { color: ['rgba(217,119,87,0.0)', '#d97757', '#d4a27f', '#bf4d43'] } });
+      text: ['多', '少'], textStyle: { color: C.muted, fontSize: 10 }, inRange: { color: [T.t14, T.t15, T.t16, T.t17] } }];
+    if (layer === 'heat') visual.push({ type: 'continuous', min: 0, max: Math.max(...pts.map(p => p.suppliers), 1), seriesIndex: 1, show: false, inRange: { color: [T.t18, T.t19, T.t20, T.t21] } });
     c.setOption({
       tooltip: Object.assign({}, TT, { formatter: p => p.seriesType === 'map' ? (LINE_REGIONS.includes(p.name) ? '' : p.data && p.data.raw ? ptTip(p.data.raw) : tip(p.name, [['供应商', '暂无有地域依据的供应商']])) : '' }),
       visualMap: visual,
       // The official map is shown whole: South China Sea at its true extent, never cropped or rearranged.
       geo: Object.assign({ map: cn ? 'china' : 'beijing', roam: true, scaleLimit: { min: .8, max: 8 }, layoutCenter: ['50%', '50%'], zoom: 1, layoutSize: cn ? '94%' : '96%' }, {
-        label: { show: !cn, color: 'rgba(61,57,41,0.38)', fontSize: 10 },
-        itemStyle: { areaColor: '#efece2', borderColor: 'rgba(217,119,87,.45)', borderWidth: .8, shadowColor: 'rgba(217,119,87,0.35)', shadowBlur: 12 },
-        emphasis: { label: { show: true, color: '#1f1e1d' }, itemStyle: { areaColor: '#b7a48d' } }, select: { disabled: true },
-        regions: LINE_REGIONS.map(name => ({ name, silent: true, label: { show: false }, emphasis: { disabled: true }, itemStyle: { borderColor: 'rgba(181,85,47,0.75)', borderWidth: 1 } }))
-          .concat([cn ? state.filters.province : state.filters.district].filter(Boolean).map(name => ({ name, itemStyle: { borderColor: C.amber, borderWidth: 2, shadowColor: 'rgba(212,162,127,0.6)', shadowBlur: 14 } }))) }),
+        label: { show: !cn, color: T.t22, fontSize: 10 },
+        itemStyle: { areaColor: T.t23, borderColor: T.t24, borderWidth: .8, shadowColor: T.t25, shadowBlur: 12 },
+        emphasis: { label: { show: true, color: T.t4 }, itemStyle: { areaColor: T.t26 } }, select: { disabled: true },
+        regions: LINE_REGIONS.map(name => ({ name, silent: true, label: { show: false }, emphasis: { disabled: true }, itemStyle: { borderColor: T.t27, borderWidth: 1 } }))
+          .concat([cn ? state.filters.province : state.filters.district].filter(Boolean).map(name => ({ name, itemStyle: { borderColor: C.amber, borderWidth: 2, shadowColor: T.t13, shadowBlur: 14 } }))) }),
       series
     }, true);
     c.off('click');
@@ -384,9 +425,9 @@
       xAxis: { type: 'value', show: false },
       yAxis: Object.assign({ type: 'category', data: top.map(r => short(r.name.replace(/有限公司|有限责任公司|股份/g, ''), 9)) }, axisBase, { axisLabel: { color: C.text, fontSize: 11 } }),
       series: [{ type: 'bar', barWidth: 10, data: top.map(r => byCount ? r.contracts : +wan(r.extracted).toFixed(1)),
-        itemStyle: { borderRadius: 5, color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: 'rgba(120,140,93,0.25)' }, { offset: 1, color: C.teal }]) },
+        itemStyle: { borderRadius: 5, color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: T.t28 }, { offset: 1, color: C.teal }]) },
         label: { show: true, position: 'right', color: C.text, fontSize: 11, formatter: p => byCount ? p.value + ' 份' : p.value + ' 万' },
-        showBackground: true, backgroundStyle: { color: 'rgba(115,114,108,0.06)', borderRadius: 5 } }]
+        showBackground: true, backgroundStyle: { color: T.t29, borderRadius: 5 } }]
     }, true);
     c.off('click');
     c.on('click', p => openProfile(top[p.dataIndex].id));
@@ -430,7 +471,7 @@
         emphasis: { focus: 'adjacency', lineStyle: { width: 3 } },
         label: { show: true, color: C.text, fontSize: 10, position: 'right', formatter: p => (p.data.category === 0 && sizeOf(p.data) > 22) || p.data.category === 1 || p.data.category === 2 || g.focus ? short(p.data.name.replace(/有限公司|有限责任公司/g, ''), 10) : '' },
         lineStyle: { color: 'source', opacity: .35, curveness: .12 },
-        data: g.nodes.map(n => Object.assign({}, n, { symbolSize: sizeOf(n), itemStyle: n.category === 0 ? { shadowBlur: 14, shadowColor: 'rgba(217,119,87,.6)' } : undefined })),
+        data: g.nodes.map(n => Object.assign({}, n, { symbolSize: sizeOf(n), itemStyle: n.category === 0 ? { shadowBlur: 14, shadowColor: T.t30 } : undefined })),
         links: g.links.map(l => Object.assign({}, l, { lineStyle: { width: Math.min(4, .8 + (l.value || 1) * .25), type: l.dashed ? 'dashed' : 'solid' } }))
       }]
     }, true);
@@ -453,7 +494,7 @@
     chart('hhi').setOption({
       series: [{ type: 'gauge', min: 0, max: 5000, startAngle: 210, endAngle: -30, radius: '96%', center: ['50%', '58%'], splitNumber: 5,
         axisLine: { lineStyle: { width: 8, color: [[.3, C.green], [.5, C.amber], [1, C.rose]] } },
-        pointer: { width: 3, length: '60%', itemStyle: { color: C.text } }, axisTick: { show: false }, splitLine: { length: 6, lineStyle: { color: 'rgba(31,30,29,0.075)' } },
+        pointer: { width: 3, length: '60%', itemStyle: { color: C.text } }, axisTick: { show: false }, splitLine: { length: 6, lineStyle: { color: T.t31 } },
         axisLabel: { color: C.muted, fontSize: 9, distance: 10 }, anchor: { show: true, size: 6, itemStyle: { color: C.text } },
         title: { show: true, offsetCenter: [0, '78%'], color: C.muted, fontSize: 11 },
         detail: { valueAnimation: true, offsetCenter: [0, '40%'], color: level[1], fontSize: 18, fontWeight: 600, formatter: v => 'HHI ' + Math.round(v) },
@@ -467,7 +508,7 @@
       xAxis: Object.assign({ type: 'category', data: cn.lorenz.map(x => x.rank), boundaryGap: false }, axisBase, { splitLine: { show: false } }),
       yAxis: Object.assign({ type: 'value', max: 100, axisLabel: { color: C.muted, fontSize: 10, formatter: '{value}%' } }, axisBase),
       series: [{ type: 'line', smooth: true, symbol: 'none', data: cn.lorenz.map(x => num(x.cum)), lineStyle: { color: C.violet, width: 2 },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(156,138,165,0.35)' }, { offset: 1, color: 'rgba(156,138,165,0.0)' }]) },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: T.t32 }, { offset: 1, color: T.t33 }]) },
         markLine: { silent: true, symbol: 'none', lineStyle: { color: C.amber, type: 'dashed' }, label: { color: C.amber, fontSize: 10, formatter: '80%' }, data: [{ yAxis: 80 }] } }]
     }, true);
   }
@@ -479,7 +520,7 @@
       tooltip: Object.assign({}, TT, { formatter: p => tip(p.name, [['合同', p.value + ' 份']], p.name === '未注明' ? '资料中未识别出楼栋' : '一份合同可涉及多个楼栋') }),
       xAxis: { type: 'value', show: false },
       yAxis: Object.assign({ type: 'category', data: b.map(x => x.name), inverse: true }, axisBase, { axisLabel: { color: C.text, fontSize: 12 } }),
-      series: [{ type: 'bar', barWidth: 12, data: b.map((x, i) => ({ value: x.contracts, itemStyle: { color: x.name === '未注明' ? 'rgba(115,114,108,0.35)' : PALETTE[i] } })),
+      series: [{ type: 'bar', barWidth: 12, data: b.map((x, i) => ({ value: x.contracts, itemStyle: { color: x.name === '未注明' ? T.t34 : PALETTE[i] } })),
         itemStyle: { borderRadius: 6 }, label: { show: true, position: 'right', color: C.text, fontSize: 11, formatter: '{c} 份' } }]
     }, true);
   }
@@ -524,6 +565,7 @@
 
   // ------------------------------------------------------------------ profile drawer
   async function openProfile(id) {
+    state.profileId = id;
     const drawer = drawerEl, body = drawerBody;
     drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); maskEl.hidden = false;
     body.innerHTML = '<div class="ck-drawer-loading">正在读取供应商全景画像…</div>';
@@ -599,6 +641,7 @@
     } catch (e) { box.innerHTML = '<p class="ck-error">' + esc(e.message) + '</p>'; }
   }
   function renderAnswer(r) {
+    state.lastAnswer = r;
     const box = $('[data-answer]');
     const t = r.table;
     box.innerHTML = '<header><div><small>' + esc(r.scope) + '</small><h3>' + esc(r.title || '') + '</h3></div><div class="ck-answer-tools">'
@@ -669,6 +712,7 @@
     else if (b.dataset.rank) { state.rank = b.dataset.rank; segOn('rank', state.rank); renderRanking(state.data.ranking); }
     else if (b.dataset.action === 'reset') { state.map = 'china'; segOn('map', 'china'); setFilters({}, true); }
     else if (b.dataset.action === 'graph-reset') setFilters({ supplier: '' });
+    else if (b.dataset.action === 'theme') setTheme(themeName === 'dark' ? 'light' : 'dark');
     else if (b.dataset.action === 'fullscreen') { if (root.classList.contains('ck-full')) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); } else { setFull(true); if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); } }
     else if (b.hasAttribute('data-region-close')) { $('[data-region]').hidden = true; }
     else if (b.dataset.q) { $('[data-ask-form] input').value = b.dataset.q; ask(b.dataset.q); }
@@ -701,5 +745,6 @@
     if (held && root.classList.contains('ck-full')) setFull(false); else resizeAll();
   });
 
+  themeLabel();
   loadMaps().then(refresh).catch(e => { $('[data-loading]').hidden = true; showError('地图资源加载失败：' + e.message); refresh(); });
 })();
