@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET
 from backend.core.document_models import DocumentUpload
 from . import document_access as access
 from .document_render import render_image
+from .office_preview import OfficePending
 
 @login_required
 @require_GET
@@ -25,10 +26,16 @@ def preview(request,upload_id):
         page=int(request.GET.get('page',1))
         stamp=request.user.username+' · '+timezone.localtime().strftime('%Y-%m-%d %H:%M:%S')
         image,total=render_image(path,page,stamp)
+        from .office_preview import presentation
+        details=presentation(path,page)
+    except OfficePending:
+        response=render(request,'workbench/documents/preview_pending.html',{'filename':item.filename,'page_number':page},status=202)
+        response['Refresh']='5';response['Retry-After']='5'
+        return response
     except (OSError,ValueError,ValidationError):
         raise Http404('暂存资料无法安全预览')
     access.audit(request.user,'upload_preview',upload_id=str(item.pk),page=page)
     if request.GET.get('image')=='1':
         return FileResponse(image,content_type='image/png')
     image.close()
-    return render(request,'workbench/documents/upload_preview.html',{'item':item,'page_number':page,'total':total,'previous':page-1 if page>1 else None,'next':page+1 if page<total else None})
+    return render(request,'workbench/documents/upload_preview.html',{'item':item,'page_number':page,'total':total,'previous':page-1 if page>1 else None,'next':page+1 if page<total else None,**details})

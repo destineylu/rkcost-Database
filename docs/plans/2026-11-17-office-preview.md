@@ -1,0 +1,16 @@
+# Office fidelity preview implementation plan
+
+Goal: replace Office text pictures with private LibreOffice PDF rendering without changing business data, authentication, authorization or downloads.
+
+Architecture: a non-root, network-disabled worker consumes bounded file jobs from a private shared volume. Web verifies originals and permissions as before, queues a SHA-keyed copy, and renders only watermarked PNGs from the resulting private PDF. A per-job LibreOffice process uses a disposable profile, no macros and no updates; an outer deadline kills its process group. Conversion output never receives a public route.
+
+Alternatives considered: installing LibreOffice in web couples untrusted parsing to business processes; external document viewers transmit originals; whole-sheet single-page export produces unreadable giant sheets and ignores print settings. Use isolated local conversion with preserved print ranges and bounded content-based fallback instead.
+
+1. Read source and current NAS containers; branch codex/office-preview-fidelity. Locate the reported workbook and record SHA. No live writes.
+2. Add scripts/office_preview/{worker,convert}.py, Dockerfile.office-preview and compose.nas-office.yml. Limits: one conversion, two CPUs, 2GB memory, 90-second conversion, 40MB input, 200 pages, 64 sheets, bounded ZIP expansion, no published ports/network, read-only root and source copies, temporary profile. The converter never mounts the original library; only its verified per-job copy is passed in.
+3. Freeze cached Excel formula results in a temporary copy before LO imports them. Reject missing caches, formula inconsistencies, oversized/ambiguous output. Keep original bytes untouched. Preserve existing print ranges; for missing ranges derive the actual nonempty range, bounded landscape/A3/horizontal pagination, and disclose the adjustment. Preserve sheet/page mapping. At most two web threads wait 15 seconds; slower work returns a permission-checked 202 retry page.
+4. Add backend/workbench/office_preview.py queue/cache adapter; change only Office rendering branch and preview presentation. Keep PDF/image rendering and authorization/token/watermark/audit/download functions intact. Text extraction remains available only through existing copy permission.
+5. Add isolated synthetic regression tests for cache, limits, failure, formulas, sheet map and existing authorization. Build worker and candidate web on NAS or Windows/offline import. No package installs in live containers.
+6. Convert real target XLSX, representative DOC/XLS/DOCX, synthetic merged/wide/multi-sheet/formula/invalid/encrypted/timeout samples. Inspect PNGs visually and capture before/after; SHA and formula cache comparison. Test concurrent users, private artifacts, preview-only access, token expiry and PDF/image regressions against isolated DB.
+7. Prepare exact deployment/rollback commands and snapshot current compose/image/config without stopping live services. Check migration drift but never run migration. Exercise isolated rollback. Report measured memory/CPU, page counts, tests and limitations.
+8. Await explicit deployment approval before replacing live web/proxy or starting the production conversion service. After approval run all three entry and seven-menu regressions. No DB restore or source changes.

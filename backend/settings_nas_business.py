@@ -48,6 +48,7 @@ FILE_UPLOAD_TEMP_DIR = '/tmp'
 EMBEDDING_ENDPOINT = 'http://embedding:8081/v1/embeddings'
 EMBEDDING_KEY_FILE = Path('/config/embedding.key')
 NAS_DEPLOYMENT = True
+OFFICE_PREVIEW_ROOT = os.environ.get('OFFICE_PREVIEW_ROOT')
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 12}},

@@ -1,6 +1,6 @@
 """Server-side, bounded document rendering. No originals or text in image responses."""
 import io
-import textwrap
+import threading
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 MAX_TEXT = 400000
 LINES_PER_PAGE = 44
+_PDF_LOCK = threading.RLock()  # PDFium is not thread-safe, even for separate documents.
 
 def font(size):
     for path in ('C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simsun.ttc', 'C:/Windows/Fonts/arial.ttf',
@@ -66,11 +67,12 @@ def _document_text(path):
         return str(doc_text(path))[:MAX_TEXT]
     if ext == '.pdf':
         import pypdfium2
-        book = pypdfium2.PdfDocument(str(path))
-        try:
-            return '\n'.join(book[i].get_textpage().get_text_range() for i in range(min(len(book), 40)))[:MAX_TEXT]
-        finally:
-            book.close()
+        with _PDF_LOCK:
+            book = pypdfium2.PdfDocument(str(path))
+            try:
+                return '\n'.join(book[i].get_textpage().get_text_range() for i in range(min(len(book), 40)))[:MAX_TEXT]
+            finally:
+                book.close()
     raise ValidationError('此格式不提供文字预览')
 
 def render_image(path, page, watermark):
@@ -86,24 +88,29 @@ def _render_image(path, page, watermark):
     if not 1 <= page <= 200:
         raise ValidationError('页码超出预览限制')
     ext = path.suffix.lower()
+    if ext in ('.doc', '.docx', '.xls', '.xlsx'):
+        from .office_preview import converted
+        path, metadata = converted(path)
+        ext = '.pdf'
     if ext == '.pdf':
-        import pypdfium2
-        book = pypdfium2.PdfDocument(str(path))
-        try:
-            total = min(len(book), 200)
-            if page > total:
-                raise ValidationError('页码不存在')
-            pdf_page = book[page - 1]
-            width, height = pdf_page.get_size()
-            scale = min(1.5, 1800 / max(width, height))
-            bitmap = pdf_page.render(scale=scale)
+        with _PDF_LOCK:
+            import pypdfium2
+            book = pypdfium2.PdfDocument(str(path))
             try:
-                img = bitmap.to_pil().convert('RGB')
+                total = min(len(book), 200)
+                if page > total:
+                    raise ValidationError('页码不存在')
+                pdf_page = book[page - 1]
+                width, height = pdf_page.get_size()
+                scale = min(1.5, 1800 / max(width, height))
+                bitmap = pdf_page.render(scale=scale)
+                try:
+                    img = bitmap.to_pil().convert('RGB')
+                finally:
+                    bitmap.close()
+                    pdf_page.close()
             finally:
-                bitmap.close()
-                pdf_page.close()
-        finally:
-            book.close()
+                book.close()
     elif ext in ('.png', '.jpg', '.jpeg', '.bmp', '.tif', '.tiff', '.webp'):
         with Image.open(path) as source:
             if source.width * source.height > 40_000_000:
@@ -114,19 +121,6 @@ def _render_image(path, page, watermark):
             source.seek(page - 1)
             img = ImageOps.exif_transpose(source).convert('RGB')
             img.thumbnail((1800, 1800))
-    elif ext in ('.doc', '.docx', '.xls', '.xlsx'):
-        text = document_text(path)
-        lines = []
-        for line in text.splitlines():
-            lines.extend(textwrap.wrap(line, 65, replace_whitespace=False) or [''])
-        total = max(1, min(200, (len(lines) + LINES_PER_PAGE - 1) // LINES_PER_PAGE))
-        if page > total:
-            raise ValidationError('页码不存在')
-        img = Image.new('RGB', (1400, 1900), 'white')
-        draw = ImageDraw.Draw(img)
-        for i, line in enumerate(lines[(page - 1) * LINES_PER_PAGE:page * LINES_PER_PAGE]):
-            draw.text((45, 65 + i * 39), line, font=font(22), fill='#172435')
-        draw.text((45, 1840), '文字内容预览 · 不还原Office排版 / Excel仅显示已有缓存值', font=font(20), fill='#697587')
     else:
         raise ValidationError('此格式不能安全预览；需要原件下载授权，不会以原件代替预览')
     if img.width < 700 or img.height < 500:

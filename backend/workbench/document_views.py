@@ -21,6 +21,7 @@ from backend.core.models import CaseCluster, SourceOccurrence
 from backend.core.document_models import DocumentAccessRule, DocumentUpload, ACTIONS
 from . import document_access as access
 from .document_render import document_text, render_image
+from .office_preview import OfficePending
 
 def source(occurrence):
     """Resolve only the server's registered source; every read checks its content hash."""
@@ -93,7 +94,17 @@ def preview(request, occurrence_id):
     try:
         page = int(request.GET.get('page', 1))
         # Validate the format before presenting a preview link.
-        _, total = render_image(source(occurrence), page, request.user.username)
+        path = source(occurrence)
+        image, total = render_image(path, page, request.user.username)
+        image.close()
+        from .office_preview import presentation
+        preview_details = presentation(path,page)
+    except OfficePending:
+        response=render(request,'workbench/documents/preview_pending.html',{
+            'filename':Path(occurrence.original_path).name,'page_number':page},status=202)
+        response['Refresh']='5'
+        response['Retry-After']='5'
+        return response
     except (ValidationError, ValueError, OSError) as exc:
         return render(request, 'workbench/documents/unsupported.html', {'issue':str(exc), 'occurrence':occurrence}, status=422)
     can_copy = access.allowed(request.user, 'copy', occurrence)
@@ -101,7 +112,7 @@ def preview(request, occurrence_id):
     return render(request, 'workbench/documents/preview.html', {'occurrence':occurrence,
         'filename':Path(occurrence.original_path).name, 'token':token, 'page_number':page, 'total':total,
         'previous':page-1 if page>1 else None, 'next':page+1 if page<total else None,
-        'can_copy':can_copy, 'can_download':access.allowed(request.user,'download',occurrence)})
+        'can_copy':can_copy, 'can_download':access.allowed(request.user,'download',occurrence), **preview_details})
 
 @login_required
 @require_GET

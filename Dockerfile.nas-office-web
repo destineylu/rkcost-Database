@@ -1,0 +1,4 @@
+FROM rongke-business:cloudflare-prep-20261117
+COPY --chown=1000:10 backend/ /app/backend/
+COPY --chown=1000:10 scripts/ /app/scripts/
+USER 1000:10

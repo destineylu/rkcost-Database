@@ -13,6 +13,8 @@ ROOT = Path('/volume1/docker/rongke-workbench')
 COMPOSE = ['docker','compose','-f',str(ROOT/'compose.nas-business.yml')]
 if (ROOT/'config/cloudflare-origin-installed').is_file():
     COMPOSE += ['-f',str(ROOT/'compose.nas-cloudflare.yml')]
+if (ROOT/'config/office-preview-installed').is_file():
+    COMPOSE += ['-f',str(ROOT/'compose.nas-office.yml')]
 
 def run(*args):
     subprocess.run(list(args),cwd=ROOT,check=True)
