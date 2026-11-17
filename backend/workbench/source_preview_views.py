@@ -82,7 +82,7 @@ def preview(request, kind, item_id):
     rows, width = sheet_rows(path, worksheet, int(target))
     columns = [chr(65 + i) for i in range(width)]
     return render(request, 'workbench/source_preview.html', {
-        'record': record, 'kind': kind, 'filename': path.name, 'folder': str(path.parent.relative_to(PROJECT_ROOT)),
+        'record': record, 'kind': kind, 'filename': path.name, 'folder': str(path.parent.relative_to(PROJECT_ROOT) if path.is_relative_to(PROJECT_ROOT) else path.parent),
         'worksheet': worksheet, 'target': int(target), 'rows': rows, 'columns': columns, 'sha': sha,
         'gap_after': HEADER_ROWS, 'nav': 'unified_prices'})
 

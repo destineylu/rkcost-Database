@@ -29,7 +29,7 @@ class SelfPasswordChangeForm(PasswordChangeForm):
             self.fields[name].widget.attrs['autocomplete'] = autocomplete
             self.fields[name].widget.attrs['required'] = True
         self.fields['new_password1'].help_text = (
-            '至少 8 位；不要与账号相近，不要使用常见密码或纯数字。'
+            '密码需满足系统安全策略；不要与账号相近，不要使用常见密码或纯数字。'
         )
 
     def clean(self):
@@ -37,12 +37,14 @@ class SelfPasswordChangeForm(PasswordChangeForm):
         new_password = cleaned.get('new_password2')
         if new_password:
             try:
-                validate_password(new_password, self.user, password_validators=[
+                from django.conf import settings
+                validators = None if getattr(settings, 'NAS_DEPLOYMENT', False) else [
                     UserAttributeSimilarityValidator(),
                     MinimumLengthValidator(8),
                     CommonPasswordValidator(),
                     NumericPasswordValidator(),
-                ])
+                ]
+                validate_password(new_password, self.user, password_validators=validators)
             except ValidationError as exc:
                 self.add_error('new_password2', exc)
         return cleaned

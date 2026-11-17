@@ -7,9 +7,7 @@ services:
       dockerfile: Dockerfile.nas-business
     restart: unless-stopped
     init: true
-    ports:
-      - '192.168.8.159:8910:8080'
-      - '100.108.16.51:8910:8080'
+    # Only the dedicated reverse proxy may reach WSGI; never publish this port.
     environment:
       DJANGO_SETTINGS_MODULE: backend.settings_nas_business
     volumes:
@@ -35,3 +33,42 @@ services:
       timeout: 10s
       start_period: 60s
       retries: 3
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    user: '1000:10'
+    ports:
+      - '192.168.8.159:8911:8911'
+      - '100.108.16.51:8911:8911'
+      - '127.0.0.1:8912:8912'
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy-data:/data
+      - ./proxy-config:/config
+      - ./logs:/logs
+    read_only: true
+    tmpfs: ['/tmp:rw,nosuid,noexec,size=32m,uid=1000,gid=10']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
+  embedding:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    user: '1000:10'
+    command: ['-m', '/models/bge-small-zh-v1.5-q8_0.gguf', '--embedding', '--pooling', 'cls', '--host', '0.0.0.0', '--port', '8081', '--api-key-file', '/config/embedding.key', '-c', '4096', '-b', '4096', '-ub', '4096', '-t', '3', '--parallel', '1']
+    volumes:
+      - ./models:/models:ro
+      - ./config:/config:ro
+    read_only: true
+    tmpfs: ['/tmp:rw,nosuid,noexec,size=64m,uid=1000,gid=10']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 3
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}

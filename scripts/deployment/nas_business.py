@@ -17,6 +17,7 @@ def initialize():
     setup()
     from django.contrib.auth import get_user_model
     from django.contrib.sessions.models import Session
+    from django.contrib.auth.hashers import make_password
     from django.db import transaction
     marker = Path('/data/database/INITIALIZED')
     if marker.exists():
@@ -29,7 +30,7 @@ def initialize():
     with transaction.atomic():
         User = get_user_model()
         # Historical account IDs, grants and audit links stay intact; credentials are not reused.
-        User.objects.all().update(is_active=False)
+        User.objects.all().update(is_active=False, password=make_password(None))
         Session.objects.all().delete()
         User.objects.create_superuser('nas-admin', password=password)
     marker.write_text('Independent NAS copy initialized\n')
@@ -42,7 +43,8 @@ def serve():
     from django.core.wsgi import get_wsgi_application
     logging.basicConfig(level=logging.INFO)
     run(get_wsgi_application(), host='0.0.0.0', port=8080, threads=4, connection_limit=100,
-        channel_timeout=180, max_request_body_size=64*1024*1024, clear_untrusted_proxy_headers=True)
+        channel_timeout=180, max_request_body_size=64*1024*1024, clear_untrusted_proxy_headers=True,
+        trusted_proxy='*', trusted_proxy_headers={'x-forwarded-proto'})
 
 def backup():
     from datetime import datetime, timezone

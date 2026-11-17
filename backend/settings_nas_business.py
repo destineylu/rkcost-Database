@@ -16,7 +16,7 @@ SECRET_KEY = Path('/config/session.key').read_text(encoding='ascii').strip()
 if len(SECRET_KEY) < 48:
     raise ImproperlyConfigured('Independent NAS secret is missing')
 DEBUG = False
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.8.159', '100.108.16.51']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.8.159', '100.108.16.51', 'nanjia-nas.tail449d27.ts.net']
 MIDDLEWARE = [('backend.workbench.nas_middleware.NasBusinessHeaders' if m.endswith('.WorkbenchHeaders') else
                'django.middleware.csrf.CsrfViewMiddleware' if m.endswith('.LoopbackCsrfMiddleware') else m) for m in MIDDLEWARE]
 SOURCE_HOME = Path('/originals')
@@ -28,9 +28,13 @@ PDF_OCR_DISABLED = True
 PDF_QUOTATION_WORK_PAUSED = True
 SESSION_COOKIE_NAME = 'rongke_nas_session'
 CSRF_COOKIE_NAME = 'rongke_nas_csrf'
-SESSION_COOKIE_SECURE = os.environ.get('NAS_HTTPS_ONLY') == '1'
+SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
-SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE
+SECURE_SSL_REDIRECT = True
+SECURE_REDIRECT_EXEMPT = [r'^ops/health/$']
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = ['https://192.168.8.159:8911', 'https://100.108.16.51:8911',
+                        'https://nanjia-nas.tail449d27.ts.net:8443']
 WORKBENCH_REFERRER_POLICY = 'same-origin'
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
 FILE_UPLOAD_TEMP_DIR = '/tmp'

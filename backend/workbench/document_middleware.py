@@ -55,7 +55,8 @@ class DocumentPermissionsMiddleware:
         if name=='integration_users' and request.GET.get('legacy')!='1':
             from .document_views import manage
             return manage(request)
-        if name=='contract_search' and not actor.is_superuser:
+        from django.conf import settings
+        if name=='contract_search' and (not actor.is_superuser or getattr(settings, 'NAS_DEPLOYMENT', False)):
             from .document_views import library
             return library(request)
         if name=='home' and not admin:

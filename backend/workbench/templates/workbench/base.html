@@ -38,7 +38,7 @@
 {% if request.user.is_authenticated %}<nav aria-label="主导航">
 {% for group in nav_groups %}<div class="nav-group">{% if group.title %}<span class="nav-group-title">{{ group.title }}</span>{% endif %}{% for item in group.items %}<a class="{% if item.active %}active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}><svg class="icon"><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}</a>{% endfor %}</div>{% endfor %}
 </nav>{% endif %}
-<div class="sidebar-bottom"><span class="mode-indicator"></span>{% if quotation_demo_only %}演示报价副本{% elif demo_mode %}隔离演示环境{% elif deployment_rehearsal %}部署预演环境{% else %}本机正式资料库{% endif %}</div></aside>
+<div class="sidebar-bottom"><span class="mode-indicator"></span>{% if nas_deployment %}NAS 真实资料独立副本{% elif quotation_demo_only %}演示报价副本{% elif demo_mode %}隔离演示环境{% elif deployment_rehearsal %}部署预演环境{% else %}本机正式资料库{% endif %}</div></aside>
 <div class="content-wrap"><header class="topbar"><button class="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="展开导航"><svg class="icon"><use href="#i-menu"/></svg></button>
 <nav class="crumbs" aria-label="当前位置">{% if nav_module.url %}<a href="{{ nav_module.url }}">{{ nav_module.label }}</a>{% else %}<span>{{ nav_module.label|default:'工作台' }}</span>{% endif %}<span class="crumb-sep">/</span><span>{% block breadcrumb %}{{ nav_page|default:'详情' }}{% endblock %}</span></nav>
 {% if request.user.is_authenticated and perms.core.view_nativeexcelpricecandidate %}<form class="global-search" method="get" action="{% url 'workbench:unified_prices' %}" role="search"><svg class="icon"><use href="#i-search"/></svg><input name="q" placeholder="搜索历史价格：清单名称、材料或规格" aria-label="搜索历史价格" maxlength="200"></form>{% endif %}
