@@ -1,6 +1,6 @@
 # Office 高保真预览与跨平台路径显示：合并验收
 
-日期：2026-11-17（America/Los_Angeles）。分支 `codex/office-preview-fidelity`，在此前 Office 提交 aeff6d1 基础上合并路径展示修复。**候选镜像已构建，隔离验收和回滚演练已完成，尚未替换NAS在线容器。**
+日期：2026-11-17（America/Los_Angeles）。分支 `codex/office-preview-fidelity`，在此前 Office 提交 aeff6d1 基础上合并路径展示修复。**用户明确批准后，合并版本已于2026-11-17约16:01–16:08 UTC完成受控上线及重启回归。**
 
 ## 本次合并内容
 
@@ -56,7 +56,7 @@ Office视觉预览继续使用此前已验收的隔离 LibreOffice → 私有PDF
 
 ## 当前在线状态与边界
 
-在线web镜像与原Compose哈希均未变化，Office启用标记不存在。旧Office-only包位于 `office-preview-prep-20261117`，已放置 `SUPERSEDED_BY_OFFICE_PATH` 标记，旧入口拒绝部署；两项只允许合并上线。
+上线前在线web镜像与原Compose哈希均未变化；经用户明确授权，现已安装合并镜像及Office启用标记。旧Office-only包位于 `office-preview-prep-20261117`，已放置 `SUPERSEDED_BY_OFFICE_PATH` 标记，旧入口拒绝部署；两项只允许合并上线。
 
 只读入口基线：NAS本机LAN HTTPS验证200；Windows访问Tailnet登录200，Cloudflare匿名302进入Access。**Windows直连LAN仍出现原有TLS握手异常**，这一问题在候选尚未上线时已存在；本次没有更改Caddy、SSH、Tailscale、路由或防火墙，也不能把NAS本机LAN正常等同于Windows LAN全链路通过。
 
@@ -68,9 +68,9 @@ Office视觉预览继续使用此前已验收的隔离 LibreOffice → 私有PDF
 - 证据：该目录 `evidence/`，以及 `release-tests.log`、`final-extended-tests.log`、`release-visual-tests.log`、`http-{combined,rollback,restored}.log`、`migration-check.log`。
 - 回滚快照：`office-path-prep-20261117/rollback-20261117T152230Z`；收据 `deployment-receipt.json` 保存旧web镜像ID、原Compose哈希及运维脚本。
 
-**尚待明确部署授权。** 上线仅替换web镜像、增加Office服务和私有缓存，应用窗口预计短暂中断约10–40秒；大型Excel首次转换可能后台等待约一分钟。Caddy、embedding、Tailscale、Cloudflare连接器和Access策略均保持。
+**已获得本次受控上线授权并执行。** 上线仅替换web镜像、增加Office服务和私有缓存，初次部署命令约8.5秒完成；大型Excel首次转换可能后台等待约一分钟。Caddy、embedding、Tailscale、Cloudflare连接器和Access策略均保持。
 
-明确批准合并版本后，在NAS执行：
+本次已执行的首次安装命令（已有发布目录时不要重复执行）：
 
 ```bash
 python3 /volume1/docker/rongke-workbench/office-path-prep-20261117/scripts/deployment/office_preview_ops.py deploy --authorized
@@ -85,3 +85,27 @@ python3 /volume1/docker/rongke-workbench/office-path-prep-20261117/scripts/deplo
 ```
 
 不覆盖数据库，不删除原件或现有卷，不停止其他服务。恢复旧web意味着撤回两项展示修复；新缓存及证据保留，不暴露无水印PDF。授权部署后再复测三个真实入口、七大模块、两份重点原件、水印/权限及容器恢复。
+
+
+## 已上线验收补充
+
+- 上线及主动重启后，`rongke-business-web-1`、`rongke-business-office-1`均healthy；restart策略为unless-stopped。Caddy、embedding、Cloudflare及Tailscale容器未重建。未运行数据库迁移。
+- 线上HTTP **70/70通过**；重启后再次 **70/70通过**。包含管理员登录、七大菜单、8份真实Office文件的排版页面/带水印PNG/原件下载SHA/文件名/资料库/复制文字，以及未登录访问preview/image/download/text的302拦截。
+- Tailnet真实HTTPS证书验证、管理员登录、Secure会话、七大菜单、PDF下载SHA，以及4客户端共8次并发价格查询全部通过，重启后复测亦通过。Windows curl曾握手失败，但Python默认可信TLS客户端完整测试通过。
+- NAS本机LAN入口证书验证200。Windows直接LAN此前握手异常仍未解决，不能宣称全客户端LAN验收通过。NAS本机直接解析Tailnet域名也出现DNS失败；Windows Tailnet测试正常，未修改系统DNS。
+- Cloudflare curl匿名请求302至Access；Python默认User-Agent请求403。本轮没有可用的旧Access登录会话，**未重新完成公网授权邮箱登录后的业务和手机蜂窝验收**，不将边缘拦截视为完整公网验收。
+- 线上5979条(id, original_path, asset_id)与上线前隔离副本逐条相等，SQLite只读quick_check为ok。8份原件下载SHA全部一致；没有修改原件、审批或业务价格数据。登录会话及预览/下载审计由应用正常产生。
+- 实际线上Chrome页面经私有SSH中继取图，仍由生产Caddy/应用处理，非公网登录证据。已查看指定DOC第3页材料表格及Excel汇总截图；DOC共3页，Excel48张工作表66页、汇总表1页，动态用户名/时间水印正常。第一次取图被主动重启打断，完整重跑通过，最终截图均为重启后版本。
+- 线上空闲采样：Web约154.3MiB、Office约9.2MiB；Office上限2CPU/2GiB，与隔离转换峰值约1GB区分。未在生产压测资源极限。
+- 线上截图/报告保存在 `D:/程序/office-path-live-20261117`，并归档到NAS准备目录 `evidence/live/`。包括 `http-production.json`、`http-production-after-restart.json`、`tailnet-acceptance.json`、`browser-acceptance.json`、`public-gate.json`及`live-source-identity.json`。
+
+线上视觉证据：[DOC材料表格](D:/程序/office-path-live-20261117/b-standard-page3-browser.png)、[Excel汇总](D:/程序/office-path-live-20261117/excel-summary-browser.png)。
+
+日常启动（NAS部署根目录）：
+
+```bash
+docker compose -f compose.nas-business.yml -f compose.nas-cloudflare.yml -f compose.nas-office.yml up -d --no-build --no-deps web office
+docker compose -f compose.nas-business.yml -f compose.nas-cloudflare.yml -f compose.nas-office.yml logs --tail=100 web office
+```
+
+回滚继续使用前述 `office_preview_ops.py rollback`，仅恢复旧Web并停止Office，不恢复数据库，不删除缓存。首次安装脚本不是未来版本更新入口，已有发布目录时须准备新候选和新快照。
