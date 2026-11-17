@@ -1,0 +1,7 @@
+# Merge with compose.nas-business.yml; only web image changes. BGE and data remain in place.
+services:
+  web:
+    image: rongke-business:cloudflare-prep-20261117
+    build:
+      context: ./app
+      dockerfile: Dockerfile.nas-cloudflare

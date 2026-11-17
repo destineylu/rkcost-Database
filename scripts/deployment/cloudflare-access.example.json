@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "issuer": "https://nexus-vscode.cloudflareaccess.com",
+  "audience": "b948002a6d39b74f16355ec2d31ad72954c9c034a8b8103c6b608cec504fb015",
+  "allowed_emails": []
+}

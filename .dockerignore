@@ -3,6 +3,8 @@
 *
 !Dockerfile.nas-demo
 !Dockerfile.nas-business
+!Dockerfile.nas-cloudflare
+!requirements-nas-cloudflare.txt
 !requirements.txt
 !manage.py
 !backend/

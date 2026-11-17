@@ -1,0 +1,7 @@
+FROM rongke-business:f90e321-nas1
+USER root
+COPY requirements-nas-cloudflare.txt /app/requirements-nas-cloudflare.txt
+RUN python -m pip install --no-cache-dir --index-url https://pypi.tuna.tsinghua.edu.cn/simple -r /app/requirements-nas-cloudflare.txt
+COPY backend/settings_nas_business.py /app/backend/settings_nas_business.py
+COPY backend/workbench/nas_middleware.py backend/workbench/cloudflare_access.py /app/backend/workbench/
+USER 1000:10

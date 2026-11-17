@@ -11,6 +11,9 @@ class NasBusinessHeaders:
             request.get_host()
         except Exception:
             return HttpResponseBadRequest('Invalid host')
+        from .cloudflare_access import verify
+        if not verify(request):
+            return security_headers(HttpResponseForbidden('Cloudflare Access verification required.'))
         return security_headers(self.get_response(request))
 
     def process_view(self, request, view_func, view_args, view_kwargs):

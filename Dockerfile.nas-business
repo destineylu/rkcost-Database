@@ -3,8 +3,10 @@ FROM ${PYTHON_IMAGE}
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 DJANGO_SETTINGS_MODULE=backend.settings_nas_business
 WORKDIR /app
 COPY requirements.txt /app/
+COPY requirements-nas-cloudflare.txt /app/
 RUN sed -i 's|http://deb.debian.org/debian-security|https://mirrors.tuna.tsinghua.edu.cn/debian-security|g; s|http://deb.debian.org/debian|https://mirrors.tuna.tsinghua.edu.cn/debian|g' /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN python -m pip install --index-url https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+RUN python -m pip install --index-url https://pypi.tuna.tsinghua.edu.cn/simple -r requirements-nas-cloudflare.txt
 COPY backend/ /app/backend/
 COPY scripts/ /app/scripts/
 COPY manage.py /app/

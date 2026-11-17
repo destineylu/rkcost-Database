@@ -9,13 +9,22 @@ https://192.168.8.159:8911 {
         header_up X-Forwarded-Proto https
     }
     log {
+        format filter {
+            wrap json
+            fields {
+                request>headers>Cf-Access-Jwt-Assertion delete
+                request>headers>Cf-Access-Client-Secret delete
+                request>headers>Authorization delete
+                request>headers>Cookie delete
+            }
+        }
         output file /logs/access.json {
             roll_size 10MiB
             roll_keep 5
         }
     }
 }
-http://nanjia-nas.tail449d27.ts.net:8912 {
+http://nanjia-nas.tail449d27.ts.net:8912, http://cost.ban-butterfly.top:8912 {
     reverse_proxy web:8080 {
         header_up X-Forwarded-Proto https
     }

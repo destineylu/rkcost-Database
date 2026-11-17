@@ -17,6 +17,8 @@ if len(SECRET_KEY) < 48:
     raise ImproperlyConfigured('Independent NAS secret is missing')
 DEBUG = False
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.8.159', '100.108.16.51', 'nanjia-nas.tail449d27.ts.net']
+ALLOWED_HOSTS.append('cost.ban-butterfly.top')
+CLOUDFLARE_ACCESS_CONFIG = Path('/config/cloudflare-access.json')
 MIDDLEWARE = [('backend.workbench.nas_middleware.NasBusinessHeaders' if m.endswith('.WorkbenchHeaders') else
                'django.middleware.csrf.CsrfViewMiddleware' if m.endswith('.LoopbackCsrfMiddleware') else m) for m in MIDDLEWARE]
 MIDDLEWARE.append('django.middleware.clickjacking.XFrameOptionsMiddleware')
@@ -39,6 +41,7 @@ SECURE_REDIRECT_EXEMPT = [r'^ops/health/$']
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = ['https://192.168.8.159:8911', 'https://100.108.16.51:8911',
                         'https://nanjia-nas.tail449d27.ts.net:8443']
+CSRF_TRUSTED_ORIGINS.append('https://cost.ban-butterfly.top')
 WORKBENCH_REFERRER_POLICY = 'same-origin'
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
 FILE_UPLOAD_TEMP_DIR = '/tmp'
