@@ -302,6 +302,13 @@ class CockpitDocumentPermissionTests(PermissionFixture, TestCase):
         self.assertEqual(d['kpis']['contracts'], 0)
         self.assertEqual(cockpit.build(self.admin, {})['kpis']['contracts'], 2)
 
+    def test_missing_declared_source_cannot_disclose_contract_amount(self):
+        self.grant(['search', 'preview', 'copy'], self.folder_a)
+        row = HistoricalContract.objects.get(key='d0')
+        row.sources.append({'path':str(self.folder_b/'未登记保密附件.docx'), 'sha256':'f'*64})
+        row.save()
+        self.assertEqual(cockpit.build(self.viewer, {})['kpis']['contracts'], 0)
+
     def test_folder_grant_scopes_every_number_and_link(self):
         self.grant(['search', 'preview', 'copy'], self.folder_a)
         d = cockpit.build(self.viewer, {})

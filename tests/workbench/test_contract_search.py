@@ -2,6 +2,8 @@
 import hashlib
 import io
 import json
+import os
+from unittest import skipUnless
 from pathlib import Path
 from unittest.mock import patch
 
@@ -224,6 +226,7 @@ class ContractSearchTests(TestCase):
             self.assertEqual(self.client.get('/contract-search/', {'q': '卫生间'}).context['folder_count'], 0)
             self.assertEqual(self.client.get('/contract-search/', {'folder': folder_result['key']}).status_code, 404)
 
+    @skipUnless(os.name == 'nt', 'Windows desktop helper; NAS uses the tested permission library')
     def test_desktop_helper_opens_original_folder_not_file(self):
         import time
         from scripts.workbench import file_open_helper as helper

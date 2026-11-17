@@ -43,23 +43,28 @@ def fetch(user, occurrence_id, action):
 @login_required
 @require_GET
 def library(request):
+    from .document_library import discover
     policy = access.Policy(request.user)
-    qs = policy.occurrences('search').order_by('original_path')
-    query = request.GET.get('q','').strip()[:150]
-    if query:
-        qs = qs.filter(original_path__icontains=query)
-    page = Paginator(qs, 40).get_page(request.GET.get('page'))
-    for item in page:
-        item.display_name = display.filename(item.original_path)
-        item.display_folder = display.folder(item.original_path)
-        item.can_preview = policy.allows('preview', item)
-        item.can_download = policy.allows('download', item)
-        item.project_name = item.cluster.name if item.cluster_id else '未关联项目'
-    content = content_hits(request.user, policy, query) if query else None
-    return render(request, 'workbench/documents/library.html', {'page':page, 'q':query, 'nav':'contract_search', 'permission_admin':access.is_admin(request.user),
-                                                               'content':content})
+    context = discover(request, policy)
+    scope = context.pop('content_scope')
+    files = context.pop('files')
+    can_export = bool(files) and all(policy.allows('export', o) and policy.allows('copy', o) for o in files)
+    if request.GET.get('export') == 'xlsx':
+        if not can_export:
+            raise PermissionDenied('台账导出需要全部结果资料的复制与导出授权')
+        from .contract_search_views import export_rows
+        rows = [dict(o.library_status, display_path=display.location(o.original_path),
+            sha256=o.asset.sha256, suffix=o.asset.extension) for o in files]
+        request.document_export_checked = True
+        access.audit(request.user, 'library_export', count=len(rows))
+        return export_rows(rows)
+    context['can_export'] = can_export
+    page = Paginator(files, 40).get_page(request.GET.get('page'))
+    content = content_hits(request.user, policy, context['q'], occurrences=scope) if context['q'] else None
+    return render(request, 'workbench/documents/library.html', {**context, 'page':page, 'nav':'contract_search',
+        'permission_admin':policy.admin, 'content':content})
 
-def content_hits(user, policy, query):
+def content_hits(user, policy, query, *, occurrences=None):
     """Passages inside authorized originals (backend/assistant/passages.py).
 
     Text results require both search and copy rights. A copy-only grant cannot
@@ -70,7 +75,7 @@ def content_hits(user, policy, query):
     if not passages.index_path().exists():
         return None
     by_sha = {}
-    for occurrence in policy.occurrences('search'):
+    for occurrence in occurrences if occurrences is not None else policy.occurrences('search'):
         if policy.allows('copy', occurrence):
             by_sha.setdefault(occurrence.asset.sha256, {})[occurrence.original_path] = occurrence
     allowed = {sha: tuple(copies) for sha, copies in by_sha.items()}

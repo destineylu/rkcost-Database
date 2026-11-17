@@ -1,4 +1,6 @@
 import io
+import os
+from unittest import skipUnless
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -163,6 +165,7 @@ class SourceRegistryTests(TestCase):
             self.assertEqual(self.client.post(url, HTTP_HOST='127.0.0.1:8899').status_code, 404)
             launcher.assert_not_called()
 
+    @skipUnless(os.name == 'nt', 'Windows desktop helper; NAS uses the tested permission library')
     def test_file_open_handoff_requires_desktop_helper(self):
         import hashlib
         import json

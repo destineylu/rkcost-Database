@@ -37,7 +37,7 @@ PREFIXES = [
     ('/framework/', 'framework'), ('/business/contracts/', 'framework'), ('/business/rules/', 'framework'),
     ('/business/work-orders/', 'framework'), ('/business/settlements/', 'framework'), ('/demo/framework', 'framework'),
     ('/suppliers/', 'suppliers'), ('/projects/', 'suppliers'),
-    ('/data/', 'data'), ('/contract-search/', 'data'),
+    ('/data/', 'data'), ('/contract-search/', 'data'), ('/file-library/', 'data'),
     ('/business/master-data/', 'data'), ('/business/quality/', 'data'), ('/contracts/', 'data'),
     ('/human-review', 'data'),
     ('/system/', 'system'), ('/ops/', 'system'), ('/help/', 'system'), ('/history/', 'system'),
@@ -122,6 +122,7 @@ def build(request):
         if user.has_perm('core.view_business_settlement'):
             items.append({'key':'business','label':'协议与审批','icon':'stamp','url':reverse('workbench:framework_hub'),'active':request.path.startswith(('/framework/','/business/'))})
         items += [{'key':'quotes','label':'工程报价','icon':'calc','url':reverse('workbench:quotations'),'active':request.path.startswith('/quotations/')}]
+        items.append({'key':'help','label':'使用指南','icon':'book','url':reverse('workbench:help'),'active':request.path.startswith('/help/')})
         return {'nav_groups':[{'title':'工作台','items':items}], 'nav_module':{'label':'资料与业务'},'nav_tabs':[]}
     path = request.path
     current = active_module(path)

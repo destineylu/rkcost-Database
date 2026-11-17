@@ -107,7 +107,10 @@ class Scope:
                 identity = access.canonical_path(s.get('path', ''))
                 matched = [o for o in found.get(s.get('sha256'), []) if access.canonical_path(o.original_path) == identity]
                 if not matched:
-                    continue
+                    # An unknown declared attachment cannot prove full-contract
+                    # authorization. Do not disclose its amount or supplier graph.
+                    ok = False
+                    break
                 if not policy.allows(self.action, matched[0]):
                     ok = False
                     break

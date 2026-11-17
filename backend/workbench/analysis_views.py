@@ -94,6 +94,18 @@ def quote_assist(request,quote_id):
             quote,rows=quotation.suggest(request.user,quote_id,pdf_scope(request))
         except EXPECTED as exc:error=issue(exc)
     if request.POST.get('action')=='export' and not error:
+        from . import document_access
+        if document_access.enabled() and not document_access.is_admin(request.user):
+            from .document_quote import check_quote
+            check_quote(request.user, quote_id, 'export')
+            if not document_access.Policy(request.user).occurrences('export').exists():
+                raise PermissionDenied('批量建议导出需要文件导出授权')
+            for entry in rows:
+                for match in entry['matches']:
+                    occurrence = document_access.occurrence_for(match.get('path'), match.get('sha'), request.user, 'export')
+                    if occurrence is None or not document_access.allowed(request.user, 'copy', occurrence):
+                        raise PermissionDenied('建议结果包含未获导出授权的资料')
+            request.document_export_checked = True
         data=[]
         for i,r in enumerate(rows,1):
             for m in r['matches'] or [{}]:data.append([i,r['data'].get('name'),r['data'].get('specification'),r['line'].quantity,

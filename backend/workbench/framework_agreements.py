@@ -22,6 +22,8 @@ def root():
     configured = getattr(settings, 'FRAMEWORK_AGREEMENT_ROOT', None) or os.environ.get('FRAMEWORK_AGREEMENT_ROOT')
     if configured:
         return Path(configured)
+    if getattr(settings, 'NAS_DEPLOYMENT', False):
+        return Path(settings.SOURCE_HOME) / '框架协议'
     return Path(__file__).resolve().parents[2] / '融科' / '框架协议'
 
 

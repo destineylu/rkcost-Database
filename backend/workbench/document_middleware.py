@@ -162,15 +162,17 @@ class DocumentPermissionsMiddleware:
             if not access.Policy(actor).occurrences('ai').exists():
                 raise PermissionDenied('需要AI读取资料范围授权')
             return None
-        if name in ('quotations','quote_detail','quote_add','quote_manual_line','quote_reference_candidates','quote_options','quote_export','quote_history','quote_restore_line','quote_import_boq'):
+        if name in ('quotations','quote_detail','quote_add','quote_manual_line','quote_reference_candidates','quote_options','quote_export','quote_history','quote_restore_line','quote_import_boq','quote_assist'):
             from backend.quotation.models import QuoteDraft
             from .document_quote import check_quote
             if name=='quote_export' and not access.Policy(actor).occurrences('export').exists():
                 raise PermissionDenied('需要文件导出范围授权')
             if name=='quote_import_boq':
                 raise PermissionDenied('资料先经授权上传与审核入库')
+            if name=='quote_assist' and not access.Policy(actor).occurrences('ai').exists():
+                raise PermissionDenied('批量价格建议需要AI读取资料范围授权')
             if kwargs.get('quote_id'):
-                check_quote(actor,kwargs['quote_id'],'export' if name=='quote_export' else 'copy',include_history=name in ('quote_history','quote_restore_line'))
+                check_quote(actor,kwargs['quote_id'],'export' if name=='quote_export' else 'ai' if name=='quote_assist' else 'copy',include_history=name in ('quote_history','quote_restore_line'))
                 request.document_export_checked=name=='quote_export'
             return None
         if name=='supplier_dashboard' or (name and name.startswith('supplier_cockpit')):
