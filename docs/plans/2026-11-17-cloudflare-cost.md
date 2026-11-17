@@ -32,5 +32,5 @@ Stop only cost-cloudflared; restore only this app image/Caddy/public-access conf
 - No exact cost DNS record, no configured zone Workers routes, Cache Rules/response rules and Page Rules all zero; no DNS writes.
 - 61 Windows regression tests, 98 NAS Linux candidate tests, and 42 isolated origin HTTP checks passed. Isolated image/config rollback checked and test services stopped.
 - Candidate application deployed using unchanged business volumes; LAN/Tailnet authenticated seven-menu and download SHA regression passed. Main business counts preserved, integrity ok.
-- Dedicated official cloudflared 2026.11.0 container created but never started. Token file remains empty/0600; user rotation/provision still pending. No public route or DNS created; live public gate stays disabled.
-- Actual connector Healthy/restart and external/cellular/real Access login acceptance remain blocked on user-provided fresh credential and, for public work, separate explicit approval.
+- User subsequently explicitly confirmed rotation/provision. Owned 0600 token file matches the costdata tunnel; connector started only after a fresh read-only no-route check. Dashboard Healthy/one connector/no routes; Docker ready=200. Verified process SIGKILL auto-recovered in 2.05 seconds with business container IDs unchanged.
+- No public route or DNS created; live public gate stays disabled. External/cellular/real Access login acceptance still requires separate explicit public approval; credential confirmation is not that approval.

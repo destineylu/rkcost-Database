@@ -46,5 +46,7 @@ result={'checked_at':datetime.now(timezone.utc).isoformat(),'public_host':'cost.
     'dns_conflicts':{'exact_cost_record_found':False,'zone_record_count':67,'workers_routes_configured':0,
         'root_www_devspace_preserved':True,'dns_or_mail_records_modified':False,'cache_rules_active':0,'cache_response_rules_active':0,'page_rules':0},
     'windows_regression_tests':61,'linux_candidate_tests':98,'external_and_cellular_acceptance_completed':False}
+recovery=PREP/'reports/connector-recovery.json'
+if recovery.is_file():result['connector_recovery']=json.loads(recovery.read_text())
 (PREP/'reports/preparation-receipt.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
 print(json.dumps({k:result[k] for k in ['public_gate_enabled','business_counts_preserved','database_integrity','token_file']}))

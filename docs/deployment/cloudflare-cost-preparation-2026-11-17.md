@@ -1,6 +1,6 @@
 # cost.ban-butterfly.top：Cloudflare 接入准备与待授权清单
 
-日期：2026-11-17（America/Los_Angeles）。**已完成非公网的代码、容器、Access 设置与隔离验收；尚未发布 DNS/Tunnel 路由。新 Token 尚未由用户写入，连接器未启动，不能声称公网验收或 Tunnel Healthy 已通过。**
+日期：2026-11-17（America/Los_Angeles）。**非公网准备、Tunnel 实际连接及故障自动恢复已通过；尚未发布 DNS/Tunnel 路由。用户已明确确认轮换并安全写入新 Token，Cloudflare 控制台显示 Healthy、1 个连接器、无路由。公网开放与外网验收仍等待单独明确授权。**
 
 ## 实际准备状态
 
@@ -17,7 +17,7 @@
 
 | 配置 | 核查结果 |
 |---|---|
-| Tunnel | `costdata`，UUID `188847e5-c1b3-4be1-a9e8-9894082e9a8a`；核查时非活动、0 副本、无路由 |
+| Tunnel | `costdata`，UUID `188847e5-c1b3-4be1-a9e8-9894082e9a8a`；新 Token 启动后控制台核查为 Healthy、1 个连接器、2026.11.0、无路由 |
 | Access 应用 | 已保存的 `cost`，目标精确为 `cost.ban-butterfly.top`，全路径 |
 | 策略 | `cost-Authorized-Users`，只有一条 Allow，Include 为一个指定邮箱；未发现 Everyone、Bypass 或 Service Auth 放行 |
 | 应用会话 | 已将本应用从 24h 改为 **8h**，保存后重新读取确认；全局会话和其他应用未修改 |
@@ -36,7 +36,7 @@ DNS/Access 可能被其他操作者改变，所以真正发布之前仍必须重
 目录：`/volume1/docker/rongke-workbench/cloudflared`。项目名 `rongke-cloudflared`，容器名 `cost-cloudflared`，Compose 文件 `compose.yml`。
 
 - 官方镜像 `cloudflare/cloudflared:2026.11.0`，从 Windows 官方仓库拉取后离线导入 NAS。实际版本已执行 `--version` 验证；官方镜像 ID 为 `sha256:41c38225ed72eb65a0c644f02c522f7a8c5e34f2a71568f0b763573ad47fd9f4`。
-- 容器已经 **Created**，尚未运行；不会为填补健康状态而启动已暴露 Token。
+- 容器已运行并达到 **healthy**，实际 `/ready` 为 200；只使用用户确认已轮换的新 Token。
 - 使用 host 网络、非 root UID 1000/GID 10、只读根、全部 capability 删除、禁止提权、内存/进程限额与轮转日志。
 - 准备了 `unless-stopped` 与官方 `cloudflared tunnel ready` 健康检查。metrics 仅计划绑定 `127.0.0.1:20241`。
 - 使用 `--token-file /run/secrets/tunnel.token`，Token 不进入参数值、Docker 环境变量、Compose 插值、Git 或报告。
@@ -45,7 +45,7 @@ DNS/Access 可能被其他操作者改变，所以真正发布之前仍必须重
 
 `/volume1/docker/rongke-workbench/cloudflared/private/tunnel.token`
 
-已创建为 0600，父目录 0700，目前为空。旧 Token 没有读取、保存或启动。请用户在 Cloudflare 控制台对 **costdata** 轮换 Token，再通过自己的可信 SSH/NAS 工具填写。也可在自己的交互式 NAS SSH 终端运行隐藏输入脚本：
+权限为 0600，父目录 0700。用户已确认在 Cloudflare 控制台对 **costdata** 轮换并写入新 Token，文件权限、所有者、结构和 Tunnel 归属检查通过；旧 Token 没有读取、保存或启动。以后再次轮换时，可在自己的交互式 NAS SSH 终端运行隐藏输入脚本：
 
 ```bash
 python3 /volume1/docker/rongke-workbench/cloudflared/cloudflare_token_input.py
@@ -70,7 +70,7 @@ python3 cloudflare_ops.py record-no-public-routes
 python3 cloudflare_ops.py start
 ```
 
-后两份记录不是在线 Cloudflare API 验证的替代品；不要为绕过前提而直接运行记录命令。连接器在无路由状态连接 Cloudflare，不会自动创建 DNS，但仍需检查控制台无他人新增路由。真实 Token、Tunnel Healthy 和自动重连测试目前均等待用户提供新凭据。
+后两份记录不是在线 Cloudflare API 验证的替代品；不要为绕过前提而直接运行记录命令。连接器在无路由状态连接 Cloudflare，不会自动创建 DNS，但仍需检查控制台无他人新增路由。本次已在启动前重新确认无路由，并记录了用户明确的轮换确认；真实连接、健康及进程故障恢复均已通过。
 
 ## 已完成的验收
 
@@ -88,15 +88,16 @@ python3 cloudflare_ops.py start
 | 上线状态 | 三个原有业务容器均 healthy，公网 Host 无 JWT 返回 403；原 Tailnet Host 仍可正常登录，Cloudflare Host 重写绕过返回 403 |
 | 回滚演练 | 独立环境恢复旧镜像与旧 Caddy 配置后，原 Tailnet Host 仍有登录页，cost Host 不承载 Django 登录或业务；之后停止测试容器 |
 | 数据一致性 | 主业务表数量保持，数据库完整性 ok；差异只涉及登录会话和安全审计，没有新业务审批或 schema migration |
-| Token/连接器 | 私密文件模式检查通过；当前为空，容器只创建未运行。**真实连接 Healthy、自动重连尚未验收** |
+| Token/连接器 | 新 Token 私密文件检查通过；控制台 Healthy、1 个连接器、无路由，Docker healthy，`/ready=200`，metrics 仅监听 127.0.0.1 |
+| 连接器自动恢复 | 对已核实为本次容器、同 UID 的 cloudflared 进程执行 SIGKILL；容器未重建，RestartCount 从 1 增至 2，新进程约 **2.05 秒**恢复 `/ready=200`，三个业务容器 ID 均保持不变 |
 
 隔离测试只在 NAS 内部创建新的 SQLite Backup API 副本和私有运行目录，原件只读复用；合成签名私钥仅用于该隔离 WSGI 进程，没有进入在线信任配置。测试容器已停止。**没有把这些测试当作真实 Cloudflare 邮箱登录或公网验收。**
 
-证据目录：`cloudflared/reports/`。包括 `preparation-receipt.json`、`isolated-origin-complete.log`、`linux-candidate-tests-final.log`、`isolated-rollback.json`、`origin-install.log`。隔离 42 项 JSON 在 `cloudflared/acceptance-20261117/logs/cloudflare-isolation.json`。报告不含 Tunnel Token、JWT 或密码。
+证据目录：`cloudflared/reports/`。包括 `preparation-receipt.json`、`connector-recovery.json`、`isolated-origin-complete.log`、`linux-candidate-tests-final.log`、`isolated-rollback.json`、`origin-install.log`。隔离 42 项 JSON 在 `cloudflared/acceptance-20261117/logs/cloudflare-isolation.json`。报告不含 Tunnel Token、JWT 或密码。
 
 ## 公网开放的最终待授权变更
 
-以下目前 **尚未执行**。只有取得明确批准，并完成新 Token 及无公开路由的连接健康检查后才能进行：
+以下目前 **尚未执行**。新 Token 及无公开路由的连接健康检查已完成，接下来仍须取得明确公网授权才能进行：
 
 1. **仅为 cost 新增公开路由及 DNS**：`costdata` → `cost.ban-butterfly.top`，服务类型 HTTP，源站 `http://127.0.0.1:8912`；Host 必须保持/固定为 `cost.ban-butterfly.top`。对应独立代理 CNAME 指向 `188847e5-c1b3-4be1-a9e8-9894082e9a8a.cfargotunnel.com`。不建立任何其他主机名、路径通配符、SSH/RDP/NAS 管理服务路由。
 2. **为该 Tunnel 主机名开启源站侧 Protect with Access**：required=true，团队 nexus-vscode，AUD 仅为 cost 应用；保留最终拒绝规则，不增加 Everyone/Bypass。Django 的独立校验仍保留作为第二道源站防线。
@@ -126,7 +127,7 @@ python3 /volume1/docker/rongke-workbench/cloudflared/candidate/scripts/deploymen
 
 ## 当前剩余事项
 
-- 用户轮换 costdata Token 并安全写入私密文件；文件为空不能验收真实 Tunnel 健康和自动恢复。
+- Token 轮换、私密文件配置、真实连接 Healthy 与进程故障自动恢复均已完成；不要把凭据提供确认视为公网开放批准。
 - 明确批准以上仅 cost 的公网变更后，才能进行真实 Cloudflare 邮箱与蜂窝外网验收；当前外网并未开放。
 - Cloudflare 会终止用户 TLS 并传输经授权的业务请求；公开后属于新增外部数据处理路径。
 - 独立邮箱白名单与 Django 资料授权是两层控制；增加邮箱也必须同步 NAS 白名单，并为对应人员配置合适的工作台账号权限。
