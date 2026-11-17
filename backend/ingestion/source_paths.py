@@ -12,6 +12,7 @@ still resolves: if the file is gone, the map gives the kept file. A path is only
 is missing, so nothing changes while both copies exist. Stored paths, evidence and logs are never rewritten.
 """
 import json
+import ntpath
 from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from django.conf import settings
@@ -79,6 +80,12 @@ def local_original(path, consolidated=True):
     consolidated=False gives the path's own place in the source folders even when its file was consolidated away:
     use it for identity (one ledger row per stored path); the default is for reading or opening the file.
     """
+    mapping = getattr(settings, 'NAS_SOURCE_PATH_MAP', None) if settings.configured else None
+    if mapping and consolidated:
+        entries = _nas_paths(str(mapping))
+        target = entries.get(ntpath.normpath(str(path)).casefold())
+        if target:
+            return Path(target)
     parts = relative_original(path)
     if parts is None:
         return Path(str(path))
@@ -91,6 +98,12 @@ def local_original(path, consolidated=True):
         if kept:
             return home.joinpath(NEW_FOLDER, *kept.split('/'))
     return local
+
+
+@lru_cache(maxsize=1)
+def _nas_paths(path):
+    # Mounted read-only, generated and hash-verified during migration.
+    return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
 def is_legacy(path):

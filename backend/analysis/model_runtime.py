@@ -31,7 +31,8 @@ def desensitize(text, names=()):
 
 
 def auth_headers():
-    path=Path(__file__).resolve().parents[2]/'runtime/local-models/service.key'
+    from django.conf import settings
+    path=Path(getattr(settings, 'EMBEDDING_KEY_FILE', None) or Path(__file__).resolve().parents[2]/'runtime/local-models/service.key')
     try:key=path.read_text(encoding='ascii').strip()
     except OSError as exc:raise ValidationError('本机模型鉴权文件未准备，请使用本项目启动说明') from exc
     if len(key)<40:raise ValidationError('本机模型鉴权配置无效')

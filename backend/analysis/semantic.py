@@ -15,7 +15,7 @@ MODEL = 'bge-small-zh-v1.5-q8_0'
 
 def embed(texts):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    req = urllib.request.Request('http://127.0.0.1:8891/v1/embeddings',
+    req = urllib.request.Request(getattr(settings, 'EMBEDDING_ENDPOINT', 'http://127.0.0.1:8891/v1/embeddings'),
         json.dumps({'model': MODEL, 'input': texts}, ensure_ascii=False).encode(), auth_headers())
     try:
         with opener.open(req, timeout=90) as response: data = json.loads(response.read(8000000))
@@ -23,7 +23,7 @@ def embed(texts):
         if len(vectors) != len(texts) or any(len(v) != 512 for v in vectors): raise ValueError('shape')
         return vectors
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise ValidationError('本地语义向量服务未就绪，请启动8891服务') from exc
+        raise ValidationError('语义向量服务未就绪，请联系管理员检查独立语义服务') from exc
 
 def scores(actor, texts, query):
     import numpy as np

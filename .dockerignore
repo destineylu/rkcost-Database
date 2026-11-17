@@ -2,6 +2,7 @@
 # the build context; the host may have a 60GB original-document folder.
 *
 !Dockerfile.nas-demo
+!Dockerfile.nas-business
 !requirements.txt
 !manage.py
 !backend/
@@ -10,6 +11,7 @@
 !scripts/ingest_native_reorganized_excel.py
 !scripts/deployment/
 !scripts/deployment/nas_demo.py
+!scripts/deployment/nas_business.py
 
 # Defense in depth: these remain excluded even under an explicitly allowed path.
 runtime/
