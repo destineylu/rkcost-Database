@@ -1,0 +1,20 @@
+{
+  "capabilities": 74,
+  "before": {
+    "PASS": 41,
+    "REGRESSION": 17,
+    "UNVERIFIED": 12,
+    "PLATFORM_REPLACEMENT": 1,
+    "IMPROVED": 1,
+    "INTENTIONALLY_DISABLED": 2
+  },
+  "candidate": {
+    "PASS": 48,
+    "REGRESSION": 6,
+    "UNVERIFIED": 12,
+    "PLATFORM_REPLACEMENT": 2,
+    "IMPROVED": 4,
+    "INTENTIONALLY_DISABLED": 2
+  },
+  "repaired_regressions": 11
+}

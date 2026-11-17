@@ -1,0 +1,53 @@
+{
+  "windows_integrity": "ok",
+  "nas_integrity": "ok",
+  "differences": {
+    "core_assistantturn": {
+      "windows": {
+        "count": 17,
+        "sha256": "40b832e6135839c354fce653cfc97148cd5ba92da33f47dccc86c0daa0511281"
+      },
+      "nas": {
+        "count": 18,
+        "sha256": "ab3d4ae2f253fb5e676de2440e5f65444771ff884cfdd3d89c7f8ab2923853e9"
+      }
+    },
+    "core_auditevent": {
+      "windows": {
+        "count": 1122
+      },
+      "nas": {
+        "count": 1573
+      }
+    },
+    "core_systemconfiguration": {
+      "windows": {
+        "count": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "nas": {
+        "count": 1,
+        "sha256": "0608b6c0785cded5486ee6bfca57aa2230f526f2eddd93679c36128dd97cc27e"
+      }
+    },
+    "auth_user": {
+      "windows": {
+        "count": 14
+      },
+      "nas": {
+        "count": 16
+      }
+    },
+    "core_documentaccessrule": {
+      "windows": {
+        "count": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "nas": {
+        "count": 1,
+        "sha256": "f2a5aa595aaafe4b8361f576b4f525b15aa613e5fb069ae879f02e6fc9429b42"
+      }
+    }
+  },
+  "identical_tables": 83
+}

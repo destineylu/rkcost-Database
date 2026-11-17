@@ -1,0 +1,23 @@
+{
+  "prepared_utc": "20261117T173110Z",
+  "backup": "/volume1/docker/rongke-workbench/functional-parity-prep-20261117/rollback-20261117T173110Z",
+  "old_web_image": "sha256:86e284932b435681bc907fd1cc215cc9ada53aadbb4e0f374c3ba69a396a4a27",
+  "candidate_image": "sha256:0c241090f8838f2d230b27ac85aaa6cbf6f6db069dd3869a9d14fc41a2076af3",
+  "candidate_tag": "rongke-business:functional-parity-20261117",
+  "database_backup_sha256": "930d7a28247c74ecee955e2b7c3bfd98e9e49272fbf22a14a8e60c9c47087bfa",
+  "compose_hashes": {
+    "compose.nas-business.yml": "5c04e5abcefacca20ef6ff0e014da58d85034a20abcb32c0de70e64f08472e51",
+    "compose.nas-cloudflare.yml": "8469bee7f05affcb277881031f2511381785400fdaa553a6fdd78c2f26453ca5",
+    "compose.nas-office.yml": "7de49185e01232cbbe5be525063c88954b61793d2171c341f53a44342a06360a"
+  },
+  "planned_compose_sha256": "5abb99751558d2ffb257b4624b853d5d759eb77c1624e6ea5c79a8d2576ef037",
+  "retained_containers": {
+    "rongke-business-office-1": "sha256:ca5e4edeb717aa69eb6ad057ae209478011653ef19c362a8ace51d577c4eca02",
+    "rongke-business-proxy-1": "sha256:5813f7eb9b94fac4970f9f576695fe1ed1d53d41586fd3eaa350caf7c4627d9c",
+    "rongke-business-embedding-1": "sha256:29bada7eca7fa9d7f29172ccc0018c17a6288c5c705ff804addcedb040229268",
+    "cost-cloudflared": "sha256:41c38225ed72eb65a0c644f02c522f7a8c5e34f2a71568f0b763573ad47fd9f4"
+  },
+  "database_migrations": false,
+  "known_gap_tests": 6,
+  "full_functional_parity_accepted": false
+}

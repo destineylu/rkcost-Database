@@ -1,0 +1,7 @@
+{
+  "implementation_commit": "f45b79a",
+  "candidate_image": "sha256:0c241090f8838f2d230b27ac85aaa6cbf6f6db069dd3869a9d14fc41a2076af3",
+  "normalized_local_backend_sha256": "8f293f6868590bc153b0aa04c61a381da17eb74d4500ea1c0c51f2e6ec3db9e0",
+  "normalized_image_backend_sha256": "8f293f6868590bc153b0aa04c61a381da17eb74d4500ea1c0c51f2e6ec3db9e0",
+  "normalization": "sorted relative paths + NUL + file bytes with CRLF converted to LF + NUL; extensions .py .html .css .js"
+}
