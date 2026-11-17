@@ -16,7 +16,7 @@ def run(*args):
     subprocess.run(list(args),cwd=ROOT,check=True)
 
 def backup():
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     directory = ROOT/'backups'/stamp
     directory.mkdir(mode=0o700)
     run(*COMPOSE,'stop','web')

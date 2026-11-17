@@ -65,7 +65,7 @@ for ext in ['.xlsx','.xls','.pdf','.docx','.doc','.dwg']:
                 image=get(reverse('workbench:document_image',args=[occurrence.pk])+'?token='+html.unescape(token[1]))
                 png=b''.join(image.streaming_content) if image.streaming else image.content
                 if image.status_code!=200 or not png.startswith(b'\x89PNG'):raise ValueError('preview image failed')
-            check('original '+ext,True,occurrence=str(occurrence.pk),download_bytes=len(data),preview=ext!='.dwg')
+            check('original '+ext,True,occurrence=str(occurrence.pk),download_bytes=len(data),sha256=occurrence.asset.sha256,preview=ext!='.dwg')
             samples[ext]=str(occurrence.pk)
             found=True
             break
@@ -103,7 +103,7 @@ try:
 except Exception as exc:check('existing fulltext index',False,error=str(exc)[:250])
 
 if '--write' in sys.argv:
-    assert Path('/data/ACCEPTANCE_COPY').is_file(),'Write acceptance only on disposable restore'
+    assert Path('/data/database/ACCEPTANCE_COPY').is_file(),'Write acceptance only on disposable restore'
     from backend.quotation.models import QuoteDraft
     r=client.post('/quotations/',{'name':'NAS验收-隔离合成报价','building':'测试','floor':'1','notes':'隔离恢复副本，仅测试，不作真实审批'},secure=True)
     quote=QuoteDraft.objects.filter(owner=admin,name='NAS验收-隔离合成报价').latest('created_at')
@@ -130,6 +130,12 @@ if '--write' in sys.argv:
     check('preview-only role can preview',r.status_code==200,status=r.status_code)
     r=get(reverse('workbench:document_download',args=[occurrence.pk]),restricted)
     check('preview grant does not grant download',r.status_code==403,status=r.status_code)
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from backend.core.document_models import DocumentUpload
+    book=openpyxl.Workbook();book.active.append(['NAS隔离上传验收','仅测试']);content=io.BytesIO();book.save(content);book.close()
+    r=client.post('/data/document-uploads/',{'file':SimpleUploadedFile('nas-acceptance.xlsx',content.getvalue()),'folder':'/originals'},secure=True)
+    upload=DocumentUpload.objects.filter(owner=admin,filename='nas-acceptance.xlsx').first()
+    check('isolated upload remains pending',r.status_code==302 and upload is not None and upload.status=='pending' and upload.occurrence_id is None,status=r.status_code)
 
 report['published_price_count']=PricePublication.objects.count()
 report['all_passed']=not report['failures']

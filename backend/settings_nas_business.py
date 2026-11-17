@@ -33,6 +33,8 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 SECURE_SSL_REDIRECT = True
 SECURE_HSTS_SECONDS = 300
+# Private IP/Tailnet deployment: deliberately do not claim all subdomains or request public preload.
+SILENCED_SYSTEM_CHECKS = ['security.W005', 'security.W021']
 SECURE_REDIRECT_EXEMPT = [r'^ops/health/$']
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = ['https://192.168.8.159:8911', 'https://100.108.16.51:8911',

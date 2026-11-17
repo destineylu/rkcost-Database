@@ -34,6 +34,7 @@ def initialize():
         Session.objects.all().delete()
         User.objects.create_superuser('nas-admin', password=password)
     marker.write_text('Independent NAS copy initialized\n')
+    marker.chmod(0o600)
     print('Independent nas-admin created; private credential file only')
 
 def serve():

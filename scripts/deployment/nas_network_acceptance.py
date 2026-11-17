@@ -42,6 +42,14 @@ for origin,context in [('https://192.168.8.159:8911',ssl.create_default_context(
         data=response.read()
         result['pdf_download_bytes']=len(data)
         result['pdf_download_verified_size']=len(data)==sample['download_bytes']
+        result['pdf_download_verified_sha256']=hashlib.sha256(data).hexdigest()==sample['sha256']
+    def concurrent_read(_):
+        started=time.monotonic()
+        with opener.open(origin+'/prices/unified/?q='+urllib.parse.quote('吊顶'),timeout=45) as response:
+            response.read()
+            return {'status':response.status,'seconds':round(time.monotonic()-started,3)}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        result['four_client_price_reads']=list(pool.map(concurrent_read,range(8)))
     results.append(result)
     print(json.dumps(result,ensure_ascii=False),flush=True)
 Path('D:/程序/nas-transfer-20261116/network-acceptance.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')

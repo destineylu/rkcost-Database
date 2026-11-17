@@ -10,8 +10,13 @@ services:
     # Only the dedicated reverse proxy may reach WSGI; never publish this port.
     environment:
       DJANGO_SETTINGS_MODULE: backend.settings_nas_business
+    env_file:
+      - path: ./config/ai.env
+        required: false
     volumes:
-      - ./data:/data
+      - ./data/NAS_BUSINESS_COPY:/data/NAS_BUSINESS_COPY:ro
+      - ./data/database:/data/database
+      - ./data/runtime:/data/runtime
       - ./originals:/originals:ro
       - ./config:/config:ro
       - ./logs:/logs
