@@ -25,7 +25,7 @@ manifest=json.loads(read('cat '+ROOT+'/office-path-prep-20261117/samples/manifes
 # The fixed relay is copied to the new stage and changed only to candidate port.
 relay=subprocess.Popen(['ssh','-o','BatchMode=yes',NAS,'docker','exec','-i','rongke-parity-web-20261117','python','/data/runtime/parity-evidence/http-bridge.py'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding='utf-8',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
 RESUME='--resume' in sys.argv or '--roles-only' in sys.argv
-checks=json.loads((OUT/'browser-results.json').read_text())['checks'] if RESUME else []
+checks=json.loads((OUT/'browser-results.json').read_text(encoding='utf-8'))['checks'] if RESUME else []
 def check(name,ok,**details):
     checks.append({'name':name,'passed':bool(ok),**details})
     print(json.dumps(checks[-1],ensure_ascii=False),flush=True)
@@ -179,4 +179,4 @@ try:
         browser.close()
 finally:
     relay.terminate()
-    (OUT/'browser-results.json').write_text(json.dumps({'isolated_stack_only':True,'public_authentication_verified':False,'checks':checks},ensure_ascii=False,indent=2))
+    (OUT/'browser-results.json').write_text(json.dumps({'isolated_stack_only':True,'public_authentication_verified':False,'checks':checks},ensure_ascii=False,indent=2),encoding='utf-8')
