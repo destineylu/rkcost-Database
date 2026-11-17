@@ -1,5 +1,7 @@
 # Office 排版预览修复：隔离验收与待授权上线
 
+> 历史 Office-only 候选未上线，现已按用户要求由 [Office与跨平台路径合并候选](office-path-combined-acceptance-2026-11-17.md) 取代。旧NAS包已标记 superseded，旧部署入口拒绝上线；请仅审阅并授权新的合并版本。
+
 日期：2026-11-17（America/Los_Angeles）。独立分支 `codex/office-preview-fidelity`。**开发、构建、隔离验收及回滚演练已完成，尚未替换在线业务容器。**
 
 ## 修复结果

@@ -10,6 +10,7 @@ import hashlib
 import os
 from collections import Counter
 from pathlib import Path
+from . import document_display as display
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -93,7 +94,7 @@ def describe(row):
 
 def export_rows(rows):
     from .unified_price_views import workbook_bytes
-    data = workbook_bytes(([r['display_path'], r.get('sha256', ''), r['suffix'], r['basis_label'],
+    data = workbook_bytes(([display.location(r['display_path']), r.get('sha256', ''), r['suffix'], r['basis_label'],
                             r.get('registration_basis') != 'unregistered', r.get('technical_status', ''),
                             r.get('native_complete_rows', 0), r.get('partial_rows', 0), r.get('legacy_excel_rows', 0), r.get('pdf_rows', 0),
                             '登记及提取状态不代表业务批准', r['pending_label'], r.get('classification_reason', ''), r.get('extraction_error', '')]
@@ -226,7 +227,7 @@ def folder_results(directories, terms, rows):
     for key, path in matches:
         registered_count = counts[key]
         results.append({
-            "key": key, "name": path.name, "path": str(path),
+            "key": key, "name": display.filename(path), "path": str(path), "display_path":display.location(path),
             "registered_count": registered_count,
             "depth": len(path.parts),
         })
@@ -293,8 +294,9 @@ def index(request):
         rows.sort(key=lambda r: (score(r, terms), r["display_path"].casefold()))
     for row in rows:
         row["file_category"] = category(row["suffix"])
-        row["file_name"] = Path(row["display_path"]).name
-        row["source_dir"] = str(Path(row["display_path"]).parent)
+        row["file_name"] = display.filename(row["display_path"])
+        row["source_dir"] = display.folder(row["display_path"])
+        row["display_location"] = display.location(row["display_path"])
         describe(row)
     if request.GET.get("export") == "xlsx":
         # Only what this account can already see, with the filters applied.
@@ -315,6 +317,7 @@ def index(request):
         "folder_previous_url": folder_page_url(folder_page.previous_page_number()) if folder_page.has_previous() else None,
         "folder_next_url": folder_page_url(folder_page.next_page_number()) if folder_page.has_next() else None,
         "selected_folder": selected_folder,
+        "selected_folder_label":display.location(selected_folder) if selected_folder is not None else '',
         "can_open_folders": request.user.is_superuser,
         "content": content,
     })
@@ -339,7 +342,7 @@ def content_hits(user, rows, q, kind):
     hits, info = passages.search(q, allowed, suffixes=suffixes, limit=12)
     for hit in hits:
         row = by_sha[hit["sha"]]
-        hit.update(file_key=row["file_key"], file_name=Path(hit["path"]).name, folder=str(Path(hit["path"]).parent))
+        hit.update(file_key=row["file_key"], file_name=display.filename(hit["path"]), folder=display.folder(hit["path"]))
     from . import document_access
     if document_access.enabled():
         document_access.audit(user, "text_search", q=q, passages=len(hits))

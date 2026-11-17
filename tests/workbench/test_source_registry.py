@@ -206,9 +206,12 @@ class SourceRegistryTests(TestCase):
             path=old, sha256='f' * 64, suffix='.pdf', registry_present=True,
             technical_status='CONTRACT_SOURCE_IDENTITY_PENDING')]), encoding='utf8')
         response = self.client.get('/contract-search/?kind=pdf')
-        self.assertContains(response, str(SOURCE_HOME))
+        self.assertContains(response, 'source-contract.pdf')
+        self.assertNotContains(response, str(SOURCE_HOME))
         self.assertNotContains(response, old)
         workbook = load_workbook(io.BytesIO(
             self.client.get('/contract-search/?kind=pdf&export=xlsx').content))
-        self.assertIn(str(SOURCE_HOME), workbook.active['A2'].value)
+        self.assertEqual(workbook.active['A2'].value, 'source-contract.pdf')
+        self.assertNotIn(str(SOURCE_HOME), workbook.active['A2'].value)
         self.assertNotIn(old, workbook.active['A2'].value)
+        self.assertEqual(json.loads((folder/'main-coverage.json').read_text(encoding='utf8'))[0]['path'],old)

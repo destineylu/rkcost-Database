@@ -24,8 +24,9 @@ def check(name,passed,**details):
 
 spec=importlib.util.spec_from_file_location('old_render',str(ROOT/'old_document_render.py'))
 old=importlib.util.module_from_spec(spec);spec.loader.exec_module(old)
-for name in ['real-0.xlsx','real-5.docx']:
+for name in ['real-0.xlsx','real-5.docx','b-standard.doc']:
     p=SAMPLES/name
+    if not p.exists():continue
     try:
         stream,total=old.render_image(p,1,'ISOLATED BEFORE')
         (EVIDENCE/(name+'-before.png')).write_bytes(stream.read())
@@ -45,6 +46,10 @@ for p in files:
             selected.update(s['first_page'] for s in meta['sheets'][::6])
         elif p.name=='synthetic-layout.xlsx':
             selected.update(s['first_page'] for s in meta['sheets'])
+        elif p.name=='b-standard.doc':
+            selected.update(range(1,meta['pages']+1))
+        elif p.name=='real-5.docx':
+            selected.add(meta['pages'])
         for page in sorted(selected):
             stream,total=render_image(p,page,'ISOLATED PREVIEW · user-A')
             (EVIDENCE/(p.name+'-after-'+str(page)+'.png')).write_bytes(stream.read())

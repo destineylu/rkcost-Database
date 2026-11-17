@@ -22,6 +22,7 @@ from backend.core.document_models import DocumentAccessRule, DocumentUpload, ACT
 from . import document_access as access
 from .document_render import document_text, render_image
 from .office_preview import OfficePending
+from . import document_display as display
 
 def source(occurrence):
     """Resolve only the server's registered source; every read checks its content hash."""
@@ -49,7 +50,8 @@ def library(request):
         qs = qs.filter(original_path__icontains=query)
     page = Paginator(qs, 40).get_page(request.GET.get('page'))
     for item in page:
-        item.display_name = Path(item.original_path).name
+        item.display_name = display.filename(item.original_path)
+        item.display_folder = display.folder(item.original_path)
         item.can_preview = policy.allows('preview', item)
         item.can_download = policy.allows('download', item)
         item.project_name = item.cluster.name if item.cluster_id else '未关联项目'
@@ -76,11 +78,11 @@ def content_hits(user, policy, query):
     for hit in hits:
         occurrence = by_sha[hit['sha']][hit['path']]
         hit['occurrence'] = occurrence
-        hit['file_name'] = Path(occurrence.original_path).name
-        hit['folder'] = str(Path(occurrence.original_path).parent)
+        hit['file_name'] = display.filename(occurrence.original_path)
+        hit['folder'] = display.folder(occurrence.original_path)
         hit['can_preview'] = policy.allows('preview', occurrence)
         # PDF passages carry their page; other formats open at the first page.
-        is_pdf = Path(occurrence.original_path).suffix.lower() == '.pdf'
+        is_pdf = Path(display.filename(occurrence.original_path)).suffix.lower() == '.pdf'
         hit['preview_page'] = hit['start'] if is_pdf and 1 <= hit['start'] <= 200 else 1
     access.audit(user, 'text_search', q=query, passages=len(hits))
     return {'hits': hits, 'matched': info['matched_passages']}
@@ -101,7 +103,7 @@ def preview(request, occurrence_id):
         preview_details = presentation(path,page)
     except OfficePending:
         response=render(request,'workbench/documents/preview_pending.html',{
-            'filename':Path(occurrence.original_path).name,'page_number':page},status=202)
+            'filename':display.filename(occurrence.original_path),'page_number':page},status=202)
         response['Refresh']='5'
         response['Retry-After']='5'
         return response
@@ -110,7 +112,7 @@ def preview(request, occurrence_id):
     can_copy = access.allowed(request.user, 'copy', occurrence)
     access.audit(request.user, 'preview', occurrence, page=page, confidential=not can_copy)
     return render(request, 'workbench/documents/preview.html', {'occurrence':occurrence,
-        'filename':Path(occurrence.original_path).name, 'token':token, 'page_number':page, 'total':total,
+        'filename':display.filename(occurrence.original_path), 'token':token, 'page_number':page, 'total':total,
         'previous':page-1 if page>1 else None, 'next':page+1 if page<total else None,
         'can_copy':can_copy, 'can_download':access.allowed(request.user,'download',occurrence), **preview_details})
 
@@ -142,7 +144,7 @@ def text(request, occurrence_id):
     except (ValidationError, OSError, ValueError):
         raise Http404('此格式没有可复制文字')
     access.audit(request.user, 'copy', occurrence)
-    return render(request, 'workbench/documents/text.html', {'filename':Path(occurrence.original_path).name, 'text':content})
+    return render(request, 'workbench/documents/text.html', {'filename':display.filename(occurrence.original_path), 'text':content})
 
 @login_required
 @require_GET
@@ -150,7 +152,7 @@ def download(request, occurrence_id):
     occurrence = fetch(request.user, occurrence_id, 'download')
     path = source(occurrence)
     access.audit(request.user, 'download', occurrence)
-    return FileResponse(path.open('rb'), as_attachment=True, filename=Path(occurrence.original_path).name, content_type='application/octet-stream')
+    return FileResponse(path.open('rb'), as_attachment=True, filename=display.filename(occurrence.original_path), content_type='application/octet-stream')
 
 def is_technical_account(user):
     """Keep historical service, simulation and permission-fixture accounts out of HR pickers.
@@ -274,7 +276,7 @@ def manage(request):
     effective_user=get_user_model().objects.filter(pk=request.GET.get('user')).first() if request.GET.get('user','').isdigit() else None
     policy=access.Policy(effective_user) if effective_user else None
     for occurrence in page:
-        occurrence.display_name=Path(occurrence.original_path).name
+        occurrence.display_name=display.filename(occurrence.original_path)
         occurrence.effective=[access.LABELS[a] for a in ACTIONS if policy.allows(a,occurrence)] if policy else []
     rules=DocumentAccessRule.objects.select_related('user','group','cluster','occurrence').filter(revoked_at__isnull=True).order_by('-created_at')
     if effective_user:

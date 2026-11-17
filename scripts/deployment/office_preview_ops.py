@@ -13,7 +13,7 @@ import time
 
 ROOT=Path('/volume1/docker/rongke-workbench')
 SOURCE=Path(__file__).resolve().parents[2]
-RECEIPT=ROOT/'office-preview-prep-20261117/deployment-receipt.json'
+RECEIPT=ROOT/'office-path-prep-20261117/deployment-receipt.json'
 BASE=['docker','compose','-f',str(ROOT/'compose.nas-business.yml'),'-f',str(ROOT/'compose.nas-cloudflare.yml')]
 OFFICE=BASE+['-f',str(ROOT/'compose.nas-office.yml')]
 
@@ -25,7 +25,7 @@ def digest(path):
 
 def prepare():
     stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    backup=ROOT/'office-preview-prep-20261117'/('rollback-'+stamp)
+    backup=ROOT/'office-path-prep-20261117'/('rollback-'+stamp)
     backup.mkdir(mode=0o700)
     files=['compose.nas-business.yml','compose.nas-cloudflare.yml','app/scripts/deployment/nas_ops.py']
     for name in files:
@@ -48,6 +48,8 @@ def rollback():
     print('Old web image restored; Office worker stopped; no database or originals restored/deleted')
 
 def deploy(authorized):
+    if (SOURCE/'SUPERSEDED_BY_OFFICE_PATH').exists():
+        raise SystemExit('This Office-only candidate is superseded; use the reviewed combined Office/path release')
     if not authorized:raise SystemExit('Live deployment requires explicit user approval and --authorized')
     receipt=json.loads(RECEIPT.read_text())
     assert image('rongke-business-web-1')==receipt['old_web_image'],'Live image changed; prepare a fresh snapshot'

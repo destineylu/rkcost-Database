@@ -35,7 +35,7 @@
   </form>
   {% if selected_folder %}
   <div class="result-head">
-    <span><strong>当前目录：</strong><span class="wrap-any">{{ selected_folder }}</span></span>
+    <span><strong>当前目录：</strong><span class="wrap-any">{{ selected_folder_label }}</span></span>
     <a class="button secondary compact" href="{% url 'workbench:contract_search' %}">返回全部资料</a>
   </div>
   {% endif %}
@@ -51,7 +51,7 @@
       <div class="contract-folder-entry">
         <div class="contract-folder-info">
           <strong class="wrap-any">📁 {{ folder.name }}</strong>
-          <small class="wrap-any" title="{{ folder.path }}">{{ folder.path }}</small>
+          <small class="wrap-any">{{ folder.display_path }}</small>
           <small class="muted">目录下可检索 {{ folder.registered_count }} 份原件{% if not can_open_folders %} · 按当前账号授权查看{% endif %}</small>
         </div>
         <div class="actions">
@@ -94,7 +94,7 @@
         <div class="contract-folder-info">
           <strong class="wrap-any">{{ hit.file_name }} · {{ hit.loc }}</strong>
           <p class="small">{{ hit.snippet }}</p>
-          <small class="wrap-any muted" title="{{ hit.path }}">{{ hit.folder }}</small>
+          <small class="wrap-any muted">{{ hit.folder }}</small>
           {% if hit.name_only %}<small class="muted">按文件名或文件夹名命中，正文未出现检索词</small>{% endif %}
           {% if hit.same_text_count %}<small class="muted">另有 {{ hit.same_text_count }} 份文件含相同条款</small>{% endif %}
         </div>
@@ -129,7 +129,7 @@
             <details class="source-more"><summary>查看文件指纹与来源信息</summary>
               {% if row.sha256 %}<small>SHA256：<span class="mono">{{ row.sha256 }}</span></small>{% else %}<small>文件未入台账，打开时计算指纹并核验原件</small>{% endif %}
               <small>来源：{{ row.basis_label }}</small>
-              <small>路径：<span class="wrap-any">{{ row.display_path }}</span></small>
+              <small>资料位置：<span class="wrap-any">{{ row.display_location }}</span></small>
             </details>
           </td>
           <td><span class="status muted">{{ row.suffix|upper }}</span></td>

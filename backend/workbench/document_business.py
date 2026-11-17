@@ -7,6 +7,7 @@ from django.shortcuts import render
 from backend.core.models import ContractVersion,DocumentLinkRevision,PricePublication,SourceOccurrence,NativeExcelSource
 from backend.suppliers.models import SupplierContract,SupplierQuoteSource
 from . import document_access as access
+from .document_display import filename
 
 def contract_sources(contract):
     ids=set()
@@ -91,7 +92,7 @@ def supplier_read(request,supplier_id=None,contract_id=None):
         row['version']=version_by_ledger.get(ledger.pk)
         row['files']=contract_sources(row['version']) if contract_id else []
         for source in row['files']:
-            source.display_name=Path(source.original_path).name
+            source.display_name=filename(source.original_path)
         entries.append(row)
     return render(request,'workbench/documents/suppliers.html',{'rows':entries,'metrics':dashboard_stats(rows),'q':query,'nav':'supplier_dashboard'})
 
