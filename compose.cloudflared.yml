@@ -1,7 +1,7 @@
 name: rongke-cloudflared
 services:
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.11.0
     container_name: cost-cloudflared
     restart: unless-stopped
     user: '1000:10'

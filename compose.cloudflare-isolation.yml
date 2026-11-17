@@ -1,0 +1,41 @@
+name: rongke-cf-isolation
+services:
+  stage-web:
+    image: rongke-business:cloudflare-prep-20261117
+    user: '1000:10'
+    command: ['python', 'scripts/deployment/cloudflare_isolation.py', 'serve']
+    environment:
+      DJANGO_SETTINGS_MODULE: backend.settings_nas_business
+    volumes:
+      - ./data/NAS_BUSINESS_COPY:/data/NAS_BUSINESS_COPY:ro
+      - ./data/database:/data/database
+      - ./data/runtime:/data/runtime
+      - ./config:/config:ro
+      - ./logs:/logs
+      - /volume1/docker/rongke-workbench/originals:/originals:ro
+      - ./:/acceptance:ro
+      - /volume1/docker/rongke-workbench/cloudflared/candidate/scripts/deployment/cloudflare_isolation.py:/app/scripts/deployment/cloudflare_isolation.py:ro
+    networks: [default, business]
+    read_only: true
+    tmpfs: ['/tmp:rw,nosuid,noexec,size=256m,uid=1000,gid=10']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 3g
+  stage-proxy:
+    image: caddy:2-alpine
+    user: '1000:10'
+    ports: ['127.0.0.1:18912:8912']
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy-data:/data
+      - ./proxy-config:/config
+      - ./logs:/logs
+    read_only: true
+    tmpfs: ['/tmp:rw,nosuid,noexec,size=32m,uid=1000,gid=10']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+networks:
+  business:
+    external: true
+    name: rongke-business_default

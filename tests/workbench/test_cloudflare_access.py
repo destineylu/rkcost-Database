@@ -48,7 +48,7 @@ class CloudflareAccessTests(SimpleTestCase):
     def test_non_app_token_is_denied(self):self.assertFalse(access.verify(self.request(self.token({'type':'org'}))))
     def test_unsigned_and_hmac_tokens_are_denied(self):
         import jwt
-        for t in [jwt.encode({'email':'allowed@example.com'},key='',algorithm='none'),jwt.encode({'email':'allowed@example.com'},key='synthetic-only-secret',algorithm='HS256')]:
+        for t in [jwt.encode({'email':'allowed@example.com'},key='',algorithm='none'),jwt.encode({'email':'allowed@example.com'},key='synthetic-only-secret-with-at-least-32-bytes',algorithm='HS256')]:
             self.assertFalse(access.verify(self.request(t)))
     def test_missing_claims_are_denied(self):
         import jwt
