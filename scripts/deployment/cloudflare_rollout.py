@@ -61,6 +61,11 @@ def install():
     for name in ['nas_ops.py','cloudflare_ops.py','cloudflare_rollout.py']:
         source=candidate/'scripts/deployment'/name
         if source.exists():shutil.copy2(source,ROOT/'app/scripts/deployment'/name)
+    # Preserve the same tested source for later maintenance builds, rather than an overlay pointing at stale source.
+    for relative in ['Dockerfile.nas-cloudflare','Dockerfile.nas-business','requirements-nas-cloudflare.txt','.dockerignore',
+                     'backend/settings_nas_business.py','backend/workbench/nas_middleware.py','backend/workbench/cloudflare_access.py',
+                     'scripts/deployment/Caddyfile.nas-business']:
+        shutil.copy2(candidate/relative,ROOT/'app'/relative)
     print('Origin compatibility installed, public gate disabled; rollback receipt:',previous)
 
 def rollback():
@@ -84,4 +89,13 @@ def rollback():
 
 if __name__=='__main__':
     import sys
-    {'install':install,'rollback':rollback}[sys.argv[1]]()
+    if sys.argv[1]=='install':
+        pointer=PREP/'last-origin-rollback.txt'
+        before=pointer.read_text() if pointer.exists() else None
+        try:install()
+        except Exception:
+            if pointer.exists() and pointer.read_text()!=before:
+                rollback()
+            raise
+    else:
+        {'rollback':rollback}[sys.argv[1]]()

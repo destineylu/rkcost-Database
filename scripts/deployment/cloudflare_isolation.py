@@ -111,14 +111,15 @@ def test():
     valid=token()
     cookies={}
     checks=[]
-    def request(path,method='GET',data=None,jwt_value=valid,origin=None,host=PUBLIC_HOST):
+    def request(path,method='GET',data=None,jwt_value=valid,origin=None,host=PUBLIC_HOST,content_type=None):
         headers={'Host':host,'Cf-Connecting-IP':'203.0.113.9'}
         if jwt_value is not None:headers['Cf-Access-Jwt-Assertion']=jwt_value
         if cookies:headers['Cookie']='; '.join(k+'='+v for k,v in cookies.items())
         if origin:headers['Origin']=origin;headers['Referer']=origin+'/login/'
-        if data is not None:
+        if data is not None and not isinstance(data,bytes):
             from urllib.parse import urlencode
             data=urlencode(data).encode();headers['Content-Type']='application/x-www-form-urlencoded'
+        if content_type:headers['Content-Type']=content_type
         c=http.client.HTTPConnection('stage-proxy',8912,timeout=40)
         c.request(method,path,body=data,headers=headers)
         r=c.getresponse();body=r.read();all_headers=r.getheaders()
@@ -141,6 +142,8 @@ def test():
     check('public-origin Django login',status==302 and 'rongke_nas_session' in cookies,status=status)
     session_headers=[v for k,v in headers if k.lower()=='set-cookie' and v.startswith('rongke_nas_session=')]
     check('session cookie remains Secure HttpOnly',bool(session_headers) and all('Secure' in x and 'HttpOnly' in x for x in session_headers))
+    status,_,_=request('/',jwt_value=None);check('Django session cannot bypass missing Access',status==403,status=status)
+    status,_,_=request('/',jwt_value=token('outsider@example.com'));check('Django session cannot bypass unauthorized Access email',status==403,status=status)
     for path in ['/','/assistant/','/quotations/','/framework/','/suppliers/','/contract-search/?q=RK-F-GC-2026-086','/system/settings/','/analytics/']:
         status,_,_=request(path);check('public-host route '+path,status==200,status=status)
     status,_,_=request('/quotations/','POST',{'name':'must not be saved','csrfmiddlewaretoken':cookies['rongke_nas_csrf']},origin='https://attacker.invalid')
@@ -150,10 +153,29 @@ def test():
         if item['name'].startswith('original ') and item['passed']:
             path='/file-library/'+item['occurrence']
             if item['preview']:
-                status,_,_=request(path+'/preview/');check('public-host preview '+item['name'],status==200,status=status)
+                status,page,_=request(path+'/preview/');check('public-host preview '+item['name'],status==200,status=status)
+                image_token=re.search(rb'token=([^"&]+)',page)[1].decode()
+                status,png,_=request(path+'/image/?token='+image_token)
+                check('public-host watermark image '+item['name'],status==200 and png.startswith(b'\x89PNG'),status=status)
             status,data,_=request(path+'/download/')
             check('public-host download hash '+item['name'],status==200 and hashlib.sha256(data).hexdigest()==item['sha256'],status=status)
     # Create and export a synthetic quotation through the new public Host.
+    import openpyxl
+    book=openpyxl.Workbook();book.active.append(['Synthetic CF origin upload',str(time.time_ns())]);buffer=io.BytesIO();book.save(buffer);book.close()
+    boundary='cf-isolation-'+secrets.token_hex(12)
+    filename='cf-isolation-'+str(time.time_ns())+'.xlsx'
+    parts=[]
+    for name,value in [('folder','/originals'),('csrfmiddlewaretoken',cookies['rongke_nas_csrf'])]:
+        parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+value+'\r\n').encode())
+    parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="file"; filename="'+filename+'"\r\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n').encode()+buffer.getvalue()+b'\r\n')
+    parts.append(('--'+boundary+'--\r\n').encode())
+    status,_,_=request('/data/document-uploads/','POST',b''.join(parts),origin='https://'+PUBLIC_HOST,content_type='multipart/form-data; boundary='+boundary)
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE','backend.settings_nas_business')
+    import django
+    django.setup()
+    from backend.core.document_models import DocumentUpload
+    upload=DocumentUpload.objects.filter(filename=filename).first()
+    check('public-host upload remains pending',status==302 and upload is not None and upload.status=='pending' and upload.occurrence_id is None,status=status)
     status,_,headers=request('/quotations/','POST',{'name':'CF隔离验收报价','notes':'合成测试，不作业务审批','csrfmiddlewaretoken':cookies['rongke_nas_csrf']},origin='https://'+PUBLIC_HOST)
     location=next((v for k,v in headers if k.lower()=='location'),'')
     check('public-host isolated quotation create',status==302 and '/quotations/' in location,status=status)
