@@ -40,6 +40,9 @@ services:
       retries: 3
   proxy:
     image: caddy:2-alpine
+    depends_on:
+      web:
+        condition: service_healthy
     restart: unless-stopped
     user: '1000:10'
     ports:
@@ -55,6 +58,12 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     mem_limit: 256m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', '--header=Host: nanjia-nas.tail449d27.ts.net:8443', 'http://127.0.0.1:8912/ops/health/']
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
     logging:
       driver: json-file
       options: {max-size: '10m', max-file: '3'}

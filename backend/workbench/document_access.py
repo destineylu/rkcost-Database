@@ -40,7 +40,9 @@ def require_admin(user):
 def canonical_path(path):
     from backend.ingestion.source_paths import local_original, PROJECT_ROOT
     value = local_original(str(path), consolidated=False)
-    if not value.is_absolute():
+    # Rules are persisted in ntpath's canonical spelling. On Linux a rooted
+    # backslash path is still an absolute canonical identity, not /app/<path>.
+    if not value.is_absolute() and not ntpath.isabs(str(value)):
         value = PROJECT_ROOT / value
     return ntpath.normcase(ntpath.normpath(str(value))).rstrip('\\/')
 

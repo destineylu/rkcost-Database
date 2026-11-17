@@ -8,6 +8,13 @@ from backend.ingestion.source_paths import local_original, _nas_paths
 from backend.workbench.nas_middleware import NasBusinessHeaders
 
 class NasBusinessSafetyTests(SimpleTestCase):
+    def test_permission_canonical_path_is_idempotent_across_separator_styles(self):
+        from backend.workbench.document_access import canonical_path
+        for spelling in ['/originals/Project A/contract.pdf', r'\originals\project a\contract.pdf',
+                         r'D:\external\contract.pdf']:
+            once = canonical_path(spelling)
+            self.assertEqual(canonical_path(once), once)
+
     def test_windows_identity_maps_without_rewriting_record(self):
         with tempfile.TemporaryDirectory() as d:
             mapping = Path(d)/'paths.json'
