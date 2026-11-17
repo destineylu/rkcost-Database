@@ -39,7 +39,6 @@ services:
     user: '1000:10'
     ports:
       - '192.168.8.159:8911:8911'
-      - '100.108.16.51:8911:8911'
       - '127.0.0.1:8912:8912'
     volumes:
       - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -69,6 +68,12 @@ services:
     pids_limit: 128
     mem_limit: 1g
     cpus: 3
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://127.0.0.1:8081/health']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     logging:
       driver: json-file
       options: {max-size: '10m', max-file: '3'}

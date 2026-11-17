@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import sqlite3
 import subprocess
 import tarfile
@@ -50,7 +51,21 @@ def restore(directory, target):
         assert actual==expected,name
     target.mkdir(parents=True,mode=0o700)
     with tarfile.open(directory/'state.tar') as tar:
-        tar.extractall(target,filter='data')
+        # NAS ships Python 3.11.2, before tarfile's extraction filters.
+        # Never materialize archive links/devices or trust archive ownership.
+        for member in tar:
+            destination=(target/member.name).resolve()
+            if not destination.is_relative_to(target) or member.issym():
+                raise ValueError('Unsafe archive path or symbolic link')
+            if member.isdir():
+                destination.mkdir(parents=True,exist_ok=True,mode=0o700)
+            elif member.isfile() or member.islnk():
+                destination.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+                with tar.extractfile(member) as src,destination.open('xb') as dst:
+                    shutil.copyfileobj(src,dst)
+                destination.chmod(0o600)
+            else:
+                raise ValueError('Unsupported archive entry')
     (target/'data/database').mkdir(parents=True)
     with sqlite3.connect((directory/'registry.sqlite3').as_uri()+'?mode=ro',uri=True) as src, sqlite3.connect(target/'data/database/registry.sqlite3') as dst:
         src.backup(dst)
