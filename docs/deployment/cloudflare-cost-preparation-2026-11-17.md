@@ -1,5 +1,7 @@
 # cost.ban-butterfly.top：Cloudflare 接入准备与待授权清单
 
+> 本文件保留开放前的历史状态。用户随后已批准“开始外网验收”；公网当前状态与验收结果以 [公网验收报告](cloudflare-cost-public-acceptance-2026-11-17.md) 为准。
+
 日期：2026-11-17（America/Los_Angeles）。**非公网准备、Tunnel 实际连接及故障自动恢复已通过；尚未发布 DNS/Tunnel 路由。用户已明确确认轮换并安全写入新 Token，Cloudflare 控制台显示 Healthy、1 个连接器、无路由。公网开放与外网验收仍等待单独明确授权。**
 
 ## 实际准备状态
