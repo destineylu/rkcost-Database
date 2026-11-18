@@ -147,7 +147,7 @@ class RegistryTests(TestCase):
             junction.rmdir()  # Removes junction itself, not target contents.
 
     def test_long_nonascii_original_path_preserved(self):
-        name = '/'.join(['资料 路径' + str(n) for n in range(28)]) + '/合同.pdf'
+        name = '/'.join(['资料 路径' + str(n) for n in range(36)]) + '/合同.pdf'
         record = self.record(name)
         self.assertGreater(len(str(self.source / name)), 260)
         batch = self.run_batch([record])

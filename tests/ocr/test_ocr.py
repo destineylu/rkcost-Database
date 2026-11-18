@@ -4,6 +4,8 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import os
+from types import SimpleNamespace
 import tempfile
 from unittest.mock import patch
 from PIL import Image
@@ -105,14 +107,14 @@ class OCRGeometryTests(SimpleTestCase):
 
     def test_provider_timeout_is_quarantined_and_request_removed(self):
         provider=WindowsOCR(self.store)
-        with patch('backend.ingestion.ocr_adapter.os.name','nt'),patch('backend.ingestion.ocr_adapter.subprocess.run',side_effect=subprocess.TimeoutExpired('fixture',1)):
+        with patch('backend.ingestion.ocr_adapter.os',SimpleNamespace(name='nt',environ=os.environ)),patch('backend.ingestion.ocr_adapter.subprocess.run',side_effect=subprocess.TimeoutExpired('fixture',1)):
             with self.assertRaises(IngestionError) as e:provider._run({'jobs':[]})
         self.assertEqual(e.exception.code,'local_ocr_timeout')
         self.assertEqual(list((self.store.root/'requests').glob('*.json')),[])
 
     def test_provider_process_error_returns_no_paths(self):
         provider=WindowsOCR(self.store)
-        with patch('backend.ingestion.ocr_adapter.os.name','nt'),patch('backend.ingestion.ocr_adapter.subprocess.run',return_value=subprocess.CompletedProcess('fixture',1,b'',b'private path')):
+        with patch('backend.ingestion.ocr_adapter.os',SimpleNamespace(name='nt',environ=os.environ)),patch('backend.ingestion.ocr_adapter.subprocess.run',return_value=subprocess.CompletedProcess('fixture',1,b'',b'private path')):
             with self.assertRaises(IngestionError) as e:provider.capability()
         self.assertEqual(str(e.exception),'local_ocr_process_failed')
 
