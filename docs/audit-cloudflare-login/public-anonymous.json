@@ -1,0 +1,17 @@
+{
+  "authorized_user_signed_in": false,
+  "hops": [
+    {
+      "host": "cost.ban-butterfly.top",
+      "status": 302,
+      "app_csrf_cookie_in_response": false
+    },
+    {
+      "host": "nexus-vscode.cloudflareaccess.com",
+      "status": 200,
+      "app_csrf_cookie_in_response": false
+    }
+  ],
+  "app_csrf_cookie_in_jar": false,
+  "production_origin_legacy_email_count": 3
+}

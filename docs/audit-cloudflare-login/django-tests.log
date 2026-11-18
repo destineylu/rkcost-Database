@@ -1,0 +1,14 @@
+Creating test database for alias 'default'...
+
+.Forbidden (Origin checking failed - https://foreign.invalid does not match any trusted origins.): /login/
+Forbidden (CSRF cookie not set.): /login/
+.Forbidden (CSRF token from POST incorrect.): /login/
+.......................
+----------------------------------------------------------------------
+Ran 25 tests in 5.488s
+
+OK
+Destroying test database for alias 'default'...
+
+Found 25 test(s).
+System check identified no issues (0 silenced).
