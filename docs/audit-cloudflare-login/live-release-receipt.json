@@ -1,0 +1,38 @@
+{
+  "utc": "20261118T061056Z",
+  "prior_web": "sha256:86e284932b435681bc907fd1cc215cc9ada53aadbb4e0f374c3ba69a396a4a27",
+  "candidate": "sha256:0ded4b11d638d69935cf9ce4f9595ebd5ef0d38f31160552692ec4dd8f19d5b1",
+  "backup_directory": "/volume1/docker/rongke-workbench/cloudflare-csrf-2858ef7/live-release-20261118T061056Z",
+  "action": "login-only",
+  "other_services": [
+    "cost-cloudflared",
+    "rongke-business-embedding-1",
+    "rongke-business-office-1",
+    "rongke-business-proxy-1"
+  ],
+  "status": "deployed",
+  "origin_mode": "access_application",
+  "http_checks": {
+    "internal_login": {
+      "status": 200,
+      "csrf_cookie": true,
+      "csrf_secure": true,
+      "csrf_host_only": true,
+      "form": true
+    },
+    "public_without_access": {
+      "status": 403,
+      "csrf_cookie": false,
+      "csrf_secure": false,
+      "csrf_host_only": false,
+      "form": false
+    },
+    "public_with_email_header_only": {
+      "status": 403,
+      "csrf_cookie": false,
+      "csrf_secure": false,
+      "csrf_host_only": false,
+      "form": false
+    }
+  }
+}

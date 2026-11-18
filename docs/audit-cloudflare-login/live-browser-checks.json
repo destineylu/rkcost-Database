@@ -1,0 +1,26 @@
+{
+  "public_anonymous_hops": [
+    {
+      "host": "cost.ban-butterfly.top",
+      "status": 302,
+      "cookie_issued": false,
+      "cookie_secure": false,
+      "cookie_host_only": false
+    },
+    {
+      "host": "nexus-vscode.cloudflareaccess.com",
+      "status": 200,
+      "cookie_issued": false,
+      "cookie_secure": false,
+      "cookie_host_only": false
+    }
+  ],
+  "tailnet": {
+    "status": 200,
+    "form_token_present": true,
+    "cookie_issued": true,
+    "cookie_secure": true,
+    "cookie_host_only": true
+  },
+  "real_new_email_authentication_tested": false
+}
