@@ -1,0 +1,110 @@
+{
+  "Cloudflare-Access验收.md": {
+    "sha256": "1d2d135a8f7a6a04a58c1af19a4fcf7ea29f8fcd7bb4795427db1bc75c6efc7e",
+    "bytes": 1349
+  },
+  "evidence/browser-audit.json": {
+    "sha256": "aa93381930af5db0aa02ba39347e8bfd91725afe791d0e911a22db7898c10252",
+    "bytes": 404
+  },
+  "evidence/browser-final-r3/30-quantity-preview.png": {
+    "sha256": "abf1fc9650285e0c3743e7cd7613cd554fbeb0a79b7e2162868bb7c0ee50eb6b",
+    "bytes": 151359
+  },
+  "evidence/browser-final-r3/30-work-reviewed.png": {
+    "sha256": "1a14e4737d5656547d064f513e985380a4061ca497b93751e91b2d70be2c3cb1",
+    "bytes": 129879
+  },
+  "evidence/browser-final-r3/45-admission-reviewed.png": {
+    "sha256": "47db6876ccc82c37d47b4dac9d702bf4480541818181d29798a28bcbce361b6c",
+    "bytes": 335531
+  },
+  "evidence/browser-final-r3/45-formal-chain-required.png": {
+    "sha256": "346c01544ddc60072fc1c99ee6568727644b460836e8979b3af6b56cb25208f5",
+    "bytes": 340656
+  },
+  "evidence/browser-final-r3/65-after-revocation.png": {
+    "sha256": "20592aa6b85a59b598a1b44f0c373f47da295da144e6b30eaa808eb5139840d5",
+    "bytes": 134365
+  },
+  "evidence/browser-final-r3/65-candidate-disposition.png": {
+    "sha256": "d64ca17483273cf704426dbe6dd361402269f524fcc96d2dd7280ffca173bc81",
+    "bytes": 178197
+  },
+  "evidence/browser-final-r3/65-scoped-queue.png": {
+    "sha256": "f6ab069bb1c953736d27a025cd693e64a470709414cebbcca9642303ffd9b5e1",
+    "bytes": 173168
+  },
+  "evidence/browser-final-r3/browser-results.json": {
+    "sha256": "f18e214b013174f4276d94d089d360750b61997be414b0dcf24903121e23fbdf",
+    "bytes": 4105
+  },
+  "evidence/browser-final-r3.log": {
+    "sha256": "d487bdd6864bea26f01e5777e26c90400835605423a093d77478c7fab9419ef8",
+    "bytes": 2803
+  },
+  "evidence/business-prerequisites.json": {
+    "sha256": "fb74dfdf489bfe405658586d270a286b7463e8d175378854b6a97784059aa553",
+    "bytes": 964
+  },
+  "evidence/code-digest.json": {
+    "sha256": "1792bc06cbc005b0efd24931b636f0a9f462fa85b557166db0748f82213dd511",
+    "bytes": 375
+  },
+  "evidence/external-ai.json": {
+    "sha256": "2f61770b34b64a1c75eb51e1f2e3217e51274bcbb8376e83a1392e7d33aecc99",
+    "bytes": 581
+  },
+  "evidence/nas-full-tests.log": {
+    "sha256": "ba8f361ee7c9aa1d996dda5afdffb559d8a029ba01957ae9ba2cb793674eabed",
+    "bytes": 2358
+  },
+  "evidence/nas-parser-ingestion-ocr-initial.log": {
+    "sha256": "ae2b602bc12f6de3390893a6051db6985308027a09fe95639011678df27f010e",
+    "bytes": 4014
+  },
+  "evidence/nas-parser-ingestion-ocr.log": {
+    "sha256": "c41f3812c440f8838f7b2533e9613bdebff6f220c997faea174af9da71927c44",
+    "bytes": 356
+  },
+  "evidence/planned-compose.nas-office.yml": {
+    "sha256": "c93d4e6d9fe0e9e9b121b00e08028475403ecc4077c8f3301c02bbd3bc4df7cd",
+    "bytes": 1328
+  },
+  "evidence/recovery.json": {
+    "sha256": "b6cb935044ce08984fca284946f960af76d77b056979a801bfeec953dd7103b5",
+    "bytes": 667
+  },
+  "evidence/recovery.log": {
+    "sha256": "6b76df39eee6630fbde6621b1e9242bb6476dc015522d0bf51a4001a93c39942",
+    "bytes": 462
+  },
+  "evidence/release-preflight.log": {
+    "sha256": "589e4a759b5ce7b01d73111e82317967452e669c3b4900ff2a3179e295cfdda3",
+    "bytes": 331
+  },
+  "evidence/release-receipt.json": {
+    "sha256": "7f8d41c0a014f5bf746b3e819853512e4d34d32c816761d9ea0d573d9cb5d485",
+    "bytes": 1472
+  },
+  "evidence/windows-targeted.log": {
+    "sha256": "47cb1258dbe9ae663cad48ba2b454a18e03a79cc0f509f8f2ebebd5b5ec51e2c",
+    "bytes": 283
+  },
+  "features.csv": {
+    "sha256": "887fd4ee76ccab66470128c7f2ca2e8b64102d6b1651bd48e698b6f059eb1192",
+    "bytes": 18207
+  },
+  "features.json": {
+    "sha256": "ae96bf1718c13007c494e6ae5593cb61004ab16a6b8e170fbc01f48e606d58ab",
+    "bytes": 31694
+  },
+  "summary.json": {
+    "sha256": "d0dcf030620657f66624426cd3ffee6d8dc0bb740298f25be0d095ad9a49956c",
+    "bytes": 747
+  },
+  "Windows与NAS功能等价验收报告.md": {
+    "sha256": "410cfbfb3c1cea7ee89cde5bdbdd1f2b0fdbbcb7115b0c12b5aa03b550a688b3",
+    "bytes": 5991
+  }
+}

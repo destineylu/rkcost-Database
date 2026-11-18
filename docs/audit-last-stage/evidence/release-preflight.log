@@ -1,0 +1,2 @@
+Prepared consistent backup, pinned image receipt and planned Compose; live services unchanged
+{"preflight": "PASS", "candidate_image": "sha256:bb09eb047522f9d3b043ec3095a8c6a588306583c15170be0e87d4cc1ed16131", "online_replacement_performed": false, "full_functional_parity_accepted": false, "limitations_require_decision": true}

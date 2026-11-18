@@ -1,5 +1,7 @@
 # Windows 与 NAS 功能等价审计报告（候选续验版）
 
+后续验收见[最后阶段报告及74项对照表](../audit-last-stage/Windows与NAS功能等价验收报告.md)。本页保留前一候选记录。
+
 日期：2026-11-17（工作站时区）；NAS记录跨至2026-11-18 UTC。独立分支 `codex/windows-nas-functional-parity`，保留 `f45b79a`、`41d1e60`，未修改Windows主分支。
 
 **此前剩余5项确定性业务回退均已修复。74项清单当前为58 PASS、4 IMPROVED、0 REGRESSION、8 UNVERIFIED、2 PLATFORM_REPLACEMENT、2 INTENTIONALLY_DISABLED。** 12项旧UNVERIFIED中4项转PASS，8项保留有证据的限制。0 REGRESSION仅指已确证回退清单，不代表8项未验证流程已等价通过。

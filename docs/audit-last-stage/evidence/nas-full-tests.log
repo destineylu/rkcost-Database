@@ -1,0 +1,24 @@
+Found 1041 test(s).
+Creating test database for alias 'default'...
+System check identified no issues (0 silenced).
+...........................................Forbidden (CSRF token missing.): /contracts/20ed125a-23a5-40be-a48d-f783ed8d5e56/review/
+.......................................................s.............................................................................................................Forbidden (CSRF cookie not set.): /system/document-permissions/
+.........................Forbidden (CSRF token missing.): /contracts/5febf1a3-9783-4996-802f-d6d45c2812b9/review/
+................................................................Forbidden (CSRF cookie not set.): /prices/unified/upload/
+..........................................................................................................................................s...............................................................................Forbidden (CSRF cookie not set.): /associations/change/
+Forbidden (CSRF cookie not set.): /logout/
+..Forbidden (CSRF cookie not set.): /login/
+Forbidden (CSRF token missing.): /login/
+..........Forbidden (Origin checking failed - null does not match any trusted origins.): /login/
+Forbidden (Origin checking failed - https://untrusted.invalid does not match any trusted origins.): /login/
+...Forbidden (Origin checking failed - https://external.invalid does not match any trusted origins.): /login/
+.........................................repair report save contention attempt=1, retrying
+repair report save contention attempt=2, retrying
+.....................................Forbidden (CSRF cookie not set.): /price-candidates/FIXN-BOQ-r8/edit/
+.............................................................................Forbidden (CSRF cookie not set.): /price-review/657d71c1-f518-4257-8ba9-682c9b3aa077/
+....................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1041 tests in 238.946s
+
+OK (skipped=2)
+Destroying test database for alias 'default'...

@@ -1,0 +1,41 @@
+# Use after compose.nas-business.yml and compose.nas-cloudflare.yml.
+services:
+  web:
+    image: rongke-business:parity-last-20261118-r3
+    build:
+      context: /volume1/docker/rongke-workbench/functional-parity-last-20261118-r3/source
+      dockerfile: Dockerfile.nas-parity
+    environment:
+      OFFICE_PREVIEW_ROOT: /office-jobs
+    volumes:
+      - ./data/office-preview:/office-jobs
+  office:
+    image: rongke-office:20261117-v1
+    build:
+      context: ./office-preview-release/app
+      dockerfile: Dockerfile.office-preview
+    user: '1000:10'
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 128
+    volumes:
+      - ./data/office-preview:/jobs
+    # Converter receives only a verified job copy, never the original library or app secrets.
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=768m,uid=1000,gid=10
+    stop_grace_period: 100s
+    logging:
+      driver: json-file
+      options: {max-size: '5m', max-file: '2'}
+    healthcheck:
+      test: ['CMD','/usr/bin/python3','-c',"from pathlib import Path;import time;assert time.time()-Path('/tmp/office-heartbeat').stat().st_mtime<120"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3

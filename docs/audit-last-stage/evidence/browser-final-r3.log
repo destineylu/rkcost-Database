@@ -1,0 +1,46 @@
+{"name": "UI login parity-last-employee", "passed": true}
+{"name": "30 selected project file only", "passed": true}
+{"name": "30 cross-project upload denied", "passed": true}
+{"name": "30 approved attachment preview submitted", "passed": true}
+{"name": "30 preview reads measured quantity", "passed": true}
+{"name": "30 work draft save", "passed": true, "message": ""}
+{"name": "30 draft reopened", "passed": true}
+{"name": "30 submit for independent review", "passed": true}
+{"name": "UI login simulation-first", "passed": true}
+{"name": "30 independent reviewer submitted", "passed": true}
+{"name": "30 reviewed result reopens", "passed": true}
+{"name": "UI login parity-last-employee", "passed": true}
+{"name": "45 cross-project attachment absent", "passed": true}
+{"name": "45 cross-project draft denied", "passed": true}
+{"name": "45 draft saved", "passed": true}
+{"name": "45 draft reopened", "passed": true}
+{"name": "45 applicant submits document review", "passed": true}
+{"name": "UI login simulation-first", "passed": true}
+{"name": "45 independent correction requested", "passed": true}
+{"name": "UI login parity-last-employee", "passed": true}
+{"name": "45 correction instructions persist", "passed": true}
+{"name": "45 correction resubmitted", "passed": true}
+{"name": "UI login simulation-first", "passed": true}
+{"name": "45 independent document review saved", "passed": true}
+{"name": "UI login parity-last-employee", "passed": true}
+{"name": "45 review and correction reopen", "passed": true}
+{"name": "45 formal submit attempt reached server", "passed": true}
+{"name": "45 formal submission requires real authority chain", "passed": true}
+{"name": "65 standard queue supplier and candidate scope", "passed": true}
+{"name": "65 mixed cross-project preflight rejects all", "passed": true}
+{"name": "65 candidate disposition saved", "passed": true}
+{"name": "65 disposition reopened", "passed": true}
+{"name": "65 scoped price quality reachable", "passed": true}
+{"name": "65 historical queue is scoped", "passed": true}
+{"name": "65 authorized historical detail reopens", "passed": true}
+{"name": "65 direct foreign history denied", "passed": true}
+{"name": "65 historical amount queue reachable", "passed": true}
+{"name": "UI login parity-last-other-project", "passed": true}
+{"name": "30 other project GET denied", "passed": true}
+{"name": "45 other project GET denied", "passed": true}
+{"name": "65 other project GET denied", "passed": true}
+{"name": "UI login parity-last-employee", "passed": true}
+{"name": "30 revoked source request denied", "passed": true}
+{"name": "45 revoked source request denied", "passed": true}
+{"name": "65 revoked source request denied", "passed": true}
+{"name": "65 revoked items disappear", "passed": true}

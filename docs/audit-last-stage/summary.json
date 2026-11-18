@@ -1,0 +1,45 @@
+{
+  "total": 74,
+  "statuses": {
+    "PASS": 62,
+    "PLATFORM_REPLACEMENT": 2,
+    "UNVERIFIED": 4,
+    "IMPROVED": 4,
+    "INTENTIONALLY_DISABLED": 2,
+    "REGRESSION": 0
+  },
+  "runs": {
+    "NAS 业务全量": [
+      1039,
+      0,
+      2,
+      0
+    ],
+    "NAS 导入、OCR 适配与解析器": [
+      83,
+      0,
+      1,
+      0
+    ],
+    "Windows 最新专项": [
+      10,
+      0,
+      0,
+      0
+    ],
+    "最终候选 Chrome": [
+      46,
+      0,
+      0,
+      0
+    ],
+    "隔离数据库审计核对": [
+      9,
+      0,
+      0,
+      0
+    ]
+  },
+  "candidate_image": "sha256:bb09eb047522f9d3b043ec3095a8c6a588306583c15170be0e87d4cc1ed16131",
+  "code_commit": "01aace5"
+}

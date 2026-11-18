@@ -1,0 +1,45 @@
+{
+  "query_only": true,
+  "non_simulated_framework_versions": [
+    {
+      "version": "b8b19411-59bd-4270-9a71-9cbcf4d2ba82",
+      "primary_evidence": true,
+      "supplier_ledger": false,
+      "approved_rules": 0,
+      "published_settlement_prices": 0,
+      "work_orders": 0,
+      "independently_accepted_quantities": 0,
+      "settlement_drafts": 0,
+      "settlement_states": []
+    }
+  ],
+  "configured_approval_steps": 0,
+  "approval_matters": [
+    {
+      "matter": "admission",
+      "configured_steps": 0
+    },
+    {
+      "matter": "exception",
+      "configured_steps": 0
+    },
+    {
+      "matter": "qualification",
+      "configured_steps": 0
+    },
+    {
+      "matter": "rating",
+      "configured_steps": 0
+    },
+    {
+      "matter": "status",
+      "configured_steps": 0
+    },
+    {
+      "matter": "appeal",
+      "configured_steps": 0
+    }
+  ],
+  "approval_records": 0,
+  "admissions": 2
+}

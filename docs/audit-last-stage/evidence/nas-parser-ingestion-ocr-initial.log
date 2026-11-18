@@ -1,0 +1,66 @@
+Found 84 test(s).
+Creating test database for alias 'default'...
+System check identified no issues (0 silenced).
+...............F...........s..................................E.E...................
+======================================================================
+ERROR: test_provider_process_error_returns_no_paths (tests.ocr.test_ocr.OCRGeometryTests.test_provider_process_error_returns_no_paths)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/ocr/test_ocr.py", line 116, in test_provider_process_error_returns_no_paths
+    with self.assertRaises(IngestionError) as e:provider.capability()
+                                                ^^^^^^^^^^^^^^^^^^^^^
+  File "/app/backend/ingestion/ocr_adapter.py", line 88, in capability
+    def capability(self): return self._run()
+                                 ^^^^^^^^^^^
+  File "/app/backend/ingestion/ocr_adapter.py", line 71, in _run
+    exe = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  File "/usr/local/lib/python3.12/pathlib.py", line 721, in __truediv__
+    return self.joinpath(key)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 717, in joinpath
+    return self.with_segments(self, *pathsegments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 385, in with_segments
+    return type(self)(*pathsegments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 1434, in __new__
+    raise NotImplementedError(
+NotImplementedError: cannot instantiate 'WindowsPath' on your system
+
+======================================================================
+ERROR: test_provider_timeout_is_quarantined_and_request_removed (tests.ocr.test_ocr.OCRGeometryTests.test_provider_timeout_is_quarantined_and_request_removed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/ocr/test_ocr.py", line 109, in test_provider_timeout_is_quarantined_and_request_removed
+    with self.assertRaises(IngestionError) as e:provider._run({'jobs':[]})
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/backend/ingestion/ocr_adapter.py", line 71, in _run
+    exe = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  File "/usr/local/lib/python3.12/pathlib.py", line 721, in __truediv__
+    return self.joinpath(key)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 717, in joinpath
+    return self.with_segments(self, *pathsegments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 385, in with_segments
+    return type(self)(*pathsegments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/pathlib.py", line 1434, in __new__
+    raise NotImplementedError(
+NotImplementedError: cannot instantiate 'WindowsPath' on your system
+
+======================================================================
+FAIL: test_long_nonascii_original_path_preserved (tests.ingestion.test_registry.RegistryTests.test_long_nonascii_original_path_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/ingestion/test_registry.py", line 152, in test_long_nonascii_original_path_preserved
+    self.assertGreater(len(str(self.source / name)), 260)
+AssertionError: 247 not greater than 260
+
+----------------------------------------------------------------------
+Ran 84 tests in 11.564s
+
+FAILED (failures=1, errors=2, skipped=1)
+Destroying test database for alias 'default'...
