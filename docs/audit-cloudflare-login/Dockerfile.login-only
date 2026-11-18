@@ -1,0 +1,4 @@
+FROM sha256:86e284932b435681bc907fd1cc215cc9ada53aadbb4e0f374c3ba69a396a4a27
+COPY backend/settings_nas_business.py /app/backend/
+COPY backend/workbench/cloudflare_access.py backend/workbench/nas_middleware.py backend/workbench/views.py backend/workbench/account_views.py /app/backend/workbench/
+COPY backend/workbench/templates/workbench/login_csrf_failure.html /app/backend/workbench/templates/workbench/
