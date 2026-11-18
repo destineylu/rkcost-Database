@@ -10,11 +10,11 @@ from pathlib import Path
 import sqlite3
 
 ROOT=Path('/volume1/docker/rongke-workbench')
-STAGE=ROOT/'functional-parity-last-20261118-r2'
+STAGE=ROOT/'functional-parity-last-20261118-r3'
 spec=importlib.util.spec_from_file_location('final_release_impl',STAGE/'source/scripts/deployment/parity_release.py')
 impl=importlib.util.module_from_spec(spec);spec.loader.exec_module(impl)
-impl.STAGE=STAGE;impl.RECEIPT=STAGE/'release-receipt.json';impl.TAG='rongke-business:parity-last-20261118-r2'
-impl.WEB='rongke-parity-last-web-20261118-r2';impl.KNOWN_GAP_TESTS=0
+impl.STAGE=STAGE;impl.RECEIPT=STAGE/'release-receipt.json';impl.TAG='rongke-business:parity-last-20261118-r3'
+impl.WEB='rongke-parity-last-web-20261118-r3';impl.KNOWN_GAP_TESTS=0
 
 
 def preflight():

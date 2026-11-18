@@ -168,6 +168,7 @@ class FinalScopedFlowsTests(TestCase):
         self.assertEqual(self.client.get('/data/pending/').context['history_open'],{'pending':1})
         self.assertContains(self.client.get('/suppliers/history/'),allowed.title)
         self.assertNotContains(self.client.get('/suppliers/history/'),hidden.title)
+        self.assertContains(self.client.get(f'/suppliers/history/{allowed.pk}/'),allowed.title)
         self.assertEqual(self.client.get(f'/suppliers/history/{hidden.pk}/').status_code,403)
         payload={'action':'exclude','ids':[str(allowed.pk),str(hidden.pk)],'note':'隔离审查：不纳入历史合同范围'}
         self.assertEqual(self.client.post('/suppliers/history/',payload).status_code,403)

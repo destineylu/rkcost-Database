@@ -166,7 +166,9 @@ def detail(request, pk):
     row.ready = row.state == 'confirmed' and row.contract_id is None and row.supplier_id
     log = SupplierChangeLog.objects.filter(object_type='HistoricalContract', object_id=row.pk).select_related('actor').order_by('-created_at')
     return render(request, 'workbench/suppliers_mgmt/history_detail.html', {
-        'row': row, 'reviewer': reviewer, 'tones': TONES, 'log': log, 'files': sorted(row.sources, key=lambda s: (s.get('extension') not in ('.doc', '.docx', '.pdf'), s['path']))})
+        'row': row, 'reviewer': reviewer, 'tones': TONES, 'log': log,
+        'amount_evidence_path':row.facts.get('evidence_local') or row.facts.get('evidence_path',''),
+        'entered_contract_number':row.code or row.facts.get('contract_number',''), 'files': sorted(row.sources, key=lambda s: (s.get('extension') not in ('.doc', '.docx', '.pdf'), s['path']))})
 
 
 # --- 合同金额归集 ------------------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 </div></section>
 <section class="panel"><div class="panel-heading"><div><h2>合同信息</h2><p>{% if row.contract %}已登记在合同台账。{% else %}以下为资料中识别出的值，未经核实；金额不计入供应商看板。{% endif %}</p></div></div><div class="panel-body">
 {% if row.contract %}<p><a href="{% url 'workbench:supplier_contract_detail' row.contract.pk %}">{{ row.contract.contract_number }} {{ row.contract.title }}</a></p><p>金额 {{ row.contract.base_amount }} 元 · 签订 {{ row.contract.signed_date|date:'Y-m-d' }} · {{ row.contract.get_record_state_display }}</p>{% else %}
-<dl class="facts"><dt>合同编号</dt><dd class="mono">{{ row.facts.contract_number|default:'未识别' }}</dd><dt>资料中的日期</dt><dd>{{ row.facts.signed_date|default:'未识别' }} <span class="small muted">可能是开工、验收或报价日期，请按协议书落款核对</span></dd><dt>提取金额</dt><dd>{% if row.extracted_amount %}{{ row.extracted_amount }} 元（未核实）{% else %}{{ row.get_amount_state_display|default:'未提取' }}{% endif %}</dd><dt>依据文件</dt><dd class="wrap-any small">{{ row.facts.evidence_local|default:row.facts.evidence_path|default:'—' }}</dd></dl>{% endif %}
+<dl class="facts"><dt>合同编号</dt><dd class="mono">{{ row.facts.contract_number|default:'未识别' }}</dd><dt>资料中的日期</dt><dd>{{ row.facts.signed_date|default:'未识别' }} <span class="small muted">可能是开工、验收或报价日期，请按协议书落款核对</span></dd><dt>提取金额</dt><dd>{% if row.extracted_amount %}{{ row.extracted_amount }} 元（未核实）{% else %}{{ row.get_amount_state_display|default:'未提取' }}{% endif %}</dd><dt>依据文件</dt><dd class="wrap-any small">{{ amount_evidence_path|default:'—' }}</dd></dl>{% endif %}
 {% if row.decided_by %}<p class="small">处理人 {{ row.decided_by }} · {{ row.decided_at|date:'Y-m-d H:i' }} · {{ row.decision_note }}</p>{% endif %}
 </div></section></div>
 
@@ -20,7 +20,7 @@
 <ul class="amount-candidates">{% for c in row.amount_candidates %}<li>{% if reviewer and row.amount_state in 'multiple unclear' and row.amount_state %}<label class="check-row"><input type="radio" name="amount" value="{{ c.amount }}" {% if forloop.first %}checked{% endif %}> <b>{{ c.amount }}</b></label>{% else %}<b>{{ c.amount }}</b>{% endif %}{% for t in c.tax %} <span class="tag">{% if t == 'excl' %}不含税{% elif t == 'tax' %}税额{% elif t == 'incl' %}含税{% elif t == 'part' %}付款额{% endif %}</span>{% endfor %}{% if c.upper %} <span class="tag">有大写</span>{% endif %}{% for e in c.evidence %}<small class="muted wrap-any">{{ e.path|filename }} · {{ e.locator }}{% if e.snippet %} · “{{ e.snippet|truncatechars:90 }}”{% endif %}</small>{% endfor %}</li>{% endfor %}</ul>
 {% if reviewer and row.amount_state in 'multiple unclear' and row.amount_state %}<div class="actions"><input name="note" maxlength="200" placeholder="选择依据，如：协议书第三条合同总价" required><button class="button secondary compact">选定为提取金额</button></div></form>{% endif %}</details>{% endif %}
 {% if reviewer and row.ready %}<form method="post" class="stack-form">{% csrf_token %}<input type="hidden" name="action" value="verify_amount"><h3>核实入台账</h3><p class="small muted">核对原件后确认金额，并按协议书落款填写签订日期：合同作为已核实合同入台账，金额计入正式合计。</p>
-<label>合同编号<input name="contract_number" value="{{ row.code|default:row.facts.contract_number }}" maxlength="120"></label>
+<label>合同编号<input name="contract_number" value="{{ entered_contract_number }}" maxlength="120"></label>
 <label>合同金额（元）<input name="amount" value="{{ row.extracted_amount|default_if_none:'' }}" inputmode="decimal" required></label>
 <label>签订日期（按协议书落款）<input name="signed_date" placeholder="2025-09-01" required></label>
 <label>说明<input name="note" maxlength="300" placeholder="核对了哪份原件"></label>
