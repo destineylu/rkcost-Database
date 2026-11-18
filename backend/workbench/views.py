@@ -62,6 +62,10 @@ def sign_in(request):
         if count>=10:limited=True
         elif form.is_valid():
             cache.delete(key);login(request,form.get_user())
+            identity = getattr(request, 'cloudflare_access_identity', None)
+            if identity:
+                from .nas_middleware import PublicAccessSessionBinding
+                request.session[PublicAccessSessionBinding.session_key] = identity
             return redirect(destination or 'workbench:home')
         else:cache.set(key,count+1,300)
     return render(request,'workbench/login.html',{'form':form,'limited':limited,

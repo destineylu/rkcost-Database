@@ -1,0 +1,9 @@
+{% extends 'workbench/base.html' %}
+{% block title %}请重新打开登录页{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>请重新打开登录页</h1>
+  <p>登录请求未通过安全校验。登录状态变化后，其他标签页里旧的表单可能无法提交。</p>
+  <p><a class="button primary" href="{% url 'workbench:login' %}">重新打开登录页</a></p>
+</section>
+{% endblock %}

@@ -31,10 +31,15 @@ def verify(request):
         return True
     try:
         config = configuration()
+        policy = config.get('email_policy', 'local')
         emails = config.get('allowed_emails')
         if (config.get('enabled') is not True or config.get('issuer') != ISSUER or config.get('audience') != AUDIENCE
-                or not isinstance(emails, list) or not emails or len(emails) > 50
-                or any(not isinstance(e, str) or '@' not in e or '*' in e for e in emails)):
+                or policy not in ('local', 'access_application')):
+            return False
+        if policy == 'local' and (
+            not isinstance(emails, list) or not emails or len(emails) > 50
+            or any(not isinstance(e, str) or '@' not in e or '*' in e for e in emails)
+        ):
             return False
         token = request.META.get('HTTP_CF_ACCESS_JWT_ASSERTION', '')
         if not isinstance(token, str) or not 40 <= len(token) <= 16384:
@@ -46,9 +51,14 @@ def verify(request):
         if claims['type'] != 'app' or not isinstance(claims['email'], str):
             return False
         email = claims['email'].strip().casefold()
-        if email not in {e.strip().casefold() for e in emails}:
+        subject = claims['sub']
+        if email.count('@') != 1 or not all(email.split('@')) or any(c.isspace() for c in email):
             return False
-        request.cloudflare_access_identity = {'email': email, 'sub': claims['sub']}
+        if not isinstance(subject, str) or not subject.strip():
+            return False
+        if policy == 'local' and email not in {e.strip().casefold() for e in emails}:
+            return False
+        request.cloudflare_access_identity = {'email': email, 'sub': subject}
         return True
     except Exception:
         # Missing config, unavailable keys, malformed/forged/expired JWT: fail closed.

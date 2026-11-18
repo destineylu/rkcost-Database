@@ -21,7 +21,10 @@ ALLOWED_HOSTS.append('cost.ban-butterfly.top')
 CLOUDFLARE_ACCESS_CONFIG = Path('/config/cloudflare-access.json')
 MIDDLEWARE = [('backend.workbench.nas_middleware.NasBusinessHeaders' if m.endswith('.WorkbenchHeaders') else
                'django.middleware.csrf.CsrfViewMiddleware' if m.endswith('.LoopbackCsrfMiddleware') else m) for m in MIDDLEWARE]
+MIDDLEWARE.insert(MIDDLEWARE.index('django.contrib.auth.middleware.AuthenticationMiddleware') + 1,
+                  'backend.workbench.nas_middleware.PublicAccessSessionBinding')
 MIDDLEWARE.append('django.middleware.clickjacking.XFrameOptionsMiddleware')
+CSRF_FAILURE_VIEW = 'backend.workbench.account_views.csrf_failure'
 SOURCE_HOME = Path('/originals')
 LEGACY_SOURCE_ROOTS = (r'D:\程序\database\融科', r'D:\程序\cost-database\融科')
 NAS_SOURCE_PATH_MAP = Path('/config/source-path-map.json')

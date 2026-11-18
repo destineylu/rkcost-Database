@@ -69,3 +69,14 @@ def change_password(request):
     return render(request, 'workbench/account_password.html', {
         'form': form, 'nav': 'system_settings',
     })
+
+
+
+def csrf_failure(request, reason=''):
+    """Give a stale login form a safe recovery path without retrying its POST."""
+    from django.views.csrf import csrf_failure as default_failure
+    from django.urls import reverse
+
+    if request.path_info != reverse('workbench:login'):
+        return default_failure(request, reason=reason)
+    return render(request, 'workbench/login_csrf_failure.html', status=403)
