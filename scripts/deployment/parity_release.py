@@ -22,7 +22,8 @@ KNOWN_GAP_TESTS=6
 BASE=['docker','compose','-f',str(ROOT/'compose.nas-business.yml'),'-f',str(ROOT/'compose.nas-cloudflare.yml'),'-f',str(ROOT/'compose.nas-office.yml')]
 
 def image(name):
-    return subprocess.check_output(['docker','inspect','--format','{{.Image}}',name],text=True).strip()
+    record=json.loads(subprocess.check_output(['docker','inspect',name],text=True))[0]
+    return record.get('Image') or record['Id']
 
 def sha(path):
     with Path(path).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
