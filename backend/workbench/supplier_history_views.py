@@ -15,8 +15,31 @@ from backend.suppliers.models import AMOUNT_STATES as AMOUNT_LABELS, HISTORY_STA
 from backend.suppliers.services import supplier_scope
 
 from .supplier_mgmt_views import EXPECTED, issue, view_perm
+from .pending_scope import historical_rows, limited, native_sources
 
 TONES = {'auto': 'info', 'pending': 'warn', 'conflict': 'danger', 'unidentified': 'muted', 'income': 'muted', 'confirmed': 'ok', 'excluded': 'muted'}
+
+
+def visible_history(user):
+    return historical_rows(user,history.visible(user))
+
+
+def selected_supplier(user,raw_id):
+    if not raw_id:return None
+    if limited(user):
+        return Supplier.objects.filter(pk__in=visible_history(user).values('supplier_id')).filter(pk=raw_id).first()
+    return Supplier.objects.filter(pk=raw_id).first()
+
+
+def selected_rows(request,rows):
+    ids=request.POST.getlist('ids')
+    try:
+        targets=list(rows.filter(pk__in=ids))
+    except ValidationError:
+        raise PermissionDenied('历史合同编号无效') from None
+    if limited(request.user) and len(targets)!=len(set(ids)):
+        raise PermissionDenied('存在未授权历史合同，不处理该批次')
+    return targets
 
 
 def can_review(user):
@@ -45,7 +68,7 @@ def index(request):
         if not reviewer:
             raise PermissionDenied('需要内部业务主数据审核权限')
         return act(request)
-    visible = history.visible(request.user)
+    visible = visible_history(request.user)
     counts = Counter(visible.values_list('state', flat=True))
     rows = filtered(request, visible).order_by('state', '-code', 'folder')
     # The suppliers with automatically attributed contracts, for confirming one supplier's contracts at once.
@@ -62,14 +85,14 @@ def index(request):
         'page': page, 'state_cards': [(code, label, counts.get(code, 0)) for code, label in HISTORY_STATES], 'total': sum(counts.values()), 'states': HISTORY_STATES,
         'state': request.GET.get('state', ''), 'q': request.GET.get('q', ''), 'reviewer': reviewer, 'batches': batches[:40],
         'candidates': visible.aggregate(n=Sum('copies'))['n'] or 0, 'selected_supplier': names.get(request.GET.get('supplier'))
-        or Supplier.objects.filter(pk=request.GET.get('supplier') or None).first()})
+        or selected_supplier(request.user,request.GET.get('supplier'))})
 
 
 def act(request):
     action = request.POST.get('action')
     back = request.POST.get('back', '')
     back = back if back.startswith('/suppliers/history/') else reverse('workbench:supplier_history')
-    rows = history.visible(request.user)
+    rows = visible_history(request.user)
     if action == 'rebuild':
         if not request.user.is_superuser:
             raise PermissionDenied('仅系统管理员可重新归集')
@@ -80,7 +103,7 @@ def act(request):
     if action == 'confirm_supplier':
         targets = list(rows.filter(state='auto', supplier_id=request.POST.get('supplier')))
     else:
-        targets = list(rows.filter(pk__in=request.POST.getlist('ids')))
+        targets = selected_rows(request,rows)
     if not targets:
         messages.error(request, '请先勾选要处理的合同')
         return redirect(back)
@@ -107,7 +130,7 @@ def act(request):
 @require_http_methods(['GET', 'POST'])
 def detail(request, pk):
     view_perm(request.user)
-    row = get_object_or_404(history.visible(request.user), pk=pk)
+    row = get_object_or_404(visible_history(request.user), pk=pk)
     reviewer = can_review(request.user)
     if request.method == 'POST':
         if not reviewer:
@@ -135,6 +158,9 @@ def detail(request, pk):
             messages.error(request, issue(exc))
         return redirect('workbench:supplier_history_detail', pk=row.pk)
     history.decorate([row])
+    if limited(request.user):
+        allowed=set(native_sources(request.user).values_list('pk',flat=True))
+        row.quote_sources=[source for source in row.quote_sources if source.pk in allowed]
     row.tone = TONES[row.state]
     row.amount_tone = AMOUNT_TONES.get(row.amount_state, 'muted')
     row.ready = row.state == 'confirmed' and row.contract_id is None and row.supplier_id
@@ -150,7 +176,7 @@ AMOUNT_TONES = {'verified': 'ok', 'extracted': 'info', 'chosen': 'info', 'multip
 
 def amount_rows(request):
     from backend.suppliers import contract_amounts
-    rows = history.visible(request.user).exclude(state__in=('excluded', 'income'))
+    rows = visible_history(request.user).exclude(state__in=('excluded', 'income'))
     supplier = request.GET.get('supplier', '')
     if supplier:
         rows = rows.filter(supplier_id=supplier)
@@ -192,11 +218,11 @@ def amounts(request):
         row.amount_tone = AMOUNT_TONES.get(row.amount_state, 'muted')
         row.ready = row.state == 'confirmed' and row.contract_id is None and row.supplier_id
     groups = sorted(totals['by_reason'].items(), key=lambda kv: -kv[1])
-    years = sorted({y for y in history.visible(request.user).values_list('amount_year', flat=True) if y}, reverse=True)
+    years = sorted({y for y in visible_history(request.user).values_list('amount_year', flat=True) if y}, reverse=True)
     return render(request, 'workbench/suppliers_mgmt/history_amounts.html', {
         'totals': totals, 'tab': tab, 'group': group, 'groups': groups, 'page': page, 'reviewer': reviewer, 'years': years,
         'year': request.GET.get('year', ''), 'q': request.GET.get('q', ''),
-        'selected_supplier': Supplier.objects.filter(pk=request.GET.get('supplier') or None).first(),
+        'selected_supplier': selected_supplier(request.user,request.GET.get('supplier')),
         'pending_attribution': rows.filter(amount_state__in=contract_amounts.EXTRACTED).exclude(state='confirmed').count()})
 
 
@@ -204,7 +230,7 @@ def amount_act(request):
     from backend.suppliers import contract_amounts
     back = request.POST.get('back', '')
     back = back if back.startswith('/suppliers/history/') else reverse('workbench:supplier_history_amounts')
-    rows = history.visible(request.user)
+    rows = visible_history(request.user)
     action = request.POST.get('action')
     if action == 'choose':
         row = get_object_or_404(rows, pk=request.POST.get('row'))
@@ -222,7 +248,7 @@ def amount_act(request):
         return redirect(back)
     # Batch verification: only the ticked rows with a signing date typed from the original.
     done, problems, skipped = 0, [], 0
-    for row in rows.filter(pk__in=request.POST.getlist('ids')):
+    for row in selected_rows(request,rows):
         # The bulk workflow accepts only an already extracted/explicitly chosen
         # total. Missing, conflicting or spreadsheet-only amounts need a
         # contract-by-contract review against the original before ledger entry.

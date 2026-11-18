@@ -10,6 +10,7 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -229,8 +230,8 @@ def record_action(request, supplier_id):
 @login_required
 def admissions(request):
     view_perm(request.user)
-    return render(request, 'workbench/suppliers_mgmt/admissions.html', {'admissions': SupplierAdmission.objects.prefetch_related('categories')[:100],
-                  'trial': [(q, policy.trial_check(q)) for q in SupplierQualification.objects.filter(status='trial').select_related('supplier', 'category')[:50]]})
+    return render(request, 'workbench/suppliers_mgmt/admissions.html', {'admissions': __import__('backend.workbench.admission_scope',fromlist=['visible']).visible(request.user).prefetch_related('categories')[:100],
+                  'trial': [(q, policy.trial_check(q)) for q in SupplierQualification.objects.filter(status='trial',supplier__in=__import__('backend.workbench.business_scope',fromlist=['complete_suppliers']).complete_suppliers(request.user) if __import__('backend.workbench.admission_scope',fromlist=['limited']).limited(request.user) else Supplier.objects.all()).select_related('supplier', 'category')[:50]]})
 
 
 ADMISSION_BASIC = ('service_area', 'source', 'recommender', 'legal_representative', 'actual_controller', 'contact_name', 'contact_phone',
@@ -239,25 +240,44 @@ ADMISSION_BASIC = ('service_area', 'source', 'recommender', 'legal_representativ
 
 @login_required
 @require_http_methods(['GET', 'POST'])
+@transaction.atomic
 def admission(request, admission_id=None):
     view_perm(request.user)
-    item = get_object_or_404(SupplierAdmission, pk=admission_id) if admission_id else None
+    item = get_object_or_404(SupplierAdmission.objects.select_for_update() if request.method=='POST' else SupplierAdmission.objects.all(), pk=admission_id) if admission_id else None
+    from . import admission_scope as scope
+    secure=scope.limited(request.user)
+    if item and secure:scope.require_item(request.user,item)
+    if request.method == 'POST' and secure and request.POST.get('action') in ('return_for_correction','check_documents'):
+        if item is None:raise PermissionDenied('申请不存在')
+        try:scope.review_documents(request.user,item,request.POST['action'],request.POST.get('review_note',''))
+        except ValidationError as exc:messages.error(request,issue(exc))
+        return redirect('workbench:supplier_admission',admission_id=item.pk)
+    if request.method=='POST' and secure and item:scope.require_item(request.user,item,write=True)
     if request.method == 'POST':
         action = request.POST.get('action', 'save')
         try:
             lifecycle.need(request.user, 'initiate_supplier_matters', 'manage_supplier_records')
+            scoped=scope.build_scope(request.user,request.POST,item) if secure else None
             if item is None:
                 item = SupplierAdmission(created_by=request.user)
+            if secure:item.basic={**item.basic,scope.KEY:scoped}
             if item.state != 'draft':
                 raise ValidationError('已提交的准入申请不能修改')
             if action == 'ai':
                 documents = []
+                if secure:
+                    from .reviewed_uploads import checked
+                    from . import document_access as access
+                    for uid in scoped['uploads']:
+                        upload,path=checked(request.user,uid,scoped['project'])
+                        access.require(request.user,'ai',upload.occurrence)
+                        documents.append((upload.filename,ai.file_text(path)))
                 for upload in request.FILES.getlist('documents')[:8]:
                     path = ai.store_upload(upload)
                     documents.append((upload.name, ai.file_text(path)))
                 if not documents:
                     raise ValidationError('请先选择营业执照、资质证书、业绩证明等文件（Word、PDF文字版、Excel）')
-                if item.pk is None:
+                if item._state.adding:
                     item.name = request.POST.get('name', '').strip() or '（待识别）'
                     item.save()
                 item.ai_extraction = ai.extract_admission(documents)
@@ -275,6 +295,7 @@ def admission(request, admission_id=None):
             item.name = lifecycle.text(request.POST.get('name'), '供应商名称', 2, 200)
             item.unified_credit_code = request.POST.get('unified_credit_code', '').strip()[:18]
             item.basic = {k: request.POST.get(k, '').strip() for k in ADMISSION_BASIC}
+            if secure:item.basic[scope.KEY]=scoped
             item.prequal = {key: {'result': request.POST.get('pq_' + key, ''), 'evidence': request.POST.get('pqe_' + key, '').strip()} for key, _, _ in lifecycle.PREQUAL_ITEMS}
             item.prequal['opinion'] = request.POST.get('pq_opinion', '')
             item.verification = {'method': request.POST.get('v_method', ''), 'when_where': request.POST.get('v_when', ''), 'team': request.POST.get('v_team', ''),
@@ -285,9 +306,22 @@ def admission(request, admission_id=None):
             item.conclusion = request.POST.get('conclusion', '')
             item.documents_due = ledger.parse_date(request.POST.get('documents_due'))
             if request.POST.get('supplier'):
+                if secure:
+                    from .business_scope import require_supplier
+                    require_supplier(request.user,request.POST['supplier'])
                 item.supplier = Supplier.objects.get(pk=request.POST['supplier'])
             item.save()
             item.categories.set(SupplierCategory.objects.filter(code__in=request.POST.getlist('categories')))
+            if secure and scoped.get('reviewed_data_sha256') and scoped['reviewed_data_sha256']!=scope.data_digest(item):
+                scoped['status']='draft';scoped.pop('reviewed_data_sha256',None)
+                item.basic={**item.basic,scope.KEY:scoped};item.save(update_fields=['basic','updated_at'])
+            lifecycle.log(request.user,'admission_draft_saved',item,{'project':scoped['project'] if scoped else None})
+            if secure and action=='request_review':
+                scoped['status']='awaiting_documents_review'
+                item.basic={**item.basic,scope.KEY:scoped};item.save(update_fields=['basic','updated_at'])
+                lifecycle.log(request.user,'admission_documents_submitted',item,{'scope':scoped})
+                messages.success(request,'已提交独立资料复核；正式入库审批仍按公司授权链执行。')
+                return redirect('workbench:supplier_admission',admission_id=item.pk)
             if action == 'submit':
                 approval = lifecycle.submit_admission(request.user, item.pk)
                 messages.success(request, f'已提交审批：{approval.title}')
@@ -295,17 +329,28 @@ def admission(request, admission_id=None):
                 checks = lifecycle.admission_checks(item)
                 messages.success(request, '已保存。' + (f"还缺 {len(checks['missing'])} 项，见下方检查结果。" if checks['missing'] else '检查通过，可以提交审批。'))
             return redirect('workbench:supplier_admission', admission_id=item.pk)
+        except PermissionDenied:
+            from . import document_access as access
+            access.audit(request.user,'admission_write_denied',admission_id=str(item.pk) if item else '')
+            raise
         except EXPECTED as exc:
             messages.error(request, issue(exc), extra_tags='model' if action == 'ai' else '')
             if item is not None and not item._state.adding:
                 return redirect('workbench:supplier_admission', admission_id=item.pk)
             item = None
-    checks = lifecycle.admission_checks(item) if item and item.pk else None
+    checks = scope.safe_checks(request.user,lifecycle.admission_checks(item)) if item and item.pk else None
     return render(request, 'workbench/suppliers_mgmt/admission.html', {
         'item': item, 'checks': checks, 'categories': SupplierCategory.objects.all(), 'risks': RISKS, 'prequal_items': lifecycle.PREQUAL_ITEMS,
         'verify_items': lifecycle.VERIFY_ITEMS, 'verify_methods': lifecycle.VERIFY_METHODS, 'exceptions': lifecycle.EXCEPTIONS,
         'selected': set(item.categories.values_list('code', flat=True)) if item and item.pk else set(),
-        'suppliers': Supplier.objects.all(), 'editable': item is None or item.state == 'draft',
+        'suppliers': __import__('backend.workbench.business_scope',fromlist=['complete_suppliers']).complete_suppliers(request.user) if secure else Supplier.objects.all(),
+        'editable':(item is None or item.state=='draft') and (not secure or item is None or item.created_by_id==request.user.pk),
+        'secure_admission':secure,'admission_scope':scope.scope_of(item) if item else {},
+        'scope_status_label':{'draft':'草稿','awaiting_documents_review':'待独立资料复核','needs_correction':'待补正','documents_checked':'资料已复核'}.get(scope.scope_of(item).get('status'),'草稿') if item else '草稿',
+        'scope_project_name':__import__('backend.core.models',fromlist=['CaseCluster']).CaseCluster.objects.filter(pk=scope.scope_of(item).get('project')).values_list('name',flat=True).first() if secure and item else '',
+        'scope_uploads':__import__('backend.workbench.reviewed_uploads',fromlist=['approved']).approved(request.user) if secure else [],
+        'scope_reviewers':[u for u in get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk) if u.has_perms(['suppliers.view_supplier','suppliers.manage_supplier_records'])] if secure else [],
+        'can_review_documents':bool(secure and item and request.user.pk in scope.scope_of(item).get('reviewers',[]) and item.created_by_id!=request.user.pk and scope.scope_of(item).get('status')=='awaiting_documents_review'),
         'sensitive': request.user.has_perm('suppliers.view_supplier_sensitive')})
 
 
@@ -509,16 +554,17 @@ def rating(request):
 def approvals(request):
     view_perm(request.user)
     state = request.GET.get('state', 'pending')
-    items = SupplierApproval.objects.select_related('supplier', 'initiated_by')
+    from .pending_scope import supplier_objects
+    items = supplier_objects(SupplierApproval,request.user).select_related('supplier', 'initiated_by')
     if state in ('pending', 'approved', 'rejected', 'withdrawn'):
         items = items.filter(state=state)
-    mine = [a for a in SupplierApproval.objects.filter(state='pending') if lifecycle.can_act(request.user, a)]
+    mine = [a for a in supplier_objects(SupplierApproval,request.user).filter(state='pending') if lifecycle.can_act(request.user, a)]
     return render(request, 'workbench/suppliers_mgmt/approvals.html', {
         'items': items[:100], 'mine': mine, 'state': state,
         'chains': [(key, label, lifecycle.chain(key)) for key, label in MATTERS],
-        'changes': SupplierStatusChange.objects.select_related('supplier', 'qualification__category', 'actor')[:30],
-        'rectifications': Rectification.objects.filter(closed_at__isnull=True).select_related('supplier', 'reviewer'),
-        'appeals': SupplierAppeal.objects.select_related('supplier')[:30], 'today': date.today()})
+        'changes': supplier_objects(SupplierStatusChange,request.user).select_related('supplier', 'qualification__category', 'actor')[:30],
+        'rectifications': supplier_objects(Rectification,request.user).filter(closed_at__isnull=True).select_related('supplier', 'reviewer'),
+        'appeals': supplier_objects(SupplierAppeal,request.user).select_related('supplier')[:30], 'today': date.today()})
 
 
 @login_required

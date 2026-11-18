@@ -22,6 +22,8 @@ def latest(candidate):return candidate.decisions.order_by('-created_at','-id').f
 @transaction.atomic
 def decide(actor,candidate_id,*,outcome,data,reason,expected_decision,idempotency_key):
     actor=require(actor);candidate=BusinessMasterCandidate.objects.select_for_update().get(pk=candidate_id)
+    from backend.workbench.pending_scope import require_candidate
+    require_candidate(actor,candidate,data=data)
     if candidate.snapshot_sha256!=canonical_digest(candidate.payload):raise ValidationError('原始候选快照损坏')
     token=uuid.UUID(str(idempotency_key));digest=canonical_digest({'candidate':str(candidate.pk),'outcome':outcome,'data':data,'reason':reason})
     prior=BusinessMasterDecision.objects.filter(idempotency_key=token).first()
@@ -154,15 +156,16 @@ def auto_plan(candidate):
         if project:data['project_id']=str(project.pk)
     return data,None
 
-def pending_candidates():
+def pending_candidates(actor=None):
     # A candidate whose historical contract a person already confirmed or excluded (as a whole) is not pending.
-    return BusinessMasterCandidate.objects.filter(decisions__isnull=True).exclude(historical_contracts__decided_by__isnull=False).order_by('kind','title')
+    from backend.workbench.pending_scope import candidates,actor_now
+    return candidates(actor or actor_now(),BusinessMasterCandidate.objects.filter(decisions__isnull=True).exclude(historical_contracts__decided_by__isnull=False).order_by('kind','title'))
 
 def auto_confirm(actor):
     """Confirms every pending candidate whose facts are unambiguous; returns (confirmed, problems by candidate id)."""
     actor=require(actor);confirmed=0;problems={}
     # Contracts first: a supplier named by a confirmed contract can then be matched by its exact name.
-    for candidate in sorted(pending_candidates(),key=lambda c:c.kind!='contract'):
+    for candidate in sorted(pending_candidates(actor),key=lambda c:c.kind!='contract'):
         data,problem=auto_plan(candidate)
         if problem:problems[candidate.pk]=problem;continue
         data['auto_rule']=AUTO_RULE

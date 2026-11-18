@@ -368,7 +368,10 @@ def usable_publication(actor,publication,*,settlement=False,work_date=None,verif
             from backend.settlement.controls import valid_window
             if not valid_window(actor,price.line.contract,work_date,publication_id=publication.pk):return False
         if PriceRevision.objects.filter(supersedes=price).exists():return False
-        if not SourceGrant.objects.filter(user=actor,occurrence=price.primary_evidence.occurrence,revoked_at__isnull=True).exists():return False
+        from backend.workbench import document_access
+        if document_access.enabled():
+            if not document_access.allowed(actor,'copy',price.primary_evidence.occurrence):return False
+        elif not SourceGrant.objects.filter(user=actor,occurrence=price.primary_evidence.occurrence,revoked_at__isnull=True).exists():return False
         publication.full_clean(validate_unique=False);price.full_clean(validate_unique=False)
         single=publication.review_2_id is None
         for review in [r for r in (publication.review_1,publication.review_2) if r]:

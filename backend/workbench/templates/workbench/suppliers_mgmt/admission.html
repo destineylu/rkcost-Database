@@ -1,11 +1,12 @@
 {% extends 'workbench/base.html' %}{% load supplier_tags %}{% block title %}准入申请{% endblock %}{% block breadcrumb %}准入管理 / {{ item.name|default:'新建' }}{% endblock %}{% block content %}
 <div class="page-heading"><div><h1>{{ item.name|default:'新供应商准入申请' }}</h1><p>附件2《供应商准入资格预审及现场核验表》。{% if item %}状态：<span class="status {{ item.state|tone }}">{{ item.get_state_display }}</span>{% if item.approval %} · <a href="{% url 'workbench:supplier_approval' item.approval.pk %}">查看审批</a>{% endif %}{% endif %}</p></div></div>
 
+{% if secure_admission %}<section class="panel"><h2>申请范围与独立资料复核</h2><p>创建人拥有申请编辑权；复核人须具备原资料管理岗位权限及本项目全部附件授权。资料复核不代替公司正式审批。</p>{% if admission_scope %}<p>项目：{{ scope_project_name }} · 资料状态：{{ scope_status_label }} · 复核说明：{{ admission_scope.review_note|default:'—' }}</p>{% endif %}{% if can_review_documents %}<form method="post">{% csrf_token %}<label>复核或补正说明<textarea name="review_note" required minlength="8"></textarea></label><button name="action" value="return_for_correction">退回补正</button><button name="action" value="check_documents">资料已复核</button></form>{% endif %}</section>{% endif %}
 {% if checks %}<section class="panel"><div class="panel-heading"><div><h2>自动检查</h2><p>重复主体、黑名单和资料缺项；全部通过才能提交审批。</p></div></div><div class="panel-body">
 {% for f in checks.findings %}<div class="notice {% if f.level == 'block' %}warning{% else %}neutral{% endif %}">{% if f.level == 'block' %}不得准入：{% elif f.level == 'check' %}须核查：{% endif %}{{ f.text }}{% if f.supplier %} · <a href="{% url 'workbench:supplier_record' f.supplier.pk %}">查看</a>{% endif %}</div>{% endfor %}
 {% if checks.missing %}<ul class="checklist">{% for m in checks.missing %}<li class="no">{{ m }}</li>{% endfor %}</ul>{% elif not checks.blocked %}<p class="status ok">资料齐全，未发现重复主体或黑名单</p>{% endif %}</div></section>{% endif %}
 
-{% if editable %}<section class="panel"><div class="panel-heading"><div><h2>AI 读取资料</h2><p>上传营业执照、资质证书、业绩合同、关联关系声明等（Word、PDF文字版、Excel；扫描图片不做OCR）。AI 只提取原文中能找到的内容并附原句，找不到的不预填。</p></div></div><div class="panel-body">
+{% if secure_admission and editable and item %}<section class="panel"><h2>AI 读取已审核资料</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="ai"><button>授权AI读取本申请已审核附件并预填</button><p>需要每份附件的独立AI读取授权；提取内容仍须人工核对，不批准业务。</p></form></section>{% endif %}{% if editable and not secure_admission %}<section class="panel"><div class="panel-heading"><div><h2>AI 读取资料</h2><p>上传营业执照、资质证书、业绩合同、关联关系声明等（Word、PDF文字版、Excel；扫描图片不做OCR）。AI 只提取原文中能找到的内容并附原句，找不到的不预填。</p></div></div><div class="panel-body">
 <form method="post" enctype="multipart/form-data" {% if item %}action="{% url 'workbench:supplier_admission' item.pk %}"{% endif %} data-busy="AI 正在读取文件，约需 20–60 秒…">{% csrf_token %}<input type="hidden" name="action" value="ai">{% if not item %}<input type="hidden" name="name" value="">{% endif %}
 <div class="filters"><input type="file" name="documents" multiple accept=".doc,.docx,.pdf,.xls,.xlsx,.txt" required><button class="button secondary">AI 读取并预填</button></div></form>
 {% if item.ai_extraction %}{% with x=item.ai_extraction %}<div class="ai-box"><p class="small muted">{{ x.note }} · 读取：{{ x.documents|join:'、' }}</p>
@@ -18,6 +19,7 @@
 </div></section>{% endif %}
 
 <form method="post" {% if item %}action="{% url 'workbench:supplier_admission' item.pk %}"{% endif %} class="stack-form">{% csrf_token %}
+{% if secure_admission and editable %}<section class="panel"><label>本项目已审核附件<select name="scope_uploads" multiple required>{% for u in scope_uploads %}{% if u.cluster_id %}<option value="{{ u.pk }}" {% if u.pk|stringformat:'s' in admission_scope.uploads %}selected{% endif %}>{{ u.cluster.name }} / {{ u.filename }}</option>{% endif %}{% endfor %}</select></label><label>独立资料复核人<select name="scope_reviewers" multiple required>{% for u in scope_reviewers %}<option value="{{ u.pk }}" {% if u.pk in admission_scope.reviewers %}selected{% endif %}>{{ u.username }}</option>{% endfor %}</select></label></section>{% endif %}
 <fieldset {% if not editable %}disabled{% endif %} class="plain-fieldset">
 <section class="panel"><div class="panel-heading"><div><h2>一、基本信息</h2></div></div><div class="panel-body"><div class="form-grid">
 <label>供应商名称<input name="name" value="{{ item.name|default:'' }}" required></label><label>统一社会信用代码<input name="unified_credit_code" value="{{ item.unified_credit_code|default:'' }}" maxlength="18"></label>
@@ -50,5 +52,5 @@
 <label>入库结论<select name="conclusion"><option value="">—</option><option value="trial" {% if item.conclusion == 'trial' %}selected{% endif %}>同意试用入库</option><option value="pending_fix" {% if item.conclusion == 'pending_fix' %}selected{% endif %}>待补正</option><option value="rejected" {% if item.conclusion == 'rejected' %}selected{% endif %}>不予准入</option></select></label>
 <label>需补正资料期限<input type="date" name="documents_due" value="{{ item.documents_due|date:'Y-m-d' }}"></label></div></div></section>
 </fieldset>
-{% if editable %}<div class="actions sticky-actions"><button class="button secondary" name="action" value="save">保存并检查</button><button class="button primary" name="action" value="submit">提交入库审批</button><span class="small muted">提交后按附件6审批；审批通过后建立档案，品类资格状态为“试用”（待补正结论为“待补正”）。</span></div>{% endif %}
+{% if editable %}<div class="actions sticky-actions"><button class="button secondary" name="action" value="save">保存并检查</button>{% if secure_admission %}<button class="button primary" name="action" value="request_review">提交独立资料复核</button>{% endif %}<button class="button primary" name="action" value="submit">提交入库审批</button><span class="small muted">提交后按附件6审批；审批通过后建立档案，品类资格状态为“试用”（待补正结论为“待补正”）。</span></div>{% endif %}
 </form>{% endblock %}

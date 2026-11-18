@@ -97,6 +97,8 @@ def can_act(actor, approval):
 def act(actor, approval_id, decision, comment):
     actor = fresh_actor(actor)
     approval = SupplierApproval.objects.select_for_update().get(pk=approval_id)
+    from backend.workbench.pending_scope import require_approval
+    require_approval(actor,approval)
     comment = text(comment, '意见', 2, 2000)
     if decision == 'withdraw':
         if actor.pk != approval.initiated_by_id or approval.state != 'pending':
@@ -296,7 +298,9 @@ def submit_admission(actor, admission_id):
     admission = SupplierAdmission.objects.select_for_update().get(pk=admission_id)
     if admission.state != 'draft':
         raise ValidationError('该准入申请已提交')
-    checks = admission_checks(admission)
+    from backend.workbench.admission_scope import guard_submit,safe_checks
+    guard_submit(actor,admission)
+    checks = safe_checks(actor,admission_checks(admission))
     admission.checks = {'findings': [{k: v for k, v in f.items() if k != 'supplier'} for f in checks['findings']], 'missing': checks['missing'],
                         'checked_at': timezone.now().isoformat()}
     admission.save(update_fields=['checks', 'updated_at'])

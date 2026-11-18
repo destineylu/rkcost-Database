@@ -124,10 +124,11 @@ def build(request):
             items.append({'key':'business','label':'协议与审批','icon':'stamp','url':reverse('workbench:framework_hub'),'active':request.path.startswith(('/framework/','/business/'))})
         items += [{'key':'quotes','label':'工程报价','icon':'calc','url':reverse('workbench:quotations'),'active':request.path.startswith('/quotations/')}]
         items.append({'key':'help','label':'使用指南','icon':'book','url':reverse('workbench:help'),'active':request.path.startswith('/help/')})
+        items.append({'key':'pending','label':'待处理','icon':'stamp','url':reverse('workbench:intake_pending'),'active':request.path.startswith('/data/pending/')})
         tabs=[]
         if request.path.startswith('/suppliers/') and user.has_perm('suppliers.view_supplier'):
             tabs=[{'label':label,'url':reverse(name),'active':request.path.startswith(reverse(name)),'icon':icon}
-                for label,name,icon in [('供应商总览','workbench:supplier_dashboard','grid'),('供应商档案','workbench:supplier_records','idcard'),
+                for label,name,icon in [('供应商总览','workbench:supplier_dashboard','grid'),('供应商档案','workbench:supplier_records','idcard'),('准入管理','workbench:supplier_admissions','file'),
                 ('合同与履约','workbench:supplier_performance','file'),('评价与评级','workbench:supplier_evaluations','chart')]]
             # The dashboard root is a prefix of all supplier pages.
             for tab in tabs:

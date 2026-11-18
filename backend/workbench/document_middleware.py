@@ -30,6 +30,8 @@ class DocumentPermissionsMiddleware:
                 if getattr(response,'streaming',False):
                     response.close()
                 return HttpResponseForbidden('原件下载或导出需要独立授权')
+            if actor and response.status_code==403 and getattr(request,'resolver_match',None) and request.resolver_match.url_name in ('business_work_new','business_work','supplier_admission','supplier_admission_new','intake_pending','intake_master_batch','business_master_detail','supplier_history','supplier_history_amounts','supplier_history_detail'):
+                access.audit(actor,'workflow_denied',route=request.resolver_match.url_name,method=request.method)
             if actor and response.status_code==200 and response.get('Content-Disposition','').startswith('attachment'):
                 access.audit(actor,'export_response',route=request.path)
             return response
@@ -49,7 +51,7 @@ class DocumentPermissionsMiddleware:
             return redirect_to_login(request.get_full_path())
         admin=access.is_admin(actor)
         # Existing navigation URLs become the integrated secure views.
-        if name in ('intake_upload','native_excel_upload') or (name=='intake_pending' and not admin):
+        if name in ('intake_upload','native_excel_upload'):
             from .document_views import uploads
             return uploads(request)
         if name=='integration_users' and request.GET.get('legacy')!='1':
@@ -190,6 +192,40 @@ class DocumentPermissionsMiddleware:
             from .document_business import require_contract
             require_contract(actor,kwargs['contract_id'])
             if request.FILES:raise PermissionDenied('附件先经资料上传审核')
+            return None
+        if name in ('supplier_history','supplier_history_amounts','supplier_history_detail'):
+            if kwargs.get('pk'):
+                from backend.suppliers.models import HistoricalContract
+                from .pending_scope import historical_rows
+                if not historical_rows(actor,HistoricalContract.objects.filter(pk=kwargs['pk'])).exists():raise PermissionDenied('历史合同不在处理范围')
+            return None
+        if name in ('intake_pending','intake_master_batch','intake_auto_confirm','business_master_index','business_master_detail','business_candidate_source','native_excel_quality'):
+            if kwargs.get('candidate_id'):
+                from backend.suppliers.models import BusinessMasterCandidate
+                from .pending_scope import require_candidate
+                candidate=BusinessMasterCandidate.objects.filter(pk=kwargs['candidate_id']).first()
+                if not candidate:raise PermissionDenied('候选不可用')
+                require_candidate(actor,candidate,'export' if request.GET.get('export') else 'copy')
+            if name=='business_candidate_source':
+                from .document_views import preview
+                from .pending_scope import require_candidate
+                require_candidate(actor,candidate)
+                try:source=candidate.payload['sources'][kwargs['index']]
+                except (IndexError,KeyError):raise PermissionDenied('资料不可用')
+                occurrence=access.occurrence_for(source['path'],source['sha256'],actor,'preview')
+                if not occurrence:raise PermissionDenied('资料不可用')
+                return preview(request,occurrence.pk)
+            return None
+        if name in ('supplier_approval','supplier_approvals'):
+            if kwargs.get('approval_id'):
+                from backend.suppliers.models import SupplierApproval
+                from .pending_scope import require_approval
+                item=SupplierApproval.objects.filter(pk=kwargs['approval_id']).first()
+                if not item:raise PermissionDenied('审批不可用')
+                require_approval(actor,item)
+            return None
+        if name in ('supplier_admissions','supplier_admission_new','supplier_admission'):
+            if request.FILES:raise PermissionDenied('申请附件先通过资料上传与独立审核')
             return None
         if name in ('supplier_record','supplier_record_action'):
             from .business_scope import require_supplier

@@ -1,5 +1,7 @@
 """资料中心: one upload entry and one list of things that need a person."""
 import collections
+from django.db import transaction
+import uuid
 from django.db.models import Count
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -131,10 +133,10 @@ def ask_about(source, name):
     return '/assistant/?' + urlencode({'q': f'分析刚上传的价格表“{name}”（{path}）：主要清单项有哪些，单价和历史同类相比是否偏高或偏低，有没有金额不符或重复的行。'})
 
 
-def master_problems():
+def master_problems(actor=None):
     """Pending master-data candidates grouped by why the program could not confirm them."""
     groups = collections.defaultdict(list)
-    for candidate in master_data.pending_candidates():
+    for candidate in master_data.pending_candidates(actor):
         _, problem = master_data.auto_plan(candidate)
         groups[(problem or '无冲突，可自动确认').split('：')[0]].append(candidate)
     return sorted(({'reason': reason, 'count': len(items), 'examples': items[:8]} for reason, items in groups.items()), key=lambda g: -g['count'])
@@ -146,11 +148,12 @@ def pending(request):
     user = request.user
     from .home_data import my_todos
     from backend.suppliers.todo import supplier_todos
-    sources = NativeExcelSource.objects.filter(parsing_state__in=list(PARSE_PROBLEMS)).order_by('-created_at')
+    from .pending_scope import native_sources,limited
+    sources = native_sources(user).filter(parsing_state__in=list(PARSE_PROBLEMS)).order_by('-created_at')
     context = {
         'todos': my_todos(user, limit=50),
         'parse_failures': sources.count(), 'parse_examples': list(sources[:8]),
-        'amount_mismatches': NativeExcelPriceCandidate.objects.filter(amount_check='MONEY_MISMATCH_REVIEW')
+        'amount_mismatches': NativeExcelPriceCandidate.objects.filter(source__in=native_sources(user),amount_check='MONEY_MISMATCH_REVIEW')
             .exclude(technical_resolution__disposition__in=['COST_ANALYSIS_NOT_BOQ', 'COLUMN_ALIGNED_ARITHMETIC']).count(),
         'can_master': user.has_perm('suppliers.review_business_master'),
         'supplier_todos': supplier_todos(user),
@@ -158,16 +161,25 @@ def pending(request):
     if context['can_master']:
         try:
             master_data.require(user)
-            from backend.suppliers.models import HistoricalContract
-            from backend.suppliers import contract_amounts
-            context['amount_open'] = {'extracted': HistoricalContract.objects.filter(state='confirmed', contract__isnull=True, amount_state__in=contract_amounts.EXTRACTED).count(),
-                                      'anomaly': HistoricalContract.objects.exclude(state__in=('excluded', 'income')).filter(amount_state__in=contract_amounts.ANOMALIES).count()}
-            context['history_open'] = dict(HistoricalContract.objects.filter(state__in=('auto', 'pending', 'conflict')).values_list('state').annotate(n=Count('id')))
-            context['master_groups'] = master_problems()
+            from backend.suppliers import contract_amounts,history
+            from .pending_scope import historical_rows
+            history_rows=historical_rows(user,history.visible(user))
+            context['amount_open'] = {'extracted': history_rows.filter(state='confirmed', contract__isnull=True, amount_state__in=contract_amounts.EXTRACTED).count(),
+                                      'anomaly': history_rows.exclude(state__in=('excluded', 'income')).filter(amount_state__in=contract_amounts.ANOMALIES).count()}
+            context['history_open'] = dict(history_rows.filter(state__in=('auto', 'pending', 'conflict')).values_list('state').annotate(n=Count('id')))
+            context['master_groups'] = master_problems(user)
             context['master_total'] = sum(g['count'] for g in context['master_groups'])
             context.update(proposal_page(request))
         except PermissionDenied:
             context['can_master'] = False
+    if limited(user):
+        context['scoped_queue']=True
+        from .admission_scope import visible
+        from django.urls import reverse
+        context['supplier_todos'] += [{'kind':'准入资料','title':i.name,'what':(i.basic.get('_nas_scope_v1') or {}).get('status','draft'),
+            'url':reverse('workbench:supplier_admission',args=[i.pk]),'urgent':False} for i in visible(user).filter(state='draft')]
+        from . import document_access as access
+        access.audit(user,'pending_queue_view',master=context.get('master_total',0),supplier_todos=len(context['supplier_todos']),price_todos=len(context['todos']))
     return render(request, 'workbench/intake_pending.html', context)
 
 
@@ -179,7 +191,7 @@ def proposal_page(request):
     from urllib.parse import urlencode
     from django.core.paginator import Paginator
     q = request.GET.get('mq', '').strip()[:100]
-    candidates = master_data.pending_candidates().filter(kind='contract')
+    candidates = master_data.pending_candidates(request.user).filter(kind='contract')
     if q:
         candidates = candidates.filter(title__icontains=q)
     rows = []
@@ -195,11 +207,18 @@ def proposal_page(request):
 
 @login_required
 @require_POST
+@transaction.atomic
 def master_batch(request):
     """Confirms or sets aside the ticked candidates; every confirmation records who checked the originals."""
     master_data.require(request.user)
     selected = request.POST.getlist('selected')
     action = request.POST.get('action')
+    from .pending_scope import require_candidate
+    try:identities=[uuid.UUID(x) for x in selected[:50]]
+    except (ValueError,TypeError):raise PermissionDenied('候选编号无效')
+    selected_items=list(BusinessMasterCandidate.objects.filter(pk__in=identities))
+    if len(selected_items)!=len(set(identities)):raise PermissionDenied('部分候选不可用')
+    for item in selected_items:require_candidate(request.user,item)
     note = request.POST.get('note', '')
     if not selected:
         messages.error(request, '请先勾选要处理的合同')

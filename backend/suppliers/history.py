@@ -380,6 +380,8 @@ def confirm(actor, row, *, supplier_name='', values=None, note='', ledger=True):
     actor = master_data.require(actor)
     with transaction.atomic():
         row = HistoricalContract.objects.select_for_update().get(pk=row.pk)
+        from backend.workbench.pending_scope import require_historical
+        require_historical(actor,row,supplier_name)
         if row.decided_by_id:
             raise ValidationError('“%s”已由 %s 处理，不能重复确认' % (row.title, row.decided_by))
         if row.kind == 'income':
@@ -389,6 +391,7 @@ def confirm(actor, row, *, supplier_name='', values=None, note='', ledger=True):
             raise ValidationError('“%s”没有识别出供应商，请填写供应商全称' % row.title)
         if role(name) != 'party':
             raise ValidationError('“%s”不像供应商全称（我方单位、银行或句子片段）' % name[:40])
+        require_historical(actor,row,name)
         supplier, _ = supplier_for(name, supplier_index(), actor)
         facts_ = dict(row.facts)
         entered = {k: str(v).strip() for k, v in (values or {}).items() if str(v or '').strip()}
@@ -451,6 +454,8 @@ def verify_amount(actor, row, *, amount, signed_date, contract_number='', note='
     actor = master_data.require(actor)
     with transaction.atomic():
         row = HistoricalContract.objects.select_for_update().select_related('supplier', 'contract').get(pk=row.pk)
+        from backend.workbench.pending_scope import require_historical
+        require_historical(actor,row)
         if row.state != 'confirmed' or row.supplier is None:
             raise ValidationError('“%s”的供应商归属尚未确认，请先确认供应商' % row.title[:40])
         if row.contract_id:
@@ -488,6 +493,8 @@ def exclude(actor, row, note):
     from django.utils import timezone
     from . import master_data
     actor = master_data.require(actor)
+    from backend.workbench.pending_scope import require_historical
+    require_historical(actor,row)
     if row.decided_by_id:
         raise ValidationError('“%s”已处理' % row.title)
     if len(note.strip()) < 4:

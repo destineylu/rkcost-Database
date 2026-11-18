@@ -21,6 +21,13 @@ def ledger_ids(user,action='copy'):
     if scope is not None:qs=qs.filter(supplier_id__in=scope)
     for ledger in qs:
         rows=list(HistoricalContract.objects.filter(contract=ledger))
+        from backend.suppliers.models import BusinessMasterDecision
+        decisions=list(BusinessMasterDecision.objects.filter(contract=ledger,outcome='confirmed').select_related('candidate'))
+        if not rows and decisions:
+            from .pending_scope import sources_visible
+            if all(sources_visible(d.candidate.payload,visible) for d in decisions) and all(price_source_visible(key,visible) for key in ledger.price_sources.values_list('excel_source_id',flat=True)):
+                result.add(ledger.pk)
+            continue
         if not rows or any(r.state!='confirmed' or r.supplier_id!=ledger.supplier_id or not r.sources for r in rows):continue
         if not all((access.canonical_path(item.get('path','')),item.get('sha256')) in visible for r in rows for item in r.sources):continue
         if not all(price_source_visible(key,visible) for key in SupplierQuoteSource.objects.filter(contract=ledger).values_list('excel_source_id',flat=True)):continue
@@ -75,6 +82,9 @@ def complete_suppliers(user,action='copy'):
 
 
 def require_ledger(user,pk):
+    import uuid
+    try:pk=uuid.UUID(str(pk))
+    except (ValueError,TypeError):pk=None
     if pk not in ledger_ids(user):
         access.audit(user,'business_denied',contract_id=str(pk))
         raise PermissionDenied('合同及关联资料未完整授权')

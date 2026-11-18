@@ -375,6 +375,8 @@ def choose_value(actor, row, amount, note):
     from . import master_data
     from .history import log
     actor = master_data.require(actor)
+    from backend.workbench.pending_scope import require_historical
+    require_historical(actor,row)
     if row.amount_state not in ('multiple', 'unclear'):
         raise ValidationError('只有金额存在歧义的合同才能选定候选金额')
     picked = next((c for c in row.amount_candidates if c['amount'] == amount), None)

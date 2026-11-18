@@ -67,16 +67,19 @@ def contract_queryset(actor):
 @login_required
 @require_GET
 def master_index(request):
-    master_data.require(request.user);qs=BusinessMasterCandidate.objects.all().order_by('kind','title');q=request.GET.get('q','')[:150];kind=request.GET.get('kind','')
+    master_data.require(request.user)
+    from .pending_scope import candidates
+    qs=candidates(request.user,action='export' if request.GET.get('export') else 'copy').order_by('kind','title');q=request.GET.get('q','')[:150];kind=request.GET.get('kind','')
     if q:qs=qs.filter(title__icontains=q)
     if kind in ('contract','supplier'):qs=qs.filter(kind=kind)
     page=Paginator(qs,35).get_page(request.GET.get('page'))
     rows=[{'candidate':c,'latest':master_data.latest(c)} for c in page]
     if request.GET.get('export')=='xlsx':
+        request.document_export_checked=True
         from .unified_price_views import workbook_bytes
         data=workbook_bytes(([c.kind,c.title,c.snapshot_sha256,json.dumps(c.payload,ensure_ascii=False)] for c in qs),['候选类型','名称/合同包','原始快照SHA256','原始字段和证据（候选未确权）'])
         response=HttpResponse(data,content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');response['Content-Disposition']='attachment; filename="business-master-candidates.xlsx"';return response
-    return render(request,'workbench/business/master_index.html',{'rows':rows,'page':page,'q':q,'kind':kind,'counts':{'contracts':BusinessMasterCandidate.objects.filter(kind='contract').count(),'suppliers':BusinessMasterCandidate.objects.filter(kind='supplier').count(),'confirmed':BusinessMasterDecision.objects.filter(outcome='confirmed').count()},'nav':'business_master'})
+    return render(request,'workbench/business/master_index.html',{'rows':rows,'page':page,'q':q,'kind':kind,'counts':{'contracts':candidates(request.user).filter(kind='contract').count(),'suppliers':candidates(request.user).filter(kind='supplier').count(),'confirmed':BusinessMasterDecision.objects.filter(outcome='confirmed',candidate__in=candidates(request.user)).count()},'nav':'business_master'})
 
 @login_required
 @require_http_methods(['GET','POST'])
@@ -90,11 +93,13 @@ def master_detail(request,candidate_id):
             master_data.decide(request.user,candidate.pk,outcome=outcome,data=data,reason=request.POST.get('reason',''),expected_decision=request.POST.get('expected_decision',''),idempotency_key=request.POST.get('request_key'))
             messages.success(request,'审核记录已保存；仅业务确认会进入原主数据台账，未批准任何价格。');return redirect('workbench:business_master_detail',candidate_id=candidate.pk)
         except EXPECTED as exc:issue=issue_text(exc)
+    from .pending_scope import require_candidate,limited
+    require_candidate(request.user,candidate)
     latest=master_data.latest(candidate);values=request.POST.dict() if issue else latest.data if latest else {}
     match_path=Path(__file__).resolve().parents[2]/'runtime/registry/business-phase/供应商名称候选匹配.json'
     matches=[m for m in json.loads(match_path.read_text(encoding='utf8')) if candidate.title in (m['left'],m['right'])] if candidate.kind=='supplier' and match_path.exists() else []
     return render(request,'workbench/business/master_detail.html',{'candidate':candidate,'latest':latest,'values':values,'supplier_name_initial':values.get('supplier_name') or candidate.payload.get('name',''),'issue':issue,'request_key':uuid.uuid4(),
-        'suppliers':Supplier.objects.all(),'projects':SupplierProject.objects.all(),'parent_contracts':SupplierContract.objects.filter(record_state='verified'),'matches':matches,'decisions':candidate.decisions.select_related('actor').order_by('-created_at'),'nav':'business_master'},status=400 if issue else 200)
+        'suppliers':__import__('backend.workbench.business_scope',fromlist=['complete_suppliers']).complete_suppliers(request.user) if limited(request.user) else Supplier.objects.all(),'projects':SupplierProject.objects.filter(supplier_contracts__pk__in=__import__('backend.workbench.business_scope',fromlist=['ledger_ids']).ledger_ids(request.user)).distinct() if limited(request.user) else SupplierProject.objects.all(),'parent_contracts':SupplierContract.objects.filter(record_state='verified',pk__in=__import__('backend.workbench.business_scope',fromlist=['ledger_ids']).ledger_ids(request.user)) if limited(request.user) else SupplierContract.objects.filter(record_state='verified'),'matches':[] if limited(request.user) else matches,'decisions':candidate.decisions.select_related('actor').order_by('-created_at'),'nav':'business_master'},status=400 if issue else 200)
 
 @login_required
 @require_GET
@@ -334,21 +339,31 @@ def work_new(request,contract_id):
     rules=[r for r in RuleVersion.objects.filter(contract=contract,state='approved').order_by('-version') if settlement.state('rule',r.pk)=='approved'][:1]
     preview_key=request.POST.get('preview_key') or request.GET.get('preview_key');preview=request.session.get('business_work_previews',{}).get(preview_key,{})
     if preview and preview.get('contract_id')!=str(contract.pk):raise PermissionDenied('上传预览不属于当前协议')
+    from . import document_access as access
+    secure=access.enabled() and not access.is_admin(request.user)
+    if secure and preview:
+        from .scoped_work import validate_preview
+        validate_preview(request.user,contract,preview)
     rows=preview.get('rows',[{'name':'','specification':'','unit':'','quantity':'','measurement_evidence_id':''}])
     if request.method=='POST':
         try:
             if request.POST.get('action')=='upload':
-                uploaded=request.FILES.get('file')
-                if not uploaded or uploaded.size>15*1024*1024 or Path(uploaded.name).suffix.lower() not in ('.xls','.xlsx','.xlsm'):raise ValidationError('请选择15MB以内的Excel工单或工程量清单')
-                directory=Path(settings.WORKBENCH_ROOT)/'formal-work-uploads';directory.mkdir(parents=True,exist_ok=True)
-                content=b''.join(uploaded.chunks());sha=hashlib.sha256(content).hexdigest();target=directory/(sha+Path(uploaded.name).suffix.lower())
-                if not target.exists():target.write_bytes(content)
-                elif hashlib.sha256(target.read_bytes()).hexdigest()!=sha:raise ValidationError('已保存原件损坏，不自动覆盖')
-                from backend.settlement.import_work import preview_workbook
-                grant_ids=[int(x) for x in request.POST.getlist('grant_users')]
-                rows=preview_workbook(request.user,contract,target,sha,grant_ids)
+                if secure:
+                    from .scoped_work import preview_upload
+                    authorized_preview=preview_upload(request.user,contract,request.POST.get('upload_id'))
+                    rows=authorized_preview['rows']
+                else:
+                    uploaded=request.FILES.get('file')
+                    if not uploaded or uploaded.size>15*1024*1024 or Path(uploaded.name).suffix.lower() not in ('.xls','.xlsx','.xlsm'):raise ValidationError('请选择15MB以内的Excel工单或工程量清单')
+                    directory=Path(settings.WORKBENCH_ROOT)/'formal-work-uploads';directory.mkdir(parents=True,exist_ok=True)
+                    content=b''.join(uploaded.chunks());sha=hashlib.sha256(content).hexdigest();target=directory/(sha+Path(uploaded.name).suffix.lower())
+                    if not target.exists():target.write_bytes(content)
+                    elif hashlib.sha256(target.read_bytes()).hexdigest()!=sha:raise ValidationError('已保存原件损坏，不自动覆盖')
+                    from backend.settlement.import_work import preview_workbook
+                    grant_ids=[int(x) for x in request.POST.getlist('grant_users')]
+                    rows=preview_workbook(request.user,contract,target,sha,grant_ids)
                 if len(rows)>500:raise ValidationError('单工单最多500行，请按工程拆分')
-                preview_key=uuid.uuid4().hex;previews=dict(request.session.get('business_work_previews',{}));previews[preview_key]={'contract_id':str(contract.pk),'rows':rows}
+                preview_key=uuid.uuid4().hex;previews=dict(request.session.get('business_work_previews',{}));previews[preview_key]=authorized_preview if secure else {'contract_id':str(contract.pk),'rows':rows}
                 while len(previews)>10:previews.pop(next(iter(previews)))
                 request.session['business_work_previews']=previews;return redirect(request.path+'?preview_key='+preview_key)
             if request.POST.get('checked')!='yes':raise ValidationError('请明确核对工单、工程量和协议价格')
@@ -379,7 +394,7 @@ def work_new(request,contract_id):
             return redirect('workbench:business_work',work_id=created[0].pk)
         except EXPECTED as exc:issue=issue_text(exc)
     return render(request,'workbench/business/work_new.html',{'contract':contract,'rows':rows,'publications':publications,'rules':rules,'preview_key':preview_key or '',
-        'users':get_user_model().objects.filter(is_active=True).exclude(username__startswith='system-'),'grouped_preview':any(row.get('work_key') for row in rows),'issue':issue,'request_key':uuid.uuid4(),'nav':'framework'},status=400 if issue else 200)
+        'secure_import':secure,'approved_work_uploads':__import__('backend.workbench.reviewed_uploads',fromlist=['approved']).approved(request.user,contract.cluster_id,excel=True) if secure else [],'users':get_user_model().objects.filter(is_active=True).exclude(username__startswith='system-'),'grouped_preview':any(row.get('work_key') for row in rows),'issue':issue,'request_key':uuid.uuid4(),'nav':'framework'},status=400 if issue else 200)
 
 @login_required
 @require_http_methods(['GET','POST'])

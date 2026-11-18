@@ -18,10 +18,24 @@ def _measurement_rows(occurrence,rows,sha256,extras):
     return proofs,result
 
 @transaction.atomic
-def preview_workbook(actor,agreement,path,sha256,grant_user_ids):
+def preview_workbook(actor,agreement,path,sha256,grant_user_ids,*,occurrence=None):
+    if occurrence is not None:
+        from backend.workbench.reviewed_uploads import checked
+        from backend.core.document_models import DocumentUpload
+        from backend.settlement.services import require_access
+        from django.core.exceptions import PermissionDenied
+        from backend.catalog.linking import current_link
+        require_access(actor,agreement,'core.submit_work_order')
+        item=DocumentUpload.objects.filter(occurrence=occurrence).first()
+        if not item:raise PermissionDenied('非已审核资料')
+        current,expected_path=checked(actor,item.pk,agreement.cluster_id,excel=True)
+        if expected_path.resolve()!=path.resolve() or sha256!=current.sha256:raise PermissionDenied('附件身份不匹配')
+        head=current_link(occurrence.pk)
+        if head and (head.contract_id!=agreement.pk or head.state!='confirmed'):raise PermissionDenied('附件已属其他合同')
     rows,issues=rows_from_boq(path)
     if issues or not rows:raise ValueError('清单表头或工程量需要核对：'+'；'.join(issues[:8]))
-    occurrence=verified_source(path,sha256,actor,grant_user_ids=grant_user_ids)
+    scoped_occurrence=occurrence is not None
+    if occurrence is None:occurrence=verified_source(path,sha256,actor,grant_user_ids=grant_user_ids)
     from scripts.ingest_native_reorganized_excel import iter_workbook,text
     extras={}
     aliases={'工单编号':'work_key','工程项目':'project_name','工作日期':'work_date','实际施工日期':'work_date','协议单价编号':'publication_id'}
@@ -39,7 +53,12 @@ def preview_workbook(actor,agreement,path,sha256,grant_user_ids):
                 extras[(sheet,rid)]=record
     proofs,result=_measurement_rows(occurrence,rows,sha256,extras)
     # One source binding proves the document; the remaining row locators stay in Evidence.
-    confirm_links(actor,agreement,[proofs[0]],'本人确认上传文件是本协议工单工程量附件；具体工程量仍待独立审核')
+    if scoped_occurrence:
+        from backend.catalog.linking import current_link,link_work_attachment
+        if not current_link(occurrence.pk):
+            link_work_attachment(occurrence=occurrence,contract=agreement,evidence_ids=[proofs[0].pk],actor=actor,work_key='已审核Excel附件预览',idempotency_key=uuid.uuid4())
+    else:
+        confirm_links(actor,agreement,[proofs[0]],'本人确认上传文件是本协议工单工程量附件；具体工程量仍待独立审核')
     return result
 
 

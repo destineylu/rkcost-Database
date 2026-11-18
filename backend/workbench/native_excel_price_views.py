@@ -146,6 +146,10 @@ def partial_detail(request,item_id):
 @login_required
 @permission_required('core.view_nativeexcelpricecandidate',raise_exception=True)
 def quality(request):
+    from .pending_scope import limited
+    if limited(request.user):
+        from .pending_scope import quality_context
+        return render(request,'workbench/native_excel_quality.html',quality_context(request.user))
     from backend.core.models import NativeExcelPartialPriceEvidence,ExcelIntegrationRun,PriceEvidenceRelation
     from backend.ingestion.native_excel_integration import VERSION
     groups=list(NativeExcelPriceCandidate.objects.filter(amount_check='MONEY_MISMATCH_REVIEW')
