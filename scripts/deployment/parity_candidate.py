@@ -9,6 +9,7 @@ STAGE = ROOT/'functional-parity-prep-20261117'
 IMAGE = 'rongke-business:functional-parity-20261117'
 WEB = 'rongke-parity-web-20261117'
 OFFICE = 'rongke-parity-office-20261117'
+NETWORK = 'rongke-parity-20261117'
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
@@ -21,13 +22,13 @@ def start():
     recipe=STAGE/'Dockerfile'
     recipe.write_text(recipe.read_text().replace('COPY tests /app/tests\n',''))
     run('docker','build','-t',IMAGE,'-f',str(STAGE/'Dockerfile'),str(STAGE/'source'))
-    run('docker','network','create','--internal','rongke-parity-20261117')
+    run('docker','network','create','--internal',NETWORK)
     volumes = [
         (STAGE/'data/NAS_BUSINESS_COPY','/data/NAS_BUSINESS_COPY','ro'),
         (STAGE/'data/database','/data/database','rw'), (STAGE/'data/runtime','/data/runtime','rw'),
         (ROOT/'originals','/originals','ro'), (STAGE/'config','/config','ro'),
         (STAGE/'logs','/logs','rw'), (STAGE/'jobs','/office-jobs','rw')]
-    command = ['docker','run','-d','--name',WEB,'--network','rongke-parity-20261117','--user','1000:10',
+    command = ['docker','run','-d','--name',WEB,'--network',NETWORK,'--user','1000:10',
         '--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--memory','4g','--pids-limit','192',
         '--tmpfs','/tmp:rw,nosuid,noexec,size=256m,uid=1000,gid=10',
         '-e','DJANGO_SETTINGS_MODULE=backend.settings_nas_business','-e','OFFICE_PREVIEW_ROOT=/office-jobs']

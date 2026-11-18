@@ -49,7 +49,7 @@ class DocumentPermissionsMiddleware:
             return redirect_to_login(request.get_full_path())
         admin=access.is_admin(actor)
         # Existing navigation URLs become the integrated secure views.
-        if name in ('intake_upload','native_excel_upload','intake_pending'):
+        if name in ('intake_upload','native_excel_upload') or (name=='intake_pending' and not admin):
             from .document_views import uploads
             return uploads(request)
         if name=='integration_users' and request.GET.get('legacy')!='1':
@@ -60,7 +60,8 @@ class DocumentPermissionsMiddleware:
             from .document_views import library
             return library(request)
         if name=='home' and not admin:
-            return redirect('workbench:document_library')
+            from .scoped_home import home
+            return home(request)
         if name and name.startswith('document_'):
             if name=='document_download':
                 request.document_export_checked=True
@@ -119,6 +120,8 @@ class DocumentPermissionsMiddleware:
             kind=kwargs.get('kind') or {'native_excel_price_detail':'NATIVE','native_excel_partial_detail':'PARTIAL','excel_price_intake_detail':'EXCEL','pdf_price_intake_detail':'PDF'}[name]
             if not unified_queryset({'kind':kind,'record':str(kwargs['item_id']),'include_pdf':'yes'},actor=actor).exists():
                 raise PermissionDenied('资料不可用')
+            if name=='unified_price_relations':
+                return None  # The original relation view now scopes every endpoint.
             # The old relation page can expose associated records outside scope.
             from .document_views import preview
             if kind=='PDF':
@@ -181,10 +184,32 @@ class DocumentPermissionsMiddleware:
             if not request.user.has_perm('suppliers.view_supplier'):
                 raise PermissionDenied('需要既有供应商查询权限')
             return None
-        if name in ('supplier_dashboard_classic','supplier_contracts','supplier_detail','supplier_contract_detail','supplier_records','supplier_record','projects','supplier_performance','supplier_contract_performance'):
+        if name in ('framework_agreements','framework_agreement_detail'):
+            return None  # Both original views project package/file scope before rendering.
+        if name=='framework_controls':
+            from .document_business import require_contract
+            require_contract(actor,kwargs['contract_id'])
+            if request.FILES:raise PermissionDenied('附件先经资料上传审核')
+            return None
+        if name in ('supplier_record','supplier_record_action'):
+            from .business_scope import require_supplier
+            require_supplier(actor,kwargs['supplier_id'])
+            access.audit(actor,'business_access',route=name,method=request.method,supplier_id=str(kwargs['supplier_id']))
+            return None
+        if name in ('supplier_contract_performance','supplier_evaluation','supplier_evaluation_new','supplier_evaluations','supplier_records','supplier_performance'):
+            from .business_scope import require_ledger
+            from backend.suppliers.models import SupplierEvaluation
+            if name=='supplier_contract_performance':require_ledger(actor,kwargs['contract_id'])
+            if name=='supplier_evaluation':
+                contract=SupplierEvaluation.objects.filter(pk=kwargs['evaluation_id']).values_list('contract_id',flat=True).first()
+                require_ledger(actor,contract)
+            if request.FILES:raise PermissionDenied('附件须先经资料上传审核')
+            access.audit(actor,'business_access',route=name,method=request.method)
+            return None
+        if name in ('supplier_dashboard_classic','supplier_contracts','supplier_detail','supplier_contract_detail','supplier_records','projects','supplier_performance'):
             from .document_business import supplier_read
             return supplier_read(request,supplier_id=kwargs.get('supplier_id'),contract_id=kwargs.get('contract_id'))
-        if name in ('analysis_reference','analysis_report','analysis_report_ask'):
+        if name in ('analysis_reference','analysis_report','analysis_report_ask','cost_analytics','cost_indicator_group'):
             if not access.Policy(actor).occurrences('ai').exists():
                 raise PermissionDenied('需要AI读取资料授权')
             if request.GET.get('export') and kwargs.get('report_id'):

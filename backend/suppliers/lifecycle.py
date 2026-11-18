@@ -441,6 +441,7 @@ def record_event(actor, supplier, values):
     return event
 
 
+@transaction.atomic
 def save_evaluation(actor, evaluation, inputs, fields):
     """Saves a draft and its program-computed scores; confirmation is a separate, second-person step."""
     actor = need(actor, 'evaluate_supplier')
@@ -463,6 +464,7 @@ def save_evaluation(actor, evaluation, inputs, fields):
     if not evaluation.evaluator_id:
         evaluation.evaluator = actor
     evaluation.save()
+    log(actor,'supplier_evaluation_draft_saved',evaluation,{'contract_id':str(evaluation.contract_id),'items':evaluation.items,'grade':evaluation.grade})
     return evaluation, result
 
 

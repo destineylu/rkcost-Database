@@ -19,6 +19,7 @@
   {% if perms.suppliers.view_supplier %}<a class="quick-card" href="{% url 'workbench:supplier_dashboard' %}"><span class="quick-icon"><svg class="icon"><use href="#i-building"/></svg></span><strong>供应商驾驶舱</strong><span>合作地图、全景画像与报价对比</span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
 </div>
 
+{% if scoped_home %}<p class="data-note">以下统计、报价、报告及待办仅包含当前账号已获授权的资料和业务。</p>{% endif %}
 {% if can_status %}<section class="data-strip" aria-label="数据状态">
   <div><span>历史参考记录</span><b>{{ status.history_rows }}</b><small>候选，不代表批准</small></div>
   <div><span>正式发布价格</span><b>{{ status.published }}</b><small>经提交人以外的一人确认</small></div>

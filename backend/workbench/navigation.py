@@ -112,7 +112,8 @@ def build(request):
         return {}
     from . import document_access
     if document_access.enabled() and not document_access.is_admin(user):
-        items=[{'key':'data','label':'资料检索','icon':'folder','url':reverse('workbench:document_library'),'active':request.path.startswith(('/file-library/','/contract-search/'))},
+        items=[{'key':'home','label':'工作台','icon':'home','url':reverse('workbench:home'),'active':request.path=='/'},
+               {'key':'data','label':'资料检索','icon':'folder','url':reverse('workbench:document_library'),'active':request.path.startswith(('/file-library/','/contract-search/'))},
                {'key':'upload','label':'上传与审核','icon':'upload','url':reverse('workbench:document_uploads'),'active':request.path.startswith('/data/')}]
         if user.has_perm('core.view_nativeexcelpricecandidate'):
             items += [{'key':'reference','label':'价格搜索','icon':'search','url':reverse('workbench:unified_prices'),'active':request.path.startswith('/prices/')},
@@ -123,7 +124,15 @@ def build(request):
             items.append({'key':'business','label':'协议与审批','icon':'stamp','url':reverse('workbench:framework_hub'),'active':request.path.startswith(('/framework/','/business/'))})
         items += [{'key':'quotes','label':'工程报价','icon':'calc','url':reverse('workbench:quotations'),'active':request.path.startswith('/quotations/')}]
         items.append({'key':'help','label':'使用指南','icon':'book','url':reverse('workbench:help'),'active':request.path.startswith('/help/')})
-        return {'nav_groups':[{'title':'工作台','items':items}], 'nav_module':{'label':'资料与业务'},'nav_tabs':[]}
+        tabs=[]
+        if request.path.startswith('/suppliers/') and user.has_perm('suppliers.view_supplier'):
+            tabs=[{'label':label,'url':reverse(name),'active':request.path.startswith(reverse(name)),'icon':icon}
+                for label,name,icon in [('供应商总览','workbench:supplier_dashboard','grid'),('供应商档案','workbench:supplier_records','idcard'),
+                ('合同与履约','workbench:supplier_performance','file'),('评价与评级','workbench:supplier_evaluations','chart')]]
+            # The dashboard root is a prefix of all supplier pages.
+            for tab in tabs:
+                if tab['url']==reverse('workbench:supplier_dashboard'):tab['active']=request.path==tab['url']
+        return {'nav_groups':[{'title':'工作台','items':items}], 'nav_module':{'label':'资料与业务'},'nav_tabs':tabs,'nav_title':'供应商管理'}
     path = request.path
     current = active_module(path)
     modules = {}

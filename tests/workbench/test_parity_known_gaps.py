@@ -1,9 +1,8 @@
-"""Executable unresolved parity gaps. Expected failures are NOT acceptance passes.
+"""Executable restored parity contracts; failures remain acceptance failures.
 
 Each test proves the legacy view is reachable with the same business identity,
 then requests the secure mode. Do not remove security checks to make these green.
 """
-from unittest import expectedFailure
 from unittest.mock import patch
 from django.contrib.auth.models import Permission
 from django.test import TestCase, override_settings
@@ -34,7 +33,6 @@ class KnownParityGapTests(TestCase):
             self.assertEqual(candidate.status_code,200)
             self.assertTemplateUsed(candidate,template)
 
-    @expectedFailure
     def test_full_business_employee_home_is_preserved(self):
         with override_settings(DOCUMENT_PERMISSIONS_ENABLED=False):
             original=self.client.get('/')
@@ -42,21 +40,17 @@ class KnownParityGapTests(TestCase):
         with override_settings(DOCUMENT_PERMISSIONS_ENABLED=True):
             self.assertEqual(self.client.get('/').status_code,200)
 
-    @expectedFailure
     def test_supplier_record_keeps_original_detail(self):
         self.equivalent_template('/suppliers/records/'+str(self.ledger.supplier_id)+'/',
             'workbench/suppliers_mgmt/record.html')
 
-    @expectedFailure
     def test_contract_performance_keeps_edit_form(self):
         self.equivalent_template('/suppliers/performance/'+str(self.ledger.pk)+'/',
             'workbench/suppliers_mgmt/contract.html')
 
-    @expectedFailure
     def test_supplier_evaluation_entry_is_available(self):
         self.equivalent_template('/suppliers/evaluations/','workbench/suppliers_mgmt/evaluations.html')
 
-    @expectedFailure
     def test_framework_controls_navigation_is_available(self):
         self.equivalent_template('/business/contracts/'+str(self.agreement.pk)+'/controls/',
             'workbench/business/framework_controls.html')

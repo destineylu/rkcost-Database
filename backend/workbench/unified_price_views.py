@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
@@ -176,6 +177,35 @@ def relations(request, kind, item_id):
         from backend.suppliers.services import scoped_suppliers
         key='NATIVE:'+str(source.pk) if source else 'PDF:'+record.source_sha256 if kind=='PDF' else record.source_id
         associations=SupplierQuoteSource.objects.filter(excel_source_id=key,supplier__in=scoped_suppliers(request.user)).select_related('supplier','contract','project')
+    from . import document_access as access
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import ledger_ids,complete_suppliers
+        from backend.ingestion.unified_prices import unified_queryset
+        from backend.core.models import SourceOccurrence
+        permitted={(access.canonical_path(o.original_path),o.asset.sha256) for o in access.Policy(request.user).occurrences('copy')}
+        cache={}
+        def endpoint(code,key):
+            identity=(code,str(key))
+            if identity in cache:return cache[identity]
+            ok=False
+            if code in models:
+                try:ok=unified_queryset({'kind':code,'record':str(key),'include_pdf':'yes'},actor=request.user).exists()
+                except (ValidationError,ValueError,TypeError):ok=False
+            elif code=='FILE':
+                files=list(NativeExcelSource.objects.filter(relative_path=key))
+                if files:
+                    ok=all((access.canonical_path(Path(f.original_root)/f.relative_path),f.source_sha256) in permitted for f in files)
+                else:
+                    candidates=list(SourceOccurrence.objects.filter(original_path=key).select_related('asset'))
+                    ok=bool(candidates) and all((access.canonical_path(o.original_path),o.asset.sha256) in permitted for o in candidates)
+            cache[identity]=ok
+            return ok
+        qs=[r for r in qs if endpoint(r.left_kind,r.left_key) and endpoint(r.right_kind,r.right_key)]
+        source_links=[r for r in source_links if endpoint(r.left_kind,r.left_key) and endpoint(r.right_kind,r.right_key)]
+        if request.user.has_perm('suppliers.view_supplier'):
+            associations=associations.filter(Q(contract_id__in=ledger_ids(request.user))|
+                Q(contract__isnull=True,project__isnull=True,supplier__in=complete_suppliers(request.user)))
+        access.audit(request.user,'price_relations',kind=kind,record=str(item_id),visible_relations=len(qs))
     return render(request, 'workbench/unified_relations.html', {'record': record, 'kind': kind, 'relations': qs,
         'source': source, 'source_links': source_links, 'nav': 'unified_prices','associations':associations})
 

@@ -15,7 +15,7 @@ def _authorize(user):
 @require_GET
 def index(request):
     _authorize(request.user)
-    agreements = framework_agreements.scan()
+    agreements = scoped_agreements(request.user)
     q = request.GET.get('q', '').strip()[:80]
     if q:
         agreements = [a for a in agreements if q.casefold() in a['name'].casefold()
@@ -32,13 +32,45 @@ def index(request):
 @require_GET
 def detail(request, key):
     _authorize(request.user)
-    agreement = framework_agreements.find(key)
+    agreement = next((a for a in scoped_agreements(request.user) if a["key"]==key),None)
     if agreement is None:
         raise Http404
     listed = [f['relative'] for f in agreement['price_files']]
     selected = request.GET.get('file') or (listed[0] if listed else '')
     if selected not in listed:
         selected = ''
-    sheets = framework_agreements.preview(agreement, selected) if selected else None
+    from . import document_access as access
+    secure=access.enabled() and not access.is_admin(request.user)
+    selected_file=next((f for f in agreement['files'] if f['relative']==selected),None)
+    sheets = framework_agreements.preview(agreement, selected) if selected and not secure else None
     return render(request, 'workbench/business/framework_agreement_detail.html', {
-        'agreement': agreement, 'selected': selected, 'sheets': sheets, 'nav': 'framework'})
+        'agreement': agreement, 'selected': selected, 'sheets': sheets, 'nav': 'framework','scoped_agreement':secure,'selected_file':selected_file})
+
+
+def scoped_agreements(user):
+    """Project package names and counts only through independently authorized files."""
+    from pathlib import Path
+    from . import document_access as access
+    agreements=framework_agreements.scan()
+    if not access.enabled() or access.is_admin(user):return agreements
+    visible={(access.canonical_path(o.original_path),o.asset.sha256):o for o in access.Policy(user).occurrences('search')}
+    rows=[]
+    for agreement in agreements:
+        files=[]
+        for item in agreement['files']:
+            path=framework_agreements.root()/agreement['name']/item['relative']
+            occurrence=visible.get((access.canonical_path(str(path)),framework_agreements.file_sha(path)))
+            if not occurrence:continue
+            item=dict(item,occurrence_id=occurrence.pk)
+            if item.get('source_id'):
+                from backend.core.models import NativeExcelSource
+                source=NativeExcelSource.objects.get(pk=item['source_id'])
+                if (access.canonical_path(str(Path(source.original_root)/source.relative_path)),source.source_sha256) not in visible:
+                    item.update(source_id=None,ingested=False,ingested_rows=0)
+            files.append(item)
+        if not files:continue
+        prices=[f for f in files if f['kind']=='price']
+        rows.append(dict(agreement,files=files,file_count=len(files),price_files=prices,
+            price_doc_count=sum(f['kind']=='price_doc' for f in files),contract_count=sum(f['kind']=='contract' for f in files),
+            ingested_price_files=sum(bool(f.get('ingested')) for f in prices),ingested_rows=sum(f.get('ingested_rows',0) for f in prices)))
+    return rows

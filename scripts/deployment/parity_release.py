@@ -17,6 +17,8 @@ ROOT=Path('/volume1/docker/rongke-workbench')
 STAGE=ROOT/'functional-parity-prep-20261117'
 RECEIPT=STAGE/'release-receipt.json'
 TAG='rongke-business:functional-parity-20261117'
+WEB='rongke-parity-web-20261117'
+KNOWN_GAP_TESTS=6
 BASE=['docker','compose','-f',str(ROOT/'compose.nas-business.yml'),'-f',str(ROOT/'compose.nas-cloudflare.yml'),'-f',str(ROOT/'compose.nas-office.yml')]
 
 def image(name):
@@ -48,11 +50,11 @@ def prepare():
         '\n      dockerfile: Dockerfile.nas-parity\n    environment:\n      OFFICE_PREVIEW_ROOT: /office-jobs\n'+
         '    volumes:\n      - ./data/office-preview:/office-jobs\n')
     planned=STAGE/'planned-compose.nas-office.yml';planned.write_text(text[:start]+replacement+text[end:])
-    data={'prepared_utc':stamp,'backup':str(backup),'old_web_image':old,'candidate_image':image('rongke-parity-web-20261117'),
+    data={'prepared_utc':stamp,'backup':str(backup),'old_web_image':old,'candidate_image':image(WEB),
         'candidate_tag':TAG,'database_backup_sha256':sha(backup/'registry.sqlite3'),
         'compose_hashes':{n:sha(ROOT/n) for n in names},'planned_compose_sha256':sha(planned),
         'retained_containers':{n:image(n) for n in ['rongke-business-office-1','rongke-business-proxy-1','rongke-business-embedding-1','cost-cloudflared']},
-        'database_migrations':False,'known_gap_tests':6,'full_functional_parity_accepted':False}
+        'database_migrations':False,'known_gap_tests':KNOWN_GAP_TESTS,'full_functional_parity_accepted':False}
     RECEIPT.write_text(json.dumps(data,indent=2));RECEIPT.chmod(0o600)
     print('Prepared consistent backup, pinned image receipt and planned Compose; live services unchanged')
 
@@ -85,7 +87,7 @@ def deploy(authorized):
         for name,value in data['retained_containers'].items():assert image(name)==value,name
     except Exception:
         rollback(True);raise
-    print('Web replaced; run authenticated role/document/business acceptance immediately. Six known gaps remain.')
+    print('Web replaced; run authenticated role/document/business acceptance immediately. Check the reviewed acceptance report for remaining limitations.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('action',choices=['prepare','deploy','rollback']);p.add_argument('--authorized',action='store_true')

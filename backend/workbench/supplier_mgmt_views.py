@@ -100,6 +100,10 @@ def records(request):
     q, status, category = request.GET.get('q', '').strip()[:100], request.GET.get('status', ''), request.GET.get('category', '')
     suppliers = scoped_suppliers(request.user).prefetch_related('qualifications__category', 'licenses').annotate(
         history=Count('historical_contracts', filter=Q(historical_contracts__state__in=('auto', 'confirmed'))))
+    from . import document_access as access
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import complete_suppliers
+        suppliers=suppliers.filter(pk__in=complete_suppliers(request.user))
     if request.GET.get('sort') != 'name':
         suppliers = suppliers.order_by('-history', 'name')   # the suppliers we worked with most come first
     if q:
@@ -156,6 +160,15 @@ def record_action(request, supplier_id):
     supplier = get_object_or_404(scoped_suppliers(request.user), pk=supplier_id)
     action = request.POST.get('action')
     home = reverse('workbench:supplier_record', args=[supplier.pk])
+    from . import document_access as access
+    if access.enabled() and not access.is_admin(request.user):
+        for field,model in [('rectification',Rectification),('target_approval',SupplierApproval),('target_evaluation',SupplierEvaluation)]:
+            if request.POST.get(field):
+                try:valid=model.objects.filter(pk=request.POST[field],supplier=supplier).exists()
+                except ValidationError:valid=False
+                if not valid:
+                    access.audit(request.user,'business_denied',route='supplier_record_action',field=field)
+                    raise PermissionDenied('操作对象不属于当前授权供应商')
     try:
         if action == 'license':
             lifecycle.need(request.user, 'manage_supplier_records')
@@ -303,6 +316,13 @@ def performance(request):
     view_perm(request.user)
     q = request.GET.get('q', '').strip()[:100]
     contracts = SupplierContract.objects.filter(supplier__in=scoped_suppliers(request.user)).exclude(record_state='void').select_related('supplier', 'project')
+    events=PerformanceEvent.objects.select_related('supplier','contract')
+    from . import document_access as access
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import ledger_ids,complete_suppliers
+        allowed=ledger_ids(request.user)
+        contracts=contracts.filter(pk__in=allowed)
+        events=events.filter(Q(contract_id__in=allowed)|Q(contract__isnull=True,supplier__in=complete_suppliers(request.user)))
     if q:
         contracts = contracts.filter(Q(contract_number__icontains=q) | Q(title__icontains=q) | Q(supplier__name__icontains=q))
     rows = []
@@ -311,7 +331,7 @@ def performance(request):
         rows.append({'contract': c, 'perf': perf, 'events': c.performance_events.count(), 'evaluated': c.evaluations.filter(state='confirmed').count(),
                      'due': bool(perf and perf.evaluation_due and perf.evaluation_due <= date.today() and not c.evaluations.filter(state='confirmed').exists())})
     return render(request, 'workbench/suppliers_mgmt/performance.html', {'page': Paginator(rows, 30).get_page(request.GET.get('page')), 'q': q,
-                  'events': PerformanceEvent.objects.select_related('supplier', 'contract')[:20]})
+                  'events': events[:20]})
 
 
 @login_required
@@ -320,6 +340,18 @@ def contract_performance(request, contract_id):
     view_perm(request.user)
     contract = get_object_or_404(SupplierContract.objects.filter(supplier__in=scoped_suppliers(request.user)), pk=contract_id)
     perf = ContractPerformance.objects.filter(contract=contract).first()
+    from . import document_access as access
+    qualifications=contract.supplier.qualifications.select_related('category')
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import complete_suppliers
+        if not complete_suppliers(request.user).filter(pk=contract.supplier_id).exists():
+            qualifications=qualifications.filter(pk=perf.qualification_id if perf else None)
+        if request.method=='POST' and request.POST.get('qualification'):
+            try:valid=qualifications.filter(pk=request.POST['qualification']).exists()
+            except ValidationError:valid=False
+            if not valid:
+                access.audit(request.user,'business_denied',route='contract_performance',contract_id=str(contract.pk))
+                raise PermissionDenied('资质不在当前合同可用范围')
     if request.method == 'POST':
         try:
             keys = ('qualification', 'service_scope', 'start_date', 'end_date', 'warranty_until', 'owner_name', 'evaluation_due')
@@ -329,7 +361,7 @@ def contract_performance(request, contract_id):
         except EXPECTED as exc:
             messages.error(request, issue(exc))
     return render(request, 'workbench/suppliers_mgmt/contract.html', {'contract': contract, 'perf': perf,
-                  'qualifications': contract.supplier.qualifications.select_related('category'), 'events': contract.performance_events.all(),
+                  'qualifications': qualifications, 'events': contract.performance_events.all(),
                   'evaluations': contract.evaluations.all()})
 
 
@@ -339,10 +371,17 @@ def contract_performance(request, contract_id):
 def evaluations(request):
     view_perm(request.user)
     year = request.GET.get('year', '')
+    from . import document_access as access
+    evaluations=SupplierEvaluation.objects.select_related('supplier','contract')
+    ratings=AnnualRating.objects.select_related('supplier','qualification__category')
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import ledger_ids, complete_suppliers
+        evaluations=evaluations.filter(contract_id__in=ledger_ids(request.user))
+        ratings=ratings.filter(supplier__in=complete_suppliers(request.user))
     return render(request, 'workbench/suppliers_mgmt/evaluations.html', {
-        'evaluations': SupplierEvaluation.objects.select_related('supplier', 'contract')[:100],
-        'ratings': AnnualRating.objects.select_related('supplier', 'qualification__category')[:100],
-        'suppliers': Supplier.objects.filter(evaluations__state='confirmed').distinct(), 'year': year or str(date.today().year - 1)})
+        'evaluations': evaluations[:100],
+        'ratings': ratings[:100],
+        'suppliers': Supplier.objects.filter(pk__in=evaluations.filter(state='confirmed').values('supplier_id')).distinct(), 'year': year or str(date.today().year - 1)})
 
 
 @login_required
@@ -350,6 +389,16 @@ def evaluations(request):
 def evaluation_new(request):
     view_perm(request.user)
     contracts = SupplierContract.objects.filter(supplier__in=scoped_suppliers(request.user)).exclude(record_state='void').select_related('supplier')
+    from . import document_access as access
+    if access.enabled() and not access.is_admin(request.user):
+        from .business_scope import ledger_ids
+        contracts=contracts.filter(pk__in=ledger_ids(request.user))
+        if request.method=='POST':
+            try:valid=contracts.filter(pk=request.POST.get('contract')).exists()
+            except ValidationError:valid=False
+            if not valid:
+                access.audit(request.user,'business_denied',route='evaluation_new')
+                raise PermissionDenied('评价合同不在授权范围')
     if request.method == 'POST':
         try:
             lifecycle.need(request.user, 'evaluate_supplier')
@@ -362,6 +411,7 @@ def evaluation_new(request):
             evaluation = SupplierEvaluation.objects.create(supplier=contract.supplier, contract=contract, qualification=qualification, table=table,
                                                            eval_type=request.POST.get('eval_type') or 'completion', period=request.POST.get('period') or str(date.today().year),
                                                            rated_year=date.today().year, evaluator=request.user)
+            lifecycle.log(request.user,'supplier_evaluation_create',evaluation,{'contract_id':str(contract.pk)})
             return redirect('workbench:supplier_evaluation', evaluation_id=evaluation.pk)
         except EXPECTED as exc:
             messages.error(request, issue(exc))
@@ -391,6 +441,15 @@ def evaluation(request, evaluation_id):
         action = request.POST.get('action', 'save')
         try:
             if action == 'ai':
+                from . import document_access as access
+                if access.enabled():
+                    from backend.core.models import ContractVersion
+                    from .business_scope import complete_suppliers
+                    if not complete_suppliers(request.user,'ai').filter(pk=item.supplier_id).exists():raise PermissionDenied('评价涉及的供应商资料未完整授予AI读取')
+                    from .document_business import require_contract
+                    version=ContractVersion.objects.filter(supplier_contract=item.contract).first()
+                    if not version:raise PermissionDenied('合同来源不可用')
+                    require_contract(request.user,version.pk,'ai')
                 lifecycle.need(request.user, 'evaluate_supplier')
                 item.ai_suggestion = ai.evaluation_suggestion(item)
                 item.save(update_fields=['ai_suggestion'])
