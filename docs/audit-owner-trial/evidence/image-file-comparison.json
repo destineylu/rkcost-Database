@@ -1,0 +1,14 @@
+{
+  "backend_files": 515,
+  "compared_by": "SHA-256",
+  "business_baseline": "sha256:bb09eb047522f9d3b043ec3095a8c6a588306583c15170be0e87d4cc1ed16131",
+  "changed_files": [
+    "settings_nas_business.py",
+    "workbench/account_views.py",
+    "workbench/cloudflare_access.py",
+    "workbench/nas_middleware.py",
+    "workbench/templates/workbench/login_csrf_failure.html",
+    "workbench/views.py"
+  ],
+  "matches_live_for_all_changed_files": true
+}

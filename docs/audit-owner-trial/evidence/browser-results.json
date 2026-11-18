@@ -1,0 +1,78 @@
+{
+  "isolated_stack_only": true,
+  "public_authentication_verified": false,
+  "checks": [
+    {
+      "name": "UI login trial-smoke-admin",
+      "passed": true
+    },
+    {
+      "name": "administrator home",
+      "passed": true
+    },
+    {
+      "name": "pricing search",
+      "passed": true
+    },
+    {
+      "name": "quote editor entry",
+      "passed": true
+    },
+    {
+      "name": "framework agreement ledger",
+      "passed": true
+    },
+    {
+      "name": "supplier cockpit",
+      "passed": true
+    },
+    {
+      "name": "system settings",
+      "passed": true
+    },
+    {
+      "name": "UI login trial-smoke-employee",
+      "passed": true
+    },
+    {
+      "name": "scoped employee home",
+      "passed": true
+    },
+    {
+      "name": "employee pending work",
+      "passed": true
+    },
+    {
+      "name": "scoped real folder search",
+      "passed": true
+    },
+    {
+      "name": "open folder",
+      "passed": true
+    },
+    {
+      "name": "return to parent",
+      "passed": true
+    },
+    {
+      "name": "UI login trial-smoke-restricted",
+      "passed": true
+    },
+    {
+      "name": "restricted account sees its one file",
+      "passed": true
+    },
+    {
+      "name": "authorized real PDF renders",
+      "passed": true
+    },
+    {
+      "name": "original download denied to preview-only account",
+      "passed": true
+    },
+    {
+      "name": "unrelated file preview denied",
+      "passed": true
+    }
+  ]
+}
