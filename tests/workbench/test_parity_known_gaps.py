@@ -61,7 +61,6 @@ class KnownParityGapTests(TestCase):
         self.equivalent_template('/business/contracts/'+str(self.agreement.pk)+'/controls/',
             'workbench/business/framework_controls.html')
 
-    @expectedFailure
     def test_quote_import_has_equivalent_authorized_workflow(self):
         draft=quotes.create(self.owner,name='隔离验收清单导入',building='A座',floor='',notes='')
         with override_settings(DOCUMENT_PERMISSIONS_ENABLED=False):
@@ -75,6 +74,59 @@ class KnownParityGapTests(TestCase):
             self.assertEqual(self.client.get('/analysis/quotations/'+str(draft.pk)+'/').status_code,200)
         with override_settings(DOCUMENT_PERMISSIONS_ENABLED=True):
             self.assertEqual(self.client.get('/analysis/quotations/'+str(draft.pk)+'/').status_code,200)
+
+    def approved_fixture(self):
+        from backend.core.document_models import DocumentUpload
+        from django.utils import timezone
+        from pathlib import Path
+        occurrence=self.agreement.primary_evidence.occurrence
+        folder=Path(self.root)/'document-quarantine'
+        folder.mkdir(exist_ok=True)
+        raw=self.path.read_bytes()
+        (folder/'approved-parity.xlsx').write_bytes(raw)
+        return DocumentUpload.objects.create(owner=self.owner,folder=str(self.root),filename='已审核清单.xlsx',
+            sha256=occurrence.asset.sha256,size_bytes=len(raw),storage_key='approved-parity.xlsx',status='approved',
+            occurrence=occurrence,reviewed_by=self.publisher,reviewed_at=timezone.now(),review_note='隔离夹具审核')
+
+    def test_approved_boq_import_preserves_scope_audit_and_revocation(self):
+        from backend.core.models import AuditEvent
+        upload=self.approved_fixture()
+        draft=quotes.create(self.owner,name='隔离审核后导入',building='A座',floor='',notes='')
+        route='/quotations/'+str(draft.pk)+'/import-bill/'
+        with override_settings(DOCUMENT_PERMISSIONS_ENABLED=True):
+            self.assertContains(self.client.get(route),'已审核清单.xlsx')
+            response=self.client.post(route,{'upload_id':str(upload.pk),'version':draft.version})
+            self.assertEqual(response.status_code,302)
+            self.assertGreater(draft.lines.count(),0)
+            self.assertEqual(draft.lines.first().reference_snapshot['boq_evidence']['occurrence_id'],str(upload.occurrence_id))
+            self.assertTrue(AuditEvent.objects.filter(actor=self.owner,operation='document.boq_import').exists())
+            DocumentAccessRule.objects.filter(user=self.owner).update(actions=['copy'],effect='deny')
+            self.assertEqual(self.client.get('/quotations/'+str(draft.pk)+'/').status_code,403)
+
+    def test_unapproved_unknown_and_corrupt_boq_never_write_quote(self):
+        upload=self.approved_fixture()
+        draft=quotes.create(self.owner,name='隔离拒绝导入',building='A座',floor='',notes='')
+        route='/quotations/'+str(draft.pk)+'/import-bill/'
+        with override_settings(DOCUMENT_PERMISSIONS_ENABLED=True):
+            self.assertEqual(self.client.post(route,{'upload_id':'../../private','version':1}).status_code,403)
+            upload.status='pending';upload.save()
+            self.assertEqual(self.client.post(route,{'upload_id':str(upload.pk),'version':1}).status_code,403)
+            upload.status='approved';upload.save()
+            (self.root/'document-quarantine'/'approved-parity.xlsx').write_bytes(b'corrupt')
+            self.assertEqual(self.client.post(route,{'upload_id':str(upload.pk),'version':1}).status_code,404)
+            self.assertEqual(draft.lines.count(),0)
+
+    def test_other_employee_cannot_guess_approved_upload_identity(self):
+        from django.contrib.auth import get_user_model
+        upload=self.approved_fixture()
+        outsider=get_user_model().objects.create_user('isolated-boq-outsider')
+        draft=quotes.create(outsider,name='隔离未授权清单',building='',floor='',notes='')
+        self.client.force_login(outsider)
+        route='/quotations/'+str(draft.pk)+'/import-bill/'
+        with override_settings(DOCUMENT_PERMISSIONS_ENABLED=True):
+            self.assertNotContains(self.client.get(route),upload.filename)
+            self.assertEqual(self.client.post(route,{'upload_id':str(upload.pk),'version':1}).status_code,403)
+            self.assertEqual(draft.lines.count(),0)
 
     def test_suggestions_keep_ai_and_export_as_independent_rights(self):
         draft=quotes.create(self.owner,name='隔离建议权限',building='A座',floor='',notes='')

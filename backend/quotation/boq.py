@@ -103,7 +103,7 @@ def discipline_from_name(name):
 
 
 @transaction.atomic
-def import_rows(actor,quote_id,version,rows,*,sha256,original_name,storage_path):
+def import_rows(actor,quote_id,version,rows,*,sha256,original_name,storage_path,occurrence_id=None):
     if not rows:quotes.fail('没有识别到名称、单位和工程量表头下的有效清单；原报价未改动。')
     quote=quotes.lock_quote(actor,quote_id,version);before=quotes.quote_state(quote,version=quote.version-1)
     existing={l.reference_snapshot.get('candidate_id') for l in quote.lines.all()};accepted=[]
@@ -119,6 +119,8 @@ def import_rows(actor,quote_id,version,rows,*,sha256,original_name,storage_path)
             'project_name':quote.name,'source_file':original_name,'stage_label':'本次工程量清单，单价由人工选用',
             'boq_evidence':{'sha256':sha256,'worksheet':row['sheet'],'row':row['row'],'columns':row['columns'],'storage_path':storage_path},
             'quote_notes':''}
+        if occurrence_id is not None:
+            data['boq_evidence']['occurrence_id']=str(occurrence_id)
         line=QuoteLine.objects.create(quote=quote,origin='manual',reference_snapshot=data,quantity=row['quantity'],discipline=discipline_from_name(row['name']))
         # Windows clock resolution can give adjacent rows the same creation time.
         QuoteLine.objects.filter(pk=line.pk).update(created_at=ordered_at+timedelta(microseconds=position))

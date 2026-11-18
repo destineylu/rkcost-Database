@@ -7,6 +7,8 @@ from django.http import HttpResponse
 from django.shortcuts import render,redirect
 from django.views.decorators.http import require_POST,require_GET,require_http_methods
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import F
 from backend.ingestion.storage import IngestionError
 from backend.quotation import services as quotes
 from .quotation_views import message
@@ -147,6 +149,9 @@ def import_boq(request,quote_id):
     from backend.quotation.boq import rows_from_boq,import_rows
     try:quote=quotes.owned(request.user,quote_id)
     except (IngestionError,ValidationError) as exc:return render(request,'workbench/error.html',{'message':message(exc)},status=404)
+    from . import document_access as document_policy
+    if document_policy.enabled() and not document_policy.is_admin(request.user):
+        return approved_boq(request, quote)
     issues=[]
     if request.method=='POST':
         uploaded=request.FILES.get('file')
@@ -174,3 +179,44 @@ def import_boq(request,quote_id):
             finally:temp.unlink(missing_ok=True)
         except (IngestionError,ValidationError,ValueError,RuntimeError) as exc:issues=[message(exc)]
     return render(request,'workbench/quote_boq_upload.html',{'quote':quote,'issues':issues,'nav':'quotations'},status=400 if issues else 200)
+
+
+def approved_boq(request, quote):
+    """Consume reviewed originals without accepting a path or bypassing quarantine."""
+    from django.core.exceptions import PermissionDenied
+    from backend.core.document_models import DocumentUpload
+    from . import document_access as access
+    from .document_views import source
+    from backend.quotation.boq import rows_from_boq, import_rows
+    policy = access.Policy(request.user)
+    uploads = list(DocumentUpload.objects.filter(status='approved', occurrence__isnull=False,
+        reviewed_by__isnull=False, reviewed_at__isnull=False).exclude(reviewed_by_id=F('owner_id')).select_related('occurrence__asset','occurrence__cluster'))
+    uploads = [u for u in uploads if Path(u.filename).suffix.lower() in ('.xlsx','.xls','.xlsm')
+        and u.sha256 == u.occurrence.asset.sha256 and u.size_bytes <= 15*1024*1024
+        and policy.allows('search',u.occurrence) and policy.allows('copy',u.occurrence)]
+    issues=[]
+    if request.method=='POST':
+        item=next((u for u in uploads if str(u.pk)==request.POST.get('upload_id')),None)
+        if item is None or request.FILES:
+            access.audit(request.user,'boq_import_denied',quote_id=str(quote.pk))
+            raise PermissionDenied('请选择已审核且获得检索和复制授权的Excel清单')
+        try:
+            path=source(item.occurrence)
+            rows,issues=rows_from_boq(path,[],[])
+            if issues:raise ValidationError('清单存在待核字段：'+'；'.join(issues[:8]))
+            # Preserve the authorized original identity in every imported row.
+            with transaction.atomic():
+                current=DocumentUpload.objects.select_for_update().get(pk=item.pk)
+                if current.status!='approved' or current.occurrence_id!=item.occurrence_id:
+                    raise PermissionDenied('资料审核状态已变化，请重新选择')
+                access.require(request.user,'search',item.occurrence)
+                access.require(request.user,'copy',item.occurrence)
+                _,count=import_rows(request.user,quote.pk,request.POST.get('version'),rows,
+                    sha256=item.sha256,original_name=item.filename,storage_path=str(path),occurrence_id=item.occurrence_id)
+                access.audit(request.user,'boq_import',item.occurrence,quote_id=str(quote.pk),rows=count)
+            return redirect('workbench:quote_detail',quote_id=quote.pk)
+        except (IngestionError,ValidationError,ValueError,OSError,RuntimeError) as exc:
+            access.audit(request.user,'boq_import_rejected',item.occurrence,quote_id=str(quote.pk))
+            issues=[message(exc)]
+    return render(request,'workbench/quote_boq_upload.html',{'quote':quote,'issues':issues,
+        'approved_uploads':uploads,'secure_import':True,'nav':'quotations'},status=400 if issues else 200)

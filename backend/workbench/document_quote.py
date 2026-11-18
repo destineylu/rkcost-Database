@@ -10,6 +10,14 @@ def check_quote(user,quote_id,action='copy',include_history=False):
     if access.is_admin(user):
         return quote
     def check(snapshot):
+        imported=snapshot.get('boq_evidence') or {}
+        if imported.get('occurrence_id'):
+            from backend.core.models import SourceOccurrence
+            occurrence=SourceOccurrence.objects.select_related('asset','cluster').filter(pk=imported['occurrence_id']).first()
+            if not occurrence or occurrence.asset.sha256 != imported.get('sha256'):
+                raise PermissionDenied('导入清单来源身份已失效')
+            access.require(user,action,occurrence)
+            access.require(user,'copy',occurrence)
         if not snapshot.get('reference_evidence') and not snapshot.get('source_sha256'):
             return
         proof=snapshot.get('reference_evidence') or {}

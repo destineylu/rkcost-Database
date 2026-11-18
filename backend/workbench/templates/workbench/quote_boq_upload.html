@@ -3,6 +3,6 @@
 <div class="page-heading"><div><h1>导入工程量清单</h1><p>上传Excel工程量清单，按原工作表顺序逐行生成报价子目。</p></div></div>
 {% for issue in issues %}<div class="notice warning">{{ issue }}</div>{% endfor %}
 <div class="grid-2">
-<section class="panel quote-panel"><h2>选择文件</h2><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}"><label>Excel工程量清单（.xlsx / .xls / .xlsm）<input type="file" name="file" accept=".xlsx,.xls,.xlsm" required></label><button class="button primary mt">按原顺序导入</button></form></section>
+<section class="panel quote-panel"><h2>选择文件</h2><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="version" value="{{ quote.version }}">{% if secure_import %}<label>已审核的授权Excel清单<select name="upload_id" required><option value="">请选择</option>{% for item in approved_uploads %}<option value="{{ item.pk }}">{{ item.filename }}</option>{% endfor %}</select></label><p>仅列出已由其他人员审核且当前有检索、复制权限的资料。<a href="{% url 'workbench:document_uploads' %}">上传与审核</a></p>{% else %}<label>Excel工程量清单（.xlsx / .xls / .xlsm）<input type="file" name="file" accept=".xlsx,.xls,.xlsm" required></label>{% endif %}<button class="button primary mt">按原顺序导入</button></form></section>
 <section class="panel quote-panel"><h2>清单要求</h2><ul class="steps"><li>表头需包含：项目名称、计量单位、工程量；单价可为空。</li><li>保留原工作表、物理行号、规格与文件指纹作为来源。</li><li>导入的价格一律按人工报价待核处理，可再用“批量价格建议”匹配历史单价。</li></ul></section>
 </div>{% endblock %}
