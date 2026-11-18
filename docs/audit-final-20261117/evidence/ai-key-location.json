@@ -1,0 +1,14 @@
+{
+  "rongke-business-web-1": {
+    "key_file_exists": false,
+    "key_path": "/app/runtime/registry/model-provider/private/api.key",
+    "resolved_path": "/app/runtime/registry/model-provider/private/api.key",
+    "workbench_root": "/data/runtime"
+  },
+  "rongke-parity-final-web-20261117": {
+    "key_file_exists": false,
+    "key_path": "/app/runtime/registry/model-provider/private/api.key",
+    "resolved_path": "/app/runtime/registry/model-provider/private/api.key",
+    "workbench_root": "/data/runtime"
+  }
+}

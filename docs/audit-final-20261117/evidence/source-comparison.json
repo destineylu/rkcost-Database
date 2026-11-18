@@ -1,0 +1,149 @@
+{
+  "windows_routes": 191,
+  "nas_routes": 191,
+  "added": [],
+  "removed": [],
+  "changed_declared_callbacks": [],
+  "changed_windows_backend_files": [
+    {
+      "path": "backend/analysis/model_runtime.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/analysis/semantic.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/ingestion/source_paths.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/quotation/boq.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/suppliers/cockpit.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/suppliers/lifecycle.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/account_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/analysis_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/context.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/contract_search_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_access.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_business.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_middleware.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_quote.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_render.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_upload_preview.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/document_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/framework_agreement_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/framework_agreements.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/framework_control_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/navigation.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/quote_integration_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/source_preview_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/supplier_mgmt_views.py",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/base.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/business/contract_search.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/business/framework_agreement_detail.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/business/framework_controls.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/documents/library.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/documents/preview.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/documents/upload_preview.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/home.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/login.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/templates/workbench/quote_boq_upload.html",
+      "nas_exists": true
+    },
+    {
+      "path": "backend/workbench/unified_price_views.py",
+      "nas_exists": true
+    }
+  ]
+}

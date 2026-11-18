@@ -1,0 +1,52 @@
+[
+  {
+    "path": "backend/suppliers/resources/adjustment.xlsx",
+    "sheets": [
+      {
+        "name": "台账导入",
+        "rows": 1,
+        "columns": 6
+      }
+    ]
+  },
+  {
+    "path": "backend/suppliers/resources/contract.xlsx",
+    "sheets": [
+      {
+        "name": "台账导入",
+        "rows": 1,
+        "columns": 10
+      }
+    ]
+  },
+  {
+    "path": "backend/suppliers/resources/project.xlsx",
+    "sheets": [
+      {
+        "name": "台账导入",
+        "rows": 1,
+        "columns": 6
+      }
+    ]
+  },
+  {
+    "path": "backend/suppliers/resources/quotation.xlsx",
+    "sheets": [
+      {
+        "name": "台账导入",
+        "rows": 1,
+        "columns": 5
+      }
+    ]
+  },
+  {
+    "path": "backend/suppliers/resources/supplier.xlsx",
+    "sheets": [
+      {
+        "name": "台账导入",
+        "rows": 1,
+        "columns": 8
+      }
+    ]
+  }
+]

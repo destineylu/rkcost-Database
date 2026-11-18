@@ -1,0 +1,39 @@
+{
+  "isolated_stack_only": true,
+  "public_authentication_verified": false,
+  "checks": [
+    {
+      "name": "UI login nas-admin",
+      "passed": true
+    },
+    {
+      "name": "UI login parity-reader",
+      "passed": true
+    },
+    {
+      "name": "real PDF role isolation parity-reader",
+      "passed": true
+    },
+    {
+      "name": "real PDF role preview parity-reader",
+      "passed": true
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true
+    },
+    {
+      "name": "real PDF role isolation parity-restricted",
+      "passed": true
+    },
+    {
+      "name": "real PDF role preview parity-restricted",
+      "passed": true
+    },
+    {
+      "name": "real restricted PDF text denied",
+      "passed": true
+    }
+  ],
+  "candidate_image": "sha256:9c793533b32c4a0dd26952841c0bd1878bbb2246c4378e6995eb5b0a1784e773"
+}

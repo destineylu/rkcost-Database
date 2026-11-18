@@ -1,0 +1,105 @@
+{
+  "isolated_account_fixture_only": true,
+  "global_grants_created": false,
+  "granted_sources": 5,
+  "ledger_id": "1e5abfc0-6f7e-41dc-8496-1bf575028482",
+  "supplier_id": "b531597d-3725-44c5-a3c3-1b3595e8e281",
+  "version_id": null,
+  "ledger_authorized": true,
+  "complete_supplier_authorized": true,
+  "routes": [
+    {
+      "path": "/",
+      "status": 200,
+      "templates": [
+        "workbench/home.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/records/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/records.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/performance/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/performance.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/evaluations/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/evaluations.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/evaluations/new/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/evaluation_new.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/analytics/",
+      "status": 200,
+      "templates": [
+        "workbench/analysis/analytics.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/framework/agreements/",
+      "status": 200,
+      "templates": [
+        "workbench/business/framework_agreements.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/records/b531597d-3725-44c5-a3c3-1b3595e8e281/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/record.html",
+        "workbench/base.html"
+      ]
+    },
+    {
+      "path": "/suppliers/performance/1e5abfc0-6f7e-41dc-8496-1bf575028482/",
+      "status": 200,
+      "templates": [
+        "workbench/suppliers_mgmt/contract.html",
+        "workbench/base.html"
+      ]
+    }
+  ],
+  "real_business_counts": {
+    "SupplierContract": 4,
+    "SupplierEvaluation": 1,
+    "SupplierApproval": 0,
+    "SupplierAdmission": 2,
+    "SupplierApprovalStep": 0,
+    "ContractVersion": 5,
+    "RuleVersion": 4,
+    "PricePublication": 2,
+    "WorkOrder": 52,
+    "SettlementDraft": 6
+  },
+  "external_ai_configuration": {
+    "enabled": true,
+    "configured": false,
+    "key_validation": "ValidationError",
+    "inference_called": false
+  },
+  "approval_chain_steps": 0,
+  "approved_excel_uploads": 0,
+  "formal_non_simulated_agreements": 3
+}

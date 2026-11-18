@@ -1,0 +1,51 @@
+{"name": "UI login nas-admin", "passed": true}
+{"name": "actual page rendered home", "passed": true, "heading": "nas-admin，今天要处理什么工程？"}
+{"name": "actual page rendered prices", "passed": true, "heading": "价格搜索"}
+{"name": "actual page rendered framework", "passed": true, "heading": "框架协议结算"}
+{"name": "actual page rendered suppliers", "passed": true, "heading": "融科供应商智能驾驶舱"}
+{"name": "supplier map trend ranking rendered", "passed": true}
+{"name": "supplier ranking button operates", "passed": true}
+{"name": "actual page rendered system", "passed": true, "heading": "系统设置"}
+{"name": "actual page rendered analysis", "passed": true, "heading": "分析报告"}
+{"name": "UI folder priority A座装修改造", "passed": true}
+{"name": "UI directory navigation A座装修改造", "passed": true}
+{"name": "UI parent navigation A座装修改造", "passed": true}
+{"name": "UI folder priority 卫生间", "passed": true}
+{"name": "UI directory navigation 卫生间", "passed": true}
+{"name": "UI parent navigation 卫生间", "passed": true}
+{"name": "UI type filter retained", "passed": true}
+{"name": "UI real contract lookup", "passed": true}
+{"name": "real preview word", "passed": true}
+{"name": "watermarked image loaded word", "passed": true}
+{"name": "download SHA256 word", "passed": true}
+{"name": "real preview excel", "passed": true}
+{"name": "watermarked image loaded excel", "passed": true}
+{"name": "download SHA256 excel", "passed": true}
+{"name": "real preview pdf", "passed": true}
+{"name": "watermarked image loaded pdf", "passed": true}
+{"name": "download SHA256 pdf", "passed": true}
+{"name": "quote creation submitted", "passed": true}
+{"name": "manual quote saved", "passed": true}
+{"name": "saved decimal calculation", "passed": true}
+{"name": "fee calculator UI available", "passed": true}
+{"name": "quote Excel exported", "passed": true}
+{"name": "UI login parity-reader", "passed": true}
+{"name": "UI role exact source isolation parity-reader", "passed": true}
+{"name": "UI other project denied parity-reader", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "UI role exact source isolation parity-restricted", "passed": true}
+{"name": "UI other project denied parity-restricted", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "employee original business home", "passed": true}
+{"name": "employee original editable performance form", "passed": true}
+{"name": "employee performance form submitted", "passed": true}
+{"name": "employee performance edit persisted", "passed": true}
+{"name": "employee copied performance field restored", "passed": true}
+{"name": "employee evaluation entry has authorized contract", "passed": true}
+{"name": "employee full original supplier profile", "passed": true}
+{"name": "employee scoped cost indicators", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "isolated password change form submitted", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "isolated password change form submitted", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}

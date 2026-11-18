@@ -1,0 +1,25 @@
+{
+  "capabilities": 74,
+  "previous_report": {
+    "PASS": 48,
+    "REGRESSION": 6,
+    "UNVERIFIED": 12,
+    "PLATFORM_REPLACEMENT": 2,
+    "IMPROVED": 4,
+    "INTENTIONALLY_DISABLED": 2
+  },
+  "candidate": {
+    "PASS": 58,
+    "UNVERIFIED": 8,
+    "PLATFORM_REPLACEMENT": 2,
+    "IMPROVED": 4,
+    "INTENTIONALLY_DISABLED": 2,
+    "REGRESSION": 0
+  },
+  "original_confirmed_regressions": 17,
+  "repaired_original_regressions": 17,
+  "closed_previous_unverified": 4,
+  "implementation_commit": "f044e2c",
+  "release_tool_commit": "2df79bf",
+  "full_functional_parity_accepted": false
+}

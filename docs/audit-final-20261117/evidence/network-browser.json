@@ -1,0 +1,18 @@
+[
+  {
+    "entry": "tailnet",
+    "status": 200,
+    "login_fields": 1,
+    "title": "登录 · 融科造价",
+    "business_authenticated": false,
+    "proxy_environment_used": false
+  },
+  {
+    "entry": "cloudflare",
+    "status": 200,
+    "login_fields": 0,
+    "title": "Sign in ・ Cloudflare Access",
+    "business_authenticated": false,
+    "proxy_environment_used": false
+  }
+]

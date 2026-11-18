@@ -1,0 +1,16 @@
+{
+  "implementation_commit": "f044e2c",
+  "local": {
+    "files": 480,
+    "sha256": "939af56d5f51339fdce1775615fc0cbceac84987005843113d66ffcb146b8635"
+  },
+  "candidate": {
+    "files": 480,
+    "sha256": "939af56d5f51339fdce1775615fc0cbceac84987005843113d66ffcb146b8635"
+  },
+  "equal": true,
+  "release_tool_commit": "2df79bf",
+  "final_candidate_image": "sha256:9c793533b32c4a0dd26952841c0bd1878bbb2246c4378e6995eb5b0a1784e773",
+  "browser_validation_image_before_release_tool_fix": "sha256:5431bdb3e506346db3e3d7ad7df8b27b7581b34e2b0839e6cb5cc993e048bfa9",
+  "backend_unchanged_by_release_tool_fix": true
+}

@@ -1,0 +1,7 @@
+{"name": "consistent candidate backup", "passed": true}
+{"name": "real corrupt database fails closed", "passed": true, "status": 503}
+{"name": "verified backup restores healthy service", "passed": true}
+{"name": "restored sources and saved quotes preserved", "passed": true}
+{"name": "container crash restarts successfully", "passed": true}
+{"name": "post-crash SQLite integrity", "passed": true}
+{"name": "live container image retained", "passed": true}

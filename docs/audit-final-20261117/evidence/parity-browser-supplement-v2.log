@@ -1,0 +1,37 @@
+{"name": "UI login nas-admin", "passed": true}
+{"name": "admin original framework controls fields", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "employee framework control original forms", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "restricted other agreement controls forbidden", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+UPLOAD_UI_RESULT: 资料上传与审核
+
+先暂存，再由另一位资料管理员审核入库。不覆盖原件，不确认合同金额或发布价格。
+
+文件库
+['仅接收PDF、Word、Excel和常用图片，单文件不超过40MB']
+上传资料
+项目
+按目录授权
+目标目录
+\data\runtime\document-library\isolated-browser-boq-fixture
+资料文件
+
+每次1个文件，最大40MB；校验格式、容量、活动内容、重复及SHA-256。结构校验不等于杀毒结论，审核时仍须核对来源。
+
+提交待审核
+上传记录与待审核资料
+
+没有可见的上传记录。
+{"name": "isolated BOQ fixture upload submitted", "passed": false}
+Traceback (most recent call last):
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser_supplement.py", line 71, in <module>
+    exec(compile(source[:start]+body+source[end:],str(base),'exec'),{'__file__':str(base),'__name__':'__main__'})
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser.py", line 98, in <module>
+    result=goto(path)
+^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser.py", line 33, in check
+    if not ok:raise AssertionError(name)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: isolated BOQ fixture upload submitted

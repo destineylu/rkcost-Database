@@ -1,0 +1,21 @@
+{"name": "UI login nas-admin", "passed": true}
+{"name": "admin original framework controls fields", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "employee framework control original forms", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "restricted other agreement controls forbidden", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"multipart_file_bytes_reported_by_chromium": 0, "fixture_bytes": 5141}
+{"name": "isolated BOQ fixture upload submitted", "passed": true}
+{"name": "BOQ fixture awaits independent review", "passed": true}
+{"name": "UI login nas-admin", "passed": true}
+{"name": "independent BOQ fixture review submitted", "passed": true}
+{"name": "BOQ fixture reviewed", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "employee isolated quote created", "passed": true}
+{"name": "reviewed fixture appears in scoped BOQ picker", "passed": true}
+{"name": "employee approved BOQ import submitted", "passed": true}
+{"name": "BOQ lines and decimal calculation persisted", "passed": true}
+{"name": "scoped approved BOQ Excel exported", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "restricted cannot open employee imported quote", "passed": true}

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "isolated-quote.xlsx",
+    "contains_40_11": true,
+    "workbooks": [
+      "工程报价书",
+      "来源参考记录",
+      "编辑后重算",
+      "费用测算依据"
+    ],
+    "nonempty_cells": 1371,
+    "isolated_fixture": true
+  },
+  {
+    "file": "isolated-approved-boq-export.xlsx",
+    "contains_40_11": true,
+    "workbooks": [
+      "工程报价书",
+      "来源参考记录",
+      "编辑后重算",
+      "费用测算依据"
+    ],
+    "nonempty_cells": 153,
+    "isolated_fixture": true
+  }
+]

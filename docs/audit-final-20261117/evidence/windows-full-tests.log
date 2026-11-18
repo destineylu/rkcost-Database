@@ -1,0 +1,26 @@
+Creating test database for alias 'default'...
+
+...........................................Forbidden (CSRF token missing.): /contracts/22c8d9b7-30ca-4698-9669-7eb3e655cd77/review/
+.....................................................................................................................................................................Forbidden (CSRF cookie not set.): /system/document-permissions/
+.........................Forbidden (CSRF token missing.): /contracts/d24cbb7f-449c-4832-bf2f-c5220c5dbc95/review/
+......................................................Forbidden (CSRF cookie not set.): /prices/unified/upload/
+..........................................................................................................................................................................................................................Forbidden (CSRF cookie not set.): /associations/change/
+Forbidden (CSRF cookie not set.): /logout/
+..Forbidden (CSRF cookie not set.): /login/
+Forbidden (CSRF token missing.): /login/
+..........Forbidden (Origin checking failed - null does not match any trusted origins.): /login/
+Forbidden (Origin checking failed - https://untrusted.invalid does not match any trusted origins.): /login/
+...Forbidden (Origin checking failed - https://external.invalid does not match any trusted origins.): /login/
+.........................................repair report save contention attempt=1, retrying
+repair report save contention attempt=2, retrying
+.....................................Forbidden (CSRF cookie not set.): /price-candidates/FIXN-BOQ-r8/edit/
+.............................................................................Forbidden (CSRF cookie not set.): /price-review/fa67458f-2087-4911-8f3e-a855ebf9d5c0/
+..................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1029 tests in 657.896s
+
+OK
+Destroying test database for alias 'default'...
+
+Found 1029 test(s).
+System check identified no issues (0 silenced).

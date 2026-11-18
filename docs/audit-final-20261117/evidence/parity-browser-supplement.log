@@ -1,0 +1,18 @@
+{"name": "UI login nas-admin", "passed": true}
+{"name": "admin original framework controls fields", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "employee framework control original forms", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "restricted other agreement controls forbidden", "passed": true}
+{"name": "UI login parity-business-employee", "passed": true}
+{"name": "isolated BOQ fixture upload submitted", "passed": false}
+Traceback (most recent call last):
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser_supplement.py", line 68, in <module>
+    exec(compile(source[:start]+body+source[end:],str(base),'exec'),{'__file__':str(base),'__name__':'__main__'})
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser.py", line 95, in <module>
+    ('home','/',''),('prices','/prices/unified/?q='+quote('拆除'),''),
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\73428\.devspace\worktrees\cost-database-nas-business-3f87a3eb\scripts\deployment\parity_browser.py", line 33, in check
+    if not ok:raise AssertionError(name)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: isolated BOQ fixture upload submitted

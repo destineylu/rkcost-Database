@@ -1,0 +1,35 @@
+[
+  {
+    "url": "https://192.168.8.159:8911/login/",
+    "error_type": "URLError",
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>",
+    "business_authenticated": false
+  },
+  {
+    "url": "https://nanjia-nas.tail449d27.ts.net:8443/login/",
+    "error_type": "URLError",
+    "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)>",
+    "business_authenticated": false
+  },
+  {
+    "url": "https://cost.ban-butterfly.top/login/",
+    "status": 403,
+    "location_host": null,
+    "login_form": false,
+    "tls_verified": true,
+    "business_authenticated": false
+  },
+  {
+    "public_curl_returncode": 0,
+    "public_status": "302",
+    "redirect_host": "nexus-vscode.cloudflareaccess.com",
+    "business_authenticated": false
+  },
+  {
+    "probe_origin": "NAS local",
+    "url": "https://192.168.8.159:8911/login/",
+    "status": 200,
+    "tls_verified_with_existing_caddy_root": true,
+    "business_authenticated": false
+  }
+]

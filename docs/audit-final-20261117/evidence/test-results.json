@@ -1,0 +1,39 @@
+{
+  "Windows_business_full": {
+    "TOTAL": 1029,
+    "PASS": 1029,
+    "FAIL": 0,
+    "SKIP": 0,
+    "XFAIL": 0,
+    "seconds": 657.896
+  },
+  "NAS_final_full": {
+    "TOTAL": 1031,
+    "PASS": 1029,
+    "FAIL": 0,
+    "SKIP": 2,
+    "XFAIL": 0,
+    "seconds": 217.322
+  },
+  "Windows_release_tools": {
+    "TOTAL": 2,
+    "PASS": 2,
+    "FAIL": 0,
+    "SKIP": 0,
+    "XFAIL": 0,
+    "seconds": 0.003
+  },
+  "browser": {
+    "PASS": 79,
+    "FAIL": 0,
+    "SKIP": 0,
+    "XFAIL": 0
+  },
+  "final_image_browser_roles": {
+    "PASS": 8,
+    "FAIL": 0,
+    "SKIP": 0,
+    "XFAIL": 0,
+    "TOTAL": 8
+  }
+}

@@ -1,0 +1,214 @@
+{
+  "checks": [
+    {
+      "name": "real folder search A座装修改造",
+      "passed": true,
+      "folders": 5,
+      "files": 1550,
+      "seconds": 3.84
+    },
+    {
+      "name": "directory click A座装修改造",
+      "passed": true,
+      "authorized_file_count": 809
+    },
+    {
+      "name": "real folder search 卫生间",
+      "passed": true,
+      "folders": 41,
+      "files": 328,
+      "seconds": 2.84
+    },
+    {
+      "name": "directory click 卫生间",
+      "passed": true,
+      "authorized_file_count": 46
+    },
+    {
+      "name": "real contract number query",
+      "passed": true,
+      "number": "RK-F-JS-2026-031",
+      "files": 5
+    },
+    {
+      "name": "real type filter pdf",
+      "passed": true,
+      "count": 1962
+    },
+    {
+      "name": "real type filter excel",
+      "passed": true,
+      "count": 1067
+    },
+    {
+      "name": "real type filter word",
+      "passed": true,
+      "count": 1658
+    },
+    {
+      "name": "real state filter priced",
+      "passed": true,
+      "count": 419
+    },
+    {
+      "name": "real state filter partial",
+      "passed": true,
+      "count": 184
+    },
+    {
+      "name": "real state filter no_price",
+      "passed": true,
+      "count": 383
+    },
+    {
+      "name": "parity-reader exact file isolation",
+      "passed": true
+    },
+    {
+      "name": "parity-reader other file forbidden",
+      "passed": true
+    },
+    {
+      "name": "parity-reader original download forbidden",
+      "passed": true
+    },
+    {
+      "name": "parity-reader guessed directory denied",
+      "passed": true
+    },
+    {
+      "name": "parity-restricted exact file isolation",
+      "passed": true
+    },
+    {
+      "name": "parity-restricted other file forbidden",
+      "passed": true
+    },
+    {
+      "name": "parity-restricted original download forbidden",
+      "passed": true
+    },
+    {
+      "name": "parity-restricted guessed directory denied",
+      "passed": true
+    },
+    {
+      "name": "framework real filesystem ledger",
+      "passed": true,
+      "totals": {
+        "agreements": 24,
+        "with_price": 8,
+        "ingested": 7,
+        "rows": 324
+      }
+    },
+    {
+      "name": "supplier aggregation contains real history",
+      "passed": true,
+      "kpis": {
+        "suppliers": 131,
+        "suppliers_total": 132,
+        "contracts": 355,
+        "contracts_confirmed": 355,
+        "contracts_auto": 0,
+        "buildings": [
+          {
+            "name": "A座",
+            "contracts": 132
+          },
+          {
+            "name": "B座",
+            "contracts": 156
+          },
+          {
+            "name": "C座",
+            "contracts": 165
+          },
+          {
+            "name": "未注明",
+            "contracts": 54
+          }
+        ],
+        "lines": 7,
+        "extracted_amount": "68978027.28",
+        "extracted_n": 277,
+        "amount_missing_n": 78,
+        "verified_amount": "0.00",
+        "verified_n": 0,
+        "quote_rows": 4280,
+        "quote_suppliers": 59,
+        "years": [
+          2009,
+          2026
+        ],
+        "undated": 11,
+        "located": 111,
+        "located_confirmed": 1,
+        "sites_located": 106
+      }
+    },
+    {
+      "name": "source identities unchanged",
+      "passed": true,
+      "count": 5979,
+      "sha256": "e1c22a815ab4c961dd84ec39f95dbe034ac6256084e4c4ef80f3a32348272ce0"
+    }
+  ],
+  "samples": {
+    "A座装修改造": {
+      "folder_url": "/file-library/?folder=fcb34d62b1eb36f29e9d78d4c2df003284d36883",
+      "path": "融科/A座装修改造"
+    },
+    "卫生间": {
+      "folder_url": "/file-library/?folder=7b93370ccc4f7409dfd48ea3c88f1fb32a3fa96c",
+      "path": "融科/A座装修改造/001 10层卫生间样板"
+    },
+    "contract_number": "RK-F-JS-2026-031",
+    "roles": {
+      "source": "047302b1-5b8d-4117-8a69-56d1a638929a",
+      "other_source": "ffff7c69-30a7-47c3-a7ca-88cb6f635339"
+    },
+    "supplier_kpis": {
+      "suppliers": 131,
+      "suppliers_total": 132,
+      "contracts": 355,
+      "contracts_confirmed": 355,
+      "contracts_auto": 0,
+      "buildings": [
+        {
+          "name": "A座",
+          "contracts": 132
+        },
+        {
+          "name": "B座",
+          "contracts": 156
+        },
+        {
+          "name": "C座",
+          "contracts": 165
+        },
+        {
+          "name": "未注明",
+          "contracts": 54
+        }
+      ],
+      "lines": 7,
+      "extracted_amount": "68978027.28",
+      "extracted_n": 277,
+      "amount_missing_n": 78,
+      "verified_amount": "0.00",
+      "verified_n": 0,
+      "quote_rows": 4280,
+      "quote_suppliers": 59,
+      "years": [
+        2009,
+        2026
+      ],
+      "undated": 11,
+      "located": 111,
+      "located_confirmed": 1,
+      "sites_located": 106
+    }
+  },
+  "source_identity": "e1c22a815ab4c961dd84ec39f95dbe034ac6256084e4c4ef80f3a32348272ce0"
+}

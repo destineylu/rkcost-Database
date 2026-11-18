@@ -1,0 +1,18 @@
+[
+  {
+    "url": "https://192.168.8.159:8911/login/",
+    "status": 200,
+    "existing_caddy_root_verified": true,
+    "system_trust_modified": false,
+    "proxy_environment_used": false,
+    "login_form": true,
+    "business_authenticated": false
+  },
+  {
+    "url": "https://nanjia-nas.tail449d27.ts.net:8443/login/",
+    "error_type": "URLError",
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>",
+    "system_trust_modified": false,
+    "business_authenticated": false
+  }
+]

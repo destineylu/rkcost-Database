@@ -1,0 +1,420 @@
+{
+  "implementation_commit": "f044e2c",
+  "isolated_stack_only": true,
+  "public_authentication_verified": false,
+  "multipart_cdp_file_reassembly": {
+    "used_for": "isolated-browser-boq-fixture.xlsx only",
+    "chromium_reported_file_bytes": 0,
+    "restored_selected_fixture_bytes": 5141,
+    "changes_application_permissions": false
+  },
+  "checks": [
+    {
+      "name": "UI login nas-admin",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered home",
+      "passed": true,
+      "heading": "nas-admin，今天要处理什么工程？",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered prices",
+      "passed": true,
+      "heading": "价格搜索",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered framework",
+      "passed": true,
+      "heading": "框架协议结算",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered suppliers",
+      "passed": true,
+      "heading": "融科供应商智能驾驶舱",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "supplier map trend ranking rendered",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "supplier ranking button operates",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered system",
+      "passed": true,
+      "heading": "系统设置",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "actual page rendered analysis",
+      "passed": true,
+      "heading": "分析报告",
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI folder priority A座装修改造",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI directory navigation A座装修改造",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI parent navigation A座装修改造",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI folder priority 卫生间",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI directory navigation 卫生间",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI parent navigation 卫生间",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI type filter retained",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI real contract lookup",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "real preview word",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "watermarked image loaded word",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "download SHA256 word",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "real preview excel",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "watermarked image loaded excel",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "download SHA256 excel",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "real preview pdf",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "watermarked image loaded pdf",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "download SHA256 pdf",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "quote creation submitted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "manual quote saved",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "saved decimal calculation",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "fee calculator UI available",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "quote Excel exported",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI role exact source isolation parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI other project denied parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI role exact source isolation parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI other project denied parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-business-employee",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee original business home",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee original editable performance form",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee performance form submitted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee performance edit persisted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee copied performance field restored",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee evaluation entry has authorized contract",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee full original supplier profile",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "employee scoped cost indicators",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "isolated password change form submitted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "isolated password change form submitted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-f044e2c.log"
+    },
+    {
+      "name": "UI login nas-admin",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "admin original framework controls fields",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login parity-business-employee",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "employee framework control original forms",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "restricted other agreement controls forbidden",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login parity-business-employee",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "isolated BOQ fixture upload submitted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "BOQ fixture awaits independent review",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login nas-admin",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "independent BOQ fixture review submitted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "BOQ fixture reviewed",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login parity-business-employee",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "employee isolated quote created",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "reviewed fixture appears in scoped BOQ picker",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "employee approved BOQ import submitted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "BOQ lines and decimal calculation persisted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "scoped approved BOQ Excel exported",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "restricted cannot open employee imported quote",
+      "passed": true,
+      "run_log": "parity-browser-supplement-v3.log"
+    },
+    {
+      "name": "UI login nas-admin",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "UI login parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "real PDF role isolation parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "real PDF role preview parity-reader",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "UI login parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "real PDF role isolation parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "real PDF role preview parity-restricted",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    },
+    {
+      "name": "real restricted PDF text denied",
+      "passed": true,
+      "run_log": "parity-final-browser-roles.log"
+    }
+  ],
+  "counts": {
+    "PASS": 79,
+    "FAIL": 0,
+    "SKIP": 0,
+    "XFAIL": 0
+  }
+}

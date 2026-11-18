@@ -1,0 +1,352 @@
+{
+  "implementation_commit": "f044e2c",
+  "release_tools_commit": "2df79bf",
+  "files": {
+    "candidate-source-2df79bf.tar.gz": {
+      "bytes": 3143523,
+      "sha256": "a0ca9206979c2e54a7e8cb341bf9c135a8cbce672458fb3769d281b83b729c3c"
+    },
+    "code-41d1e60-to-2df79bf.patch.gz": {
+      "bytes": 28718,
+      "sha256": "036744516852ea3b7ec5e4611b29d99611502f6f35cdfeef16d2ada9abe01bb0"
+    },
+    "evidence/ai-key-location.json": {
+      "bytes": 528,
+      "sha256": "d8be7497f5c4f3328a29077225a52459b275f21a0bad9c734c6df167e3f99e48"
+    },
+    "evidence/backend-code-digest.json": {
+      "bytes": 626,
+      "sha256": "ad72f4f9d52dda5dead072d61a5cfd91c5136982971173038348f4c23fd78fcb"
+    },
+    "evidence/browser/admin-framework-controls.png": {
+      "bytes": 180459,
+      "sha256": "56b3c7016da0d72d23a65c5c2839adeff8a3b08be3562ef95f0ebec9744a3b29"
+    },
+    "evidence/browser/analysis.png": {
+      "bytes": 140986,
+      "sha256": "881a2d4c01c35f12b72a3535f008a3821f2addaeec57d51ba12aaacb910205d1"
+    },
+    "evidence/browser/boq-fixture-pending.png": {
+      "bytes": 99423,
+      "sha256": "451302efe6c9931d9290764c1ce1308784a48b7737c354058d96b58460d6d2c7"
+    },
+    "evidence/browser/boq-upload-error.png": {
+      "bytes": 91915,
+      "sha256": "d39d6b77097dd3f31a1300e22b3da507733887d877af4ef9cec2923d0e3d49a7"
+    },
+    "evidence/browser/browser-attempt-history.json": {
+      "bytes": 8684,
+      "sha256": "100ba08ddd89993181d875e13e2e8a3bf11e13dba637cbd24b839a96ccea142e"
+    },
+    "evidence/browser/browser-results.json": {
+      "bytes": 11850,
+      "sha256": "2cd35d1e2f18dc617d868842fde0672e71369129674dbb7c754f9fd635244261"
+    },
+    "evidence/browser/contract-number.png": {
+      "bytes": 341960,
+      "sha256": "d48172b07705864e1eafe9e375aa6f03550efc3f63627411add72a5e4b13c68c"
+    },
+    "evidence/browser/direct-cloudflare-anonymous.png": {
+      "bytes": 21384,
+      "sha256": "de9044e6464386b3c75c9eb5c35c46f3a9236c2619dc2f6358067d87ad548045"
+    },
+    "evidence/browser/direct-tailnet-anonymous.png": {
+      "bytes": 226061,
+      "sha256": "ae574e6c7e42ecae96c3c3692613c441b34bbbefc391ad8e76a56b7592c20bdc"
+    },
+    "evidence/browser/employee-approved-boq-picker.png": {
+      "bytes": 88014,
+      "sha256": "0d5a46ce342aa52720e4258ccb183382ba626c2463ddd3546d700eb9dda68227"
+    },
+    "evidence/browser/employee-boq-import-saved.png": {
+      "bytes": 208195,
+      "sha256": "3ee7c4c483c24953e5c171cad7ac0260994b8fb109d618c99a8fa787b6852a1e"
+    },
+    "evidence/browser/employee-cost-indicators.png": {
+      "bytes": 183247,
+      "sha256": "980ce85484a16a429b15436f38d4efb494cfb216ed3669a62100173d19b789ba"
+    },
+    "evidence/browser/employee-evaluation-entry.png": {
+      "bytes": 80263,
+      "sha256": "8d7824154d0f25ec7a02e0e894aa7af84c97a4abad3aa92cc105d5e1b3c4563c"
+    },
+    "evidence/browser/employee-framework-controls.png": {
+      "bytes": 171848,
+      "sha256": "323dc88a366fcbc7d05b3f05ee8489fa0004db99430abaed8ca29e37c81a6ea4"
+    },
+    "evidence/browser/employee-home.png": {
+      "bytes": 180529,
+      "sha256": "3f07791508bb6e66d61cdaed31d623ffde5276bda0f3675f4a3750cd0fded17c"
+    },
+    "evidence/browser/employee-performance-saved.png": {
+      "bytes": 124478,
+      "sha256": "15196ff365c9c2955975b02d3be72cf2c0809bc4b9e55988c6196ce2d9b431bb"
+    },
+    "evidence/browser/employee-supplier-profile.png": {
+      "bytes": 249469,
+      "sha256": "99d398d0074593b6f1951b34e3e7ab537805965cb4e5830741147017496a0f77"
+    },
+    "evidence/browser/folder-A座装修改造.png": {
+      "bytes": 277267,
+      "sha256": "eccf396261cd58231d7719b20e92979a2ccabae64aa6265c1de836f4592b122f"
+    },
+    "evidence/browser/folder-卫生间.png": {
+      "bytes": 113833,
+      "sha256": "643b2836e7262f3d33fc52779a315dc2e7fe712fa8d2475d256b5867db56b47f"
+    },
+    "evidence/browser/framework.png": {
+      "bytes": 134240,
+      "sha256": "6654696b5fd398042af52c570fa7821cdb56a91770a99734e57eaaa70a315e7e"
+    },
+    "evidence/browser/home.png": {
+      "bytes": 177981,
+      "sha256": "90926f47649d77248493ec40d41c925a0ec2fa4a7788d38fdd067d8c4aca22f3"
+    },
+    "evidence/browser/isolated-approved-boq-export.xlsx": {
+      "bytes": 11912,
+      "sha256": "bc3df5fe6d85810a0618f6934bf394cc1a26201ccc1c13bb09729c210e02e5b1"
+    },
+    "evidence/browser/isolated-quote.xlsx": {
+      "bytes": 28006,
+      "sha256": "8b09e637c095790282edc1f8dd0ebfc8bc10be2f48a1c3952556302386bbd2da"
+    },
+    "evidence/browser/parity-reader-preview.png": {
+      "bytes": 640488,
+      "sha256": "86edae8dc79e5637a0cbba11b101edf377a99494478f9076548a6ca55b0a8920"
+    },
+    "evidence/browser/parity-reader.png": {
+      "bytes": 102351,
+      "sha256": "947b42feef932ea9de27c937e221f6ce28062bbbadcaf0b5a2bcd627a23313b9"
+    },
+    "evidence/browser/parity-restricted-preview.png": {
+      "bytes": 644826,
+      "sha256": "dbca2fd821e833e8707e2a85a5dbba002d7448311d50977afa8ca1acc67c5842"
+    },
+    "evidence/browser/parity-restricted.png": {
+      "bytes": 102503,
+      "sha256": "74229064755bc61446ccc6af3d02602a82bb679c00f8d259076565ed10ecb3b5"
+    },
+    "evidence/browser/password-after-relogin.png": {
+      "bytes": 68323,
+      "sha256": "7d8352ad0937be2daf6746855b6e3f18f5049001f80ac3b5518836db4624e0e0"
+    },
+    "evidence/browser/preview-excel.png": {
+      "bytes": 217312,
+      "sha256": "89aca1d00cb1ab0fe7d62ef03146b53c263768a2ffbcbea61bb1af2f2af36af4"
+    },
+    "evidence/browser/preview-pdf.png": {
+      "bytes": 205747,
+      "sha256": "d23932cb1531f3a378309fb271715c4ee41f45118f92a50caa53544fdc1ccae2"
+    },
+    "evidence/browser/preview-word.png": {
+      "bytes": 273600,
+      "sha256": "ef58bf92f8665851193d1124b1a51aef7e66f5c8255854dc0ba0499f7b78044a"
+    },
+    "evidence/browser/prices.png": {
+      "bytes": 795172,
+      "sha256": "8cf7bc6334ab62d3fdcb6af080794ce20035415bd82aff642211bbcec7df24fe"
+    },
+    "evidence/browser/quote-fees.png": {
+      "bytes": 604677,
+      "sha256": "ae4553cbc2fba3c8479246ed9ae234bca7cec57d583cb86c370435f3a5c55f35"
+    },
+    "evidence/browser/quote-saved.png": {
+      "bytes": 216768,
+      "sha256": "a5ceec8b41c2e58e7b3f53e376689b02a4180c37851257345c4e7cbe30d32f5c"
+    },
+    "evidence/browser/search-A座装修改造.png": {
+      "bytes": 1004220,
+      "sha256": "9e4ae5787fb94033b07e568f2d450da5054473232df4f7290160b4da2a0e29a9"
+    },
+    "evidence/browser/search-卫生间.png": {
+      "bytes": 1447377,
+      "sha256": "2d83c8fa460d7d4c9192ff5e65c4a079922500601e232c6e96c60d359ef44173"
+    },
+    "evidence/browser/suppliers.png": {
+      "bytes": 965087,
+      "sha256": "0bc25686ddb0d59029ad1b94e64ced3acfed250adc9913896b7c5de37c810ab4"
+    },
+    "evidence/browser/system.png": {
+      "bytes": 168413,
+      "sha256": "64f60c12bc81c88b7c6da98432f30a814627831b350907811319d14259560908"
+    },
+    "evidence/database-differences.json": {
+      "bytes": 1302,
+      "sha256": "3d5659489694b4ed9271e96cceae5729f0fcbfb3467b74da1913f2906947fa45"
+    },
+    "evidence/final-business.json": {
+      "bytes": 2555,
+      "sha256": "3cada0efa2b57370570bcacdd8f51da5011cdaf9918c3d7e86ef1a7eab5ff639"
+    },
+    "evidence/final-candidate-tests.log": {
+      "bytes": 2348,
+      "sha256": "350dc0107f09aa994d0c993e683b88bcf387fd89881af5834081a541a49fe63f"
+    },
+    "evidence/final-image-smoke/browser-results.json": {
+      "bytes": 893,
+      "sha256": "5be64269db4d4bb1450d4a8a0e8009a802fd321ba0c97d1edfd6784c44792cfd"
+    },
+    "evidence/final-image-smoke/parity-reader-preview.png": {
+      "bytes": 638974,
+      "sha256": "64c35a132833526701dfa11b2790b93eccab715ee97b93c3a006dab773acfca2"
+    },
+    "evidence/final-image-smoke/parity-reader.png": {
+      "bytes": 102276,
+      "sha256": "cb21cf19295fa3dd375e3e94766543171409e92009426e0dd0508e6d05e418ab"
+    },
+    "evidence/final-image-smoke/parity-restricted-preview.png": {
+      "bytes": 643670,
+      "sha256": "9e1fdb12b8c0dc9bacdc72c2f5716ece75fb5420996227ca3a42ccc4b76df788"
+    },
+    "evidence/final-image-smoke/parity-restricted.png": {
+      "bytes": 102423,
+      "sha256": "99774b0cae66de4a736d2466ae20928eb3dc0fc85a2f838811185b495f6b30af"
+    },
+    "evidence/final-image-smoke.log": {
+      "bytes": 489,
+      "sha256": "4272126671f58246ae0d99ffe7786bb41761deeacbc5421d109a115f97b86474"
+    },
+    "evidence/live-local-model.json": {
+      "bytes": 136,
+      "sha256": "44855502a102b56f57cd7c3ad8cc81219a630e4949b68a7de98f5f87803f0e3e"
+    },
+    "evidence/nas-live-database.json": {
+      "bytes": 10218,
+      "sha256": "892a7c4591a13b7e3e58d7f1f6c223c37a0c3b58dae95a2ca075f956b77de673"
+    },
+    "evidence/network-browser.json": {
+      "bytes": 403,
+      "sha256": "e2b32fd1a6b744c9b6c186d9cd3565d02ce62f7c368abe47eb917f3257b7c2d0"
+    },
+    "evidence/network-direct-ca.json": {
+      "bytes": 589,
+      "sha256": "34b9ab13c905905159e31aa0a964436d85c3037ebe82f2066e2a790266b4c3cb"
+    },
+    "evidence/network.json": {
+      "bytes": 1116,
+      "sha256": "0871cc768a3acd6e53c54bfbaf844efec29c9c1736e0f1216106e2a5d68f3a5f"
+    },
+    "evidence/parity-browser-supplement-v2.log": {
+      "bytes": 1897,
+      "sha256": "4ec1dfb8391d8fb7455a99e066fbef2bd5fb946d4f32f633625a4d5362813a0c"
+    },
+    "evidence/parity-browser-supplement-v3.log": {
+      "bytes": 1357,
+      "sha256": "a5beac46b42e44ef717478cd964f7b44b251d8069ce0ab0f948bc142a9857fc1"
+    },
+    "evidence/parity-browser-supplement.log": {
+      "bytes": 1369,
+      "sha256": "8a101a8c785d7aeaebf6cb4fbdc63d6393cfccefe1dc186a4a2c3a4650cdbfa7"
+    },
+    "evidence/parity-final-browser-f044e2c.log": {
+      "bytes": 3272,
+      "sha256": "c61b8567ad8451918c5e230900c791cdb256474491316aed87b3419e43fe68e2"
+    },
+    "evidence/parity-final-browser-roles.log": {
+      "bytes": 489,
+      "sha256": "4272126671f58246ae0d99ffe7786bb41761deeacbc5421d109a115f97b86474"
+    },
+    "evidence/parity-final-network.log": {
+      "bytes": 646,
+      "sha256": "2290adc0046f39b2a1e5c07b5ed48076c33b7a883bbab36fa28445b0d634ba4b"
+    },
+    "evidence/parity-final-recovery.log": {
+      "bytes": 462,
+      "sha256": "6b76df39eee6630fbde6621b1e9242bb6476dc015522d0bf51a4001a93c39942"
+    },
+    "evidence/parity-final-scopes.log": {
+      "bytes": 300,
+      "sha256": "a5519301d30fab96329cd4050229d86c669ad8c950527f3403b5b447877eac4c"
+    },
+    "evidence/planned-compose.nas-office.yml": {
+      "bytes": 1324,
+      "sha256": "ffc48ec100c10d9f649c25e634dcdea11730d667cb9bb45197849e38a9ec107a"
+    },
+    "evidence/post-recovery-check.json": {
+      "bytes": 427,
+      "sha256": "9c225450ae45b08909d4d306639ddad224b84e6b40efb90bb90102dc3551a574"
+    },
+    "evidence/quote-export-check.json": {
+      "bytes": 560,
+      "sha256": "688dd4ce1c9d3e927331b5a31d95d2c2e3b265506dea8e08b0922a25c537213d"
+    },
+    "evidence/real-data-probe.json": {
+      "bytes": 4914,
+      "sha256": "43b5e1bdb4bf10212effa4a5fdca315b8cad909b300c72bcf250b63974568abc"
+    },
+    "evidence/recovery-final.log": {
+      "bytes": 462,
+      "sha256": "6b76df39eee6630fbde6621b1e9242bb6476dc015522d0bf51a4001a93c39942"
+    },
+    "evidence/recovery.json": {
+      "bytes": 667,
+      "sha256": "b6cb935044ce08984fca284946f960af76d77b056979a801bfeec953dd7103b5"
+    },
+    "evidence/release-authorization-guards.json": {
+      "bytes": 427,
+      "sha256": "29e3df5ac48aaeb4b7bfd5aa8c126dcb85284f4eec43a2b4bdeb2827b93507ea"
+    },
+    "evidence/release-preflight.log": {
+      "bytes": 236,
+      "sha256": "9080eda5095698fabbc8b9a538e185c57c9202cbe59ee07f228348dc70d8cb81"
+    },
+    "evidence/release-receipt.json": {
+      "bytes": 1468,
+      "sha256": "fa51b1353b5c1154c83ca09aae073a7bd6a582b86a5e2880f650b174a4a430a4"
+    },
+    "evidence/release-tool-tests.log": {
+      "bytes": 172,
+      "sha256": "09b362aa5c860baf7b0b2481bd1df15757ae99019a9471eb9fddd98fe30e03d0"
+    },
+    "evidence/routes.csv": {
+      "bytes": 52815,
+      "sha256": "1464c41e4fa04e50c0775368e93b2f1ca32528eb66797f5b93ad57dbf8d5e9d1"
+    },
+    "evidence/source-comparison.json": {
+      "bytes": 3774,
+      "sha256": "d29d1518b4035502aaa4d226a40b4b108ce3fc0cbcca0b2f740efe1e27481bfd"
+    },
+    "evidence/source-package-templates.json": {
+      "bytes": 936,
+      "sha256": "43a4a548d096f7dfed3a4ce0100fca0120e49dbba3f914e6dc4d7cb69bf0c59c"
+    },
+    "evidence/test-results.json": {
+      "bytes": 640,
+      "sha256": "433dd6c6709723da79d932692018772db82034535100780efc19a0df1f878592"
+    },
+    "evidence/windows-database.json": {
+      "bytes": 12479,
+      "sha256": "a78fa4a3c3f79927d5132752ba8772be930a59a37d5397b7d8c236c226da6ace"
+    },
+    "evidence/windows-full-tests.log": {
+      "bytes": 2362,
+      "sha256": "05141933f932ceed89e847f4c9a550351712863f65426e43c4424378b8d9b04f"
+    },
+    "features-baseline-f45b79a.json": {
+      "bytes": 25668,
+      "sha256": "fd3f2e33ea3a374567e0a0552f94e3747573e29a6f4956d8477255f324032c00"
+    },
+    "features.csv": {
+      "bytes": 19956,
+      "sha256": "7e363f4b7d257bc88078b018283bc323503e38c6ef2414316e7e4120dd851100"
+    },
+    "features.json": {
+      "bytes": 33555,
+      "sha256": "b9089e3ef239a664981c7c8cc77d485bb861463dc4603b333495f9ce467f4eb7"
+    },
+    "summary.json": {
+      "bytes": 611,
+      "sha256": "80acdcc85daddc9d33ed30a4395886b3a12fde7f5578bbc6a36bc4897899fc57"
+    },
+    "Windows与NAS功能等价审计报告.md": {
+      "bytes": 36969,
+      "sha256": "f235b010a46ff0f652ccf47a5052152c33c9cfde2bfac82a0b00b10ba0f80365"
+    }
+  },
+  "excluded_payloads": [
+    "正式数据库",
+    "正式口令/密钥",
+    "业务原件"
+  ],
+  "included_spreadsheets": "原有5份仅含表头导入模板，以及明确标记隔离的测试导出"
+}

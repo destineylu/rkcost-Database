@@ -1,0 +1,8 @@
+{"name": "UI login nas-admin", "passed": true}
+{"name": "UI login parity-reader", "passed": true}
+{"name": "real PDF role isolation parity-reader", "passed": true}
+{"name": "real PDF role preview parity-reader", "passed": true}
+{"name": "UI login parity-restricted", "passed": true}
+{"name": "real PDF role isolation parity-restricted", "passed": true}
+{"name": "real PDF role preview parity-restricted", "passed": true}
+{"name": "real restricted PDF text denied", "passed": true}

@@ -1,0 +1,352 @@
+{
+  "quick_check": "ok",
+  "foreign_key_errors": 0,
+  "tables": {
+    "auth_group": {
+      "count": 0
+    },
+    "auth_group_permissions": {
+      "count": 0
+    },
+    "auth_user": {
+      "count": 14
+    },
+    "auth_user_groups": {
+      "count": 0
+    },
+    "auth_user_user_permissions": {
+      "count": 78
+    },
+    "core_assistantfeedback": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_assistantpreference": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_assistantturn": {
+      "count": 17,
+      "sha256": "40b832e6135839c354fce653cfc97148cd5ba92da33f47dccc86c0daa0511281"
+    },
+    "core_auditevent": {
+      "count": 1122
+    },
+    "core_businessaction": {
+      "count": 94,
+      "sha256": "03f6a84ec275acd9e79c3179eeae350e03c24b4498d2860a3bd3ada53f7dbd24"
+    },
+    "core_casecluster": {
+      "count": 5,
+      "sha256": "eb7b48dee64446fa2fe562296b9c8bb3569c484ff0d9339261752316cdcc9dac"
+    },
+    "core_catalogchange": {
+      "count": 61,
+      "sha256": "6030b6fa63a5e6d8f0f40fc3732363274a10d1da138780436a0d4cc2d9a0bedd"
+    },
+    "core_contractpricesubmission": {
+      "count": 2,
+      "sha256": "4f422bed4d12815562339f9af3764f204951614d4d48104d5c5e24b3864d1c5b"
+    },
+    "core_contractversion": {
+      "count": 5,
+      "sha256": "ef4d747ae599115982a2e44e4c9c9ab434e2cf4abfe181fb2b50817fc31cbaaf"
+    },
+    "core_costanalysisreport": {
+      "count": 36,
+      "sha256": "9d8d1fc60f093bd7f11bc2d30ca088b12f6bad2675c660825d66bb8acfe29dae"
+    },
+    "core_documentaccessrule": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_documentlinkrevision": {
+      "count": 165,
+      "sha256": "910cef3808dc35f3ae5ce1bbb259bdcd65874b779324883894d7fd5a3aa6219c"
+    },
+    "core_documentupload": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_evidence": {
+      "count": 21823,
+      "sha256": "f65b40948796485132f9e6f1ac71cc83188792c52fb7d2489bf396be46e71b1c"
+    },
+    "core_excelintegrationrun": {
+      "count": 1900,
+      "sha256": "b494ea8402e61f1f19e21a7f42fdd79ee00c4a5ca0e36a0adbc28b3f7d0f3be3"
+    },
+    "core_excelpriceintake": {
+      "count": 4282,
+      "sha256": "c9f8b3ea874fc637da562d8be65fd05305af0811cce61fd39f849be5b12dcf30"
+    },
+    "core_extractionsnapshot": {
+      "count": 53,
+      "sha256": "fdfafa47d58dfc9de89c87bf1a80086a7914eab094d0fb63305431af5e471024"
+    },
+    "core_frameworkcontroldecision": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_frameworkcontrolproposal": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_importbatch": {
+      "count": 46,
+      "sha256": "1927ff383336fe3af2d170684008e2e78b42ee01e7f80f18947ff318d4b37186"
+    },
+    "core_importitem": {
+      "count": 571,
+      "sha256": "a2bbb8b08aa302c1e5485f1444181e9c2568102dee2b68480aad091c0a353856"
+    },
+    "core_indicatorapplicabilitydecision": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_integrationreviewdecision": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_machinepriceintake": {
+      "count": 11601,
+      "sha256": "65be3106658a93eab147c26b1d9f9ba55462c26c106c6a32051708e407af942d"
+    },
+    "core_machinepricereleasebatch": {
+      "count": 339,
+      "sha256": "1bad54bfb67a0c124eca9406ddc8500d0a8d36ebcacc7fcc56ec9f7f9dea98a7"
+    },
+    "core_machinepricesourceplacement": {
+      "count": 66,
+      "sha256": "130c9be1a0a63e083762e2a6dbb240242d8e3015474010e2afb56dfb3ca4a706"
+    },
+    "core_nativeexcelpartialpriceevidence": {
+      "count": 14183,
+      "sha256": "c8d2044001191a063cad95c450f2f68df10b9840e9d70339c4db4270be0e89e1"
+    },
+    "core_nativeexcelpricecandidate": {
+      "count": 6960,
+      "sha256": "0e94388ad4f7704aefb3668f018c2150c5d7407ca57fa570c84e6cb3c4458846"
+    },
+    "core_nativeexcelpriceresolution": {
+      "count": 794,
+      "sha256": "343f203794ded49467aec980d29be16ed8cd5787b90ab177cb0fd6e51a1533ff"
+    },
+    "core_nativeexcelsource": {
+      "count": 1004,
+      "sha256": "4d885570fe77fc8c6afaf4c060fb5d7f36f474a0a6e93607e2b98ddc5989fb87"
+    },
+    "core_pricedraftrevision": {
+      "count": 76,
+      "sha256": "0ec8fc04450b3276d8cef0acd780ef76978823d00ab1383263a8783d6ec0f8aa"
+    },
+    "core_priceevidencerelation": {
+      "count": 19382,
+      "sha256": "7b4e013fb87156b559c8d57cd1bd3de4c2923f91f91d10a2e32cc0e59a4ec8cb"
+    },
+    "core_priceline": {
+      "count": 4,
+      "sha256": "0cab42048ff3d2d85feb1dd76de73078e25bd40f7e3a3f5e1096390a71f39fbc"
+    },
+    "core_pricepublication": {
+      "count": 2,
+      "sha256": "ea0c01dffd994d8d22db87fdd0bfbbae6bfcb98597779b189fd3554237e57346"
+    },
+    "core_pricerevision": {
+      "count": 4,
+      "sha256": "eac6be2854b657f9328a10046779f42b84cec66935fe4e7dd78903c7a7c9c611"
+    },
+    "core_pricerevision_supporting_evidence": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_requestsnapshot": {
+      "count": 67,
+      "sha256": "4513b5249c6960901829607ecf7598eb99945b1e078311926c728d6358ef3477"
+    },
+    "core_reviewdecision": {
+      "count": 4,
+      "sha256": "2bc79d828bec5bf942229000fcf551b9435549b43cb7adc768a81946b5e1b38e"
+    },
+    "core_ruleversion": {
+      "count": 4,
+      "sha256": "f48c8ab5dc47bdf8bf0379935213ebd1e1dc464d329221659d260b1ac353b538"
+    },
+    "core_scopezone": {
+      "count": 2,
+      "sha256": "a14cdec3b4a0d4961fb7c093c020d87e88726e997f17a9e8782344f51bcbc218"
+    },
+    "core_settlementdraft": {
+      "count": 6,
+      "sha256": "9df8d0d0c078f292e980fc4f5e7aa0994827717abcefde12cb54dadc146481c1"
+    },
+    "core_settlementindicatorcandidate": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_settlementline": {
+      "count": 15,
+      "sha256": "cfe4ff8937c4664ee31c3b29ba8b08d2d16f9c2bde03bf7a493fcac767a1e908"
+    },
+    "core_sourceasset": {
+      "count": 3642,
+      "sha256": "7038ed336caeb4bdc20db971b229a21d45593dcdca21bc20f7cc25120a478f90"
+    },
+    "core_sourcegrant": {
+      "count": 820,
+      "sha256": "d918ae4c6ee8123f4fad542f4306bac017918d337429a3a4b295b6ab473580a4"
+    },
+    "core_sourceoccurrence": {
+      "count": 5979,
+      "sha256": "a22330ad95392495664f90a443dc3d687f4ed4cad09b1f2b040aa4eda289984d"
+    },
+    "core_systemconfiguration": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core_t12request": {
+      "count": 2,
+      "sha256": "6386ac2fe156b85917237912b5506204889e7240556cf772bb92ae1379b9a249"
+    },
+    "core_t12requestrevision": {
+      "count": 4,
+      "sha256": "a5116b6f7150056f5f1d40623ad47c15194d81016bf0d373e48374d9d2cbe91c"
+    },
+    "core_workorder": {
+      "count": 52,
+      "sha256": "f4a99f6a5444505c0445a95ceb2bffac592f2f7719ce7d5b986583b098411083"
+    },
+    "quotation_feesample": {
+      "count": 100,
+      "sha256": "19e7b29c01c92aec96d3f2d78cb6d08df0a0464e7302cb351009b5d1e29a8a33"
+    },
+    "quotation_quotedraft": {
+      "count": 9,
+      "sha256": "68e7a6f8f5f95daeabc79472b5b79432cb071e2640b95478d8913a6983dfbc42"
+    },
+    "quotation_quoteline": {
+      "count": 57,
+      "sha256": "f7114e5d6806274f79bcf8059ad072a4da9f1774f13366cb62e58ccfd5ef56eb"
+    },
+    "suppliers_annualrating": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_businessmastercandidate": {
+      "count": 1866,
+      "sha256": "bfd3c7665d7da0f73dc01cfa6dd74ea3586a9d642dacdc04027e8c2a6cd33683"
+    },
+    "suppliers_businessmasterdecision": {
+      "count": 2,
+      "sha256": "2e5ee91929cd9527ae6b7e97fcac1c3048318746600858ffe7d2b49cb2f523e5"
+    },
+    "suppliers_contractadjustment": {
+      "count": 1,
+      "sha256": "c04066c3b949d5dd78a6392b2fbd5131af7f82f71b52a1e1cb6eb83f0d25586e"
+    },
+    "suppliers_contractperformance": {
+      "count": 1,
+      "sha256": "d393b9a9ddeb28cd072fba1bb3d4f05b6135d8d54ec1eb2b06843ecbea157cae"
+    },
+    "suppliers_historicalcontract": {
+      "count": 464,
+      "sha256": "f7dc48d4f424b4d2dbf8ceaa2055185cbc57182cd6f5594a8668cecf76664d40"
+    },
+    "suppliers_historicalcontract_candidates": {
+      "count": 1491,
+      "sha256": "ab474e8a765e4fa31992c0a8bd457b2eb90f4480b1947268d8c7e69e4b6627ee"
+    },
+    "suppliers_locationevidence": {
+      "count": 332,
+      "sha256": "21010bdde84664eac2addada5eb86c3df62006d07d4bd9e4b5ea80c77185bff0"
+    },
+    "suppliers_performanceevent": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_rectification": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplier": {
+      "count": 135,
+      "sha256": "8fcfd920ac937e279ed00683f02b496d89292972b898cc20f7c0ba0bd0d192d1"
+    },
+    "suppliers_supplieraccess": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplieradmission": {
+      "count": 2,
+      "sha256": "33aa418a655cc17ace471a9ee740d06557d970e5fecba4635ab9029db54f2cc0"
+    },
+    "suppliers_supplieradmission_categories": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplierappeal": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplierapproval": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplierapprovalaction": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplierapprovalstep": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_suppliercategory": {
+      "count": 18,
+      "sha256": "37e67b510512fef5bf55f8a765b3921ec146a1bc19853b541bf1f365eaa2c771"
+    },
+    "suppliers_supplierchangelog": {
+      "count": 496,
+      "sha256": "d26f93e85cf0c03d0485ac26e022caf3a477fb56e556abd619f831041fb2359d"
+    },
+    "suppliers_suppliercontract": {
+      "count": 4,
+      "sha256": "f653268cf9c661966d820fdfa00593b11e9cda718e23d45fc131dd7d60a79627"
+    },
+    "suppliers_supplierevaluation": {
+      "count": 1,
+      "sha256": "007e98d46e62aa0b333b26893b38400c78cde18c23b837012ff8c931cb1e86e0"
+    },
+    "suppliers_supplierinvitation": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "suppliers_supplierlicense": {
+      "count": 3,
+      "sha256": "b799165ac42b653500528abebeab55deda754f6b7e1fc6ec0bc3c1df262152bb"
+    },
+    "suppliers_supplierlicense_categories": {
+      "count": 3,
+      "sha256": "7091dec1345de7f301268ba033b0d25f1c1eb4c68e9f0a2d57884007ff420303"
+    },
+    "suppliers_supplierprofile": {
+      "count": 2,
+      "sha256": "e72989d20a2701919433962d0791b5a3528061fbac28f2c4b405c2f166be147c"
+    },
+    "suppliers_supplierproject": {
+      "count": 4,
+      "sha256": "f77a3cacb6c0de5c9c1a1320881f9f6d08501907aca5b4fe214dde4e9f5fb1e6"
+    },
+    "suppliers_supplierqualification": {
+      "count": 2,
+      "sha256": "50bd6f6d4ddb3d6622ba040ba9ac86ad94387afbefb901c01856e6d103682650"
+    },
+    "suppliers_supplierquotesource": {
+      "count": 2,
+      "sha256": "b7c0d64026af35b293ea57cf473ffecd0b3840b0e31b200b9cfbdfc1128c8ed8"
+    },
+    "suppliers_supplierstatuschange": {
+      "count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

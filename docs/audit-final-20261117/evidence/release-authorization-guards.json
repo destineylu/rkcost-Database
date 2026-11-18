@@ -1,0 +1,16 @@
+[
+  {
+    "action": "deploy",
+    "authorized_flag": false,
+    "denied": true,
+    "message": "Explicit online approval and acceptance of reviewed limitations are required",
+    "online_action_performed": false
+  },
+  {
+    "action": "rollback",
+    "authorized_flag": false,
+    "denied": true,
+    "message": "Explicit user approval is required for online rollback",
+    "online_action_performed": false
+  }
+]
