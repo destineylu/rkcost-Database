@@ -1,0 +1,33 @@
+{
+  "online_replacement_performed": true,
+  "database_migrations": false,
+  "candidate_image": "sha256:f1393099488abc739d197fa9bcc22658d09176b438ba60a63958df22a62ba7f6",
+  "rollback_image": "sha256:f55ee0785e1a838670620d113a9c039a92a2a6f1a4b595ddcaf9999fd5774c22",
+  "web_container": "9fbe5316f25817b59e9b11d18e73b09337048fabe3aba5cc04a0a1b609adc3bd",
+  "started_at": "2026-11-19T09:14:31.101573264Z",
+  "health": "healthy",
+  "release_compose_sha256": "d1439e5be2768751f86bc438c04d3059e0ed1b3f8d444a96a30eace6b294a85a",
+  "fresh_backup": "/volume1/docker/rongke-workbench/owner-trial-p0-20261119/cutover-20261119T091428Z/registry.sqlite3",
+  "fresh_backup_sha256": "6a13711953532649e18fb56dcda2e37679a51a4486eb5f80d67aefce53f61530",
+  "routes_before": {
+    "lan_status": 200,
+    "lan_login_form": true,
+    "tailnet_status": 200,
+    "tailnet_login_form": true,
+    "public_origin_unauthenticated_status": 403,
+    "public_edge_status": 302,
+    "public_access_redirect": true
+  },
+  "routes_after": {
+    "lan_status": 200,
+    "lan_login_form": true,
+    "tailnet_status": 200,
+    "tailnet_login_form": true,
+    "public_origin_unauthenticated_status": 403,
+    "public_edge_status": 302,
+    "public_access_redirect": true
+  },
+  "retained_container_ids_equal": true,
+  "owner_authenticated_public_smoke": "pending",
+  "online_rollback_performed": false
+}

@@ -1,0 +1,36 @@
+{
+  "role": "existing authorized administrator",
+  "reauthentication_forced": false,
+  "owner_session_verified": false,
+  "main_responses": [
+    {
+      "path": "/quotations/",
+      "status": 200,
+      "ttfb_ms": 1210
+    },
+    {
+      "path": "/framework/",
+      "status": 200,
+      "ttfb_ms": 598,
+      "elapsed_ms": 2640,
+      "navigation": "direct after menu automation timeout"
+    },
+    {
+      "path": "/suppliers/",
+      "status": 200,
+      "ttfb_ms": 1656,
+      "elapsed_ms": 5173
+    },
+    {
+      "path": "/contract-search/",
+      "status": 200,
+      "ttfb_ms": 3204,
+      "elapsed_ms": 5243
+    }
+  ],
+  "asset_encodings": {
+    "echarts": "gzip",
+    "china_map": "gzip"
+  },
+  "existing_session_cookie_seen_as": "Strict"
+}
