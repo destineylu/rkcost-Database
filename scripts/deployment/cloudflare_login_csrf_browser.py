@@ -1,4 +1,5 @@
 """Run with the project Python plus Playwright. Starts only an isolated TLS loopback."""
+import argparse
 import datetime
 import io
 import json
@@ -36,14 +37,15 @@ class Quiet(WSGIRequestHandler):
         pass
 
 
-def run():
+def run(legacy_strict=False, administrator=False):
     records = []
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         # Isolate the database before opening the first Django connection.
         settings.DATABASES['default']['NAME'] = str(root / 'browser.sqlite3')
         call_command('migrate', verbosity=0, interactive=False)
-        user = get_user_model().objects.create_user('browser-fixture', password='fixture-secret-only')
+        user = get_user_model().objects.create_user('browser-fixture', password='fixture-secret-only',
+                                                   is_superuser=administrator, is_staff=administrator)
         f = CloudflareAccessTests()
         f.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         f.setUp()
@@ -61,7 +63,8 @@ def run():
         received = []
         try:
             with patch.object(access, 'PUBLIC_HOST','localhost'), override_settings(
-                ALLOWED_HOSTS=['localhost'], MIDDLEWARE=STRICT_MIDDLEWARE, CSRF_COOKIE_NAME=COOKIE,
+                ALLOWED_HOSTS=['localhost', '127.0.0.1'], MIDDLEWARE=STRICT_MIDDLEWARE, CSRF_COOKIE_NAME=COOKIE,
+                SESSION_COOKIE_SAMESITE='Strict' if legacy_strict else 'Lax',
                 CSRF_COOKIE_SECURE=True, SESSION_COOKIE_SECURE=True, WORKBENCH_REFERRER_POLICY='same-origin',
                 CSRF_FAILURE_VIEW='backend.workbench.account_views.csrf_failure'):
                 app = get_wsgi_application()
@@ -69,6 +72,16 @@ def run():
                     path = env['PATH_INFO']
                     jar = SimpleCookie(env.get('HTTP_COOKIE',''))
                     env['wsgi.url_scheme'] = 'https'
+                    site = 'https://' + env['HTTP_HOST'].replace('127.0.0.1', 'localhost')
+                    if path == '/__fixture_access/other-site':
+                        target = site + '/__fixture_access/callback'
+                        start('200 OK', [('Content-Type', 'text/html')])
+                        return [f'<a href="{target}">Return to workbench</a>'.encode()]
+                    if path == '/__fixture_access/callback':
+                        token = f.token({'email':'newly-added@example.com', 'sub':'newly-added'})
+                        start('302 Found', [('Location', site+'/quotations/'),
+                            ('Set-Cookie', f'CF_Authorization={token}; Secure; HttpOnly; Path=/; SameSite=None')])
+                        return [b'']
                     if path.startswith('/__fixture_access/'):
                         subject = 'other' if path.endswith('/switch') else 'newly-added'
                         token = f.token({'email':subject+'@example.com','sub':subject,
@@ -85,7 +98,14 @@ def run():
                         submitted = parse_qs(raw.decode()).get('csrfmiddlewaretoken',[''])[0]
                         received.append({'cookie_returned':COOKIE in jar,
                             'token_matches': bool(COOKIE in jar and submitted and _does_token_match(submitted,jar[COOKIE].value))})
-                    return app(env,start)
+                    def record_status(status, headers, exc_info=None):
+                        if path in ('/quotations/', '/login/'):
+                            records.append({'event':'app-navigation', 'path':path,
+                                'status':int(status.split()[0]),
+                                'access_present':'CF_Authorization' in jar,
+                                'session_present':settings.SESSION_COOKIE_NAME in jar})
+                        return start(status, headers, exc_info)
+                    return app(env,record_status)
 
                 with make_server('127.0.0.1',0,edge,handler_class=Quiet) as server:
                     server.socket=tls.wrap_socket(server.socket,server_side=True)
@@ -97,7 +117,7 @@ def run():
                             ctx=browser.new_context(ignore_https_errors=True)
                             a,b=ctx.new_page(),ctx.new_page()
                             def ck():
-                                return next(c for c in ctx.cookies() if c['name']==COOKIE)
+                                return next(c for c in ctx.cookies([origin]) if c['name']==COOKIE)
                             def token(page):
                                 return page.locator('input[name=csrfmiddlewaretoken]').input_value()
                             def report(name,passed):
@@ -119,11 +139,43 @@ def run():
                             report('Django login rotated CSRF cookie',ck()['value']!=first['value'])
                             b.get_by_role('button',name='登录',exact=True).click()
                             report('old tab rejected with recovery link',received[-1]=={'cookie_returned':True,'token_matches':False} and b.get_by_text('重新打开登录页',exact=True).count()==1)
-                            c.goto(origin+'/__fixture_access/switch')
-                            report('different Access identity receives a fresh Django login form',c.locator('#id_username').count()==1 and _does_token_match(token(c),ck()['value']))
+                            c.goto(origin.replace('localhost', '127.0.0.1')+'/__fixture_access/other-site')
+                            started = len(records)
+                            c.get_by_role('link', name='Return to workbench').click()
+                            c.wait_for_load_state('load')
+                            quote = next(r for r in records[started:] if r.get('path')=='/quotations/')
+                            report('cross-site callback session cookie expected',
+                                   quote['access_present'] and quote['session_present'] == (not legacy_strict))
+                            if legacy_strict:
+                                report('legacy browser issues a Django login redirect', quote['status']==302)
+                            else:
+                                c.wait_for_url('**/quotations/')
+                                report('same Access identity returns directly to requested menu', quote['status']==200)
+                                if not administrator:
+                                    for path in ('/suppliers/', '/system/settings/'):
+                                        report('business permission still denied '+path,c.goto(origin+path).status==403)
+                                        report('valid session retained after 403 '+path,c.goto(origin+'/quotations/').status==200)
+                            # Start a same-site chain to test a genuine identity change independently.
+                            a.goto(origin+'/quotations/')
+                            a.goto(origin+'/__fixture_access/switch')
+                            a.locator('#id_username').wait_for(state='visible',timeout=5000)
+                            report('different Access identity receives a fresh Django login form',
+                                   records[-2]['status']==302 and records[-1]['status']==200
+                                   and not records[-1]['session_present'])
+                            a.fill('#id_username',user.username)
+                            a.fill('#id_password','fixture-secret-only')
+                            received_count = len(received)
+                            a.get_by_role('button',name='登录',exact=True).click()
+                            report('fresh form after identity change submits with matching CSRF',
+                                   len(received)==received_count+1
+                                   and received[-1]=={'cookie_returned':True,'token_matches':True}
+                                   and records[-1]['status']==302)
                             browser.close()
                     finally:
                         server.shutdown()
+        except Exception:
+            print(json.dumps({'checks':records},ensure_ascii=False))
+            raise
         finally:
             from django.db import connections
             connections.close_all()
@@ -132,4 +184,8 @@ def run():
 
 
 if __name__=='__main__':
-    run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--legacy-strict', action='store_true')
+    parser.add_argument('--administrator', action='store_true')
+    args = parser.parse_args()
+    run(args.legacy_strict, args.administrator)

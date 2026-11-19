@@ -1,5 +1,6 @@
 """Read-only discovery over authorized occurrences, never the server filesystem."""
 import ntpath
+from functools import lru_cache
 from urllib.parse import urlencode
 from django.http import Http404
 from django.urls import reverse
@@ -14,24 +15,24 @@ def folder_key(path):
     return salted_hmac('document-library-folder-v1', path.casefold()).hexdigest()
 
 
-def contract_labels(user, occurrences):
+def contract_labels(user, occurrences, canonical_path):
     """Only fully authorized contracts contribute searchable names/numbers."""
     from .document_business import allowed_contracts, contract_sources
-    visible = {o.pk for o in occurrences}
+    visible_ids = {o.pk for o in occurrences}
     labels = {}
     for contract in allowed_contracts(user, 'search'):
         label = ' · '.join(filter(None, [contract.business_number, contract.name]))
         if contract.supplier_contract_id:
             label += ' · ' + contract.supplier_contract.contract_number
         for occurrence in contract_sources(contract):
-            if occurrence.pk in visible:
+            if occurrence.pk in visible_ids:
                 labels.setdefault(occurrence.pk, []).append(label)
     # Historical contract identities also exist without a formal ContractVersion.
     # Join by path AND hash; every declared source must be search-authorized.
     from backend.suppliers.history import visible
-    by_identity = {(access.canonical_path(o.original_path), o.asset.sha256): o for o in occurrences}
+    by_identity = {(canonical_path(o.original_path), o.asset.sha256): o for o in occurrences}
     for row in visible(user).exclude(state__in=('excluded', 'income')):
-        matched = [by_identity.get((access.canonical_path(s.get('path', '')), s.get('sha256'))) for s in row.sources]
+        matched = [by_identity.get((canonical_path(s.get('path', '')), s.get('sha256'))) for s in row.sources]
         if not matched or any(o is None for o in matched):
             continue
         label = ' · '.join(filter(None, [row.code, str(row.facts.get('contract_number') or ''), row.title]))
@@ -49,8 +50,12 @@ def discover(request, policy):
     project = request.GET.get('project', '')
     selected = request.GET.get('folder', '')
     occurrences = list(policy.occurrences('search').order_by('original_path', 'pk'))
-    labels = contract_labels(request.user, occurrences)
-    metadata = {(access.canonical_path(r['path']), r['sha256']): r for r in ledger_rows(request.user)}
+    # These memoized values live only for the current authorized request.
+    canonical_path = lru_cache(maxsize=None)(access.canonical_path)
+    directory_key = lru_cache(maxsize=None)(folder_key)
+    labels = contract_labels(request.user, occurrences, canonical_path)
+    metadata = {(canonical_path(r['path']), r['sha256']): r
+                for r in ledger_rows(request.user)}
     projects, directories = {}, {}
     for item in occurrences:
         item.display_name = display.filename(item.original_path)
@@ -60,18 +65,21 @@ def discover(request, policy):
             projects[str(item.cluster_id)] = item.project_name
         item.contract_labels = labels.get(item.pk, [])
         item.library_kind = category(ntpath.splitext(item.display_name)[1])
-        item.library_status = describe(dict(metadata.get((access.canonical_path(item.original_path), item.asset.sha256), {})))
+        item.library_status = describe(dict(metadata.get((canonical_path(item.original_path), item.asset.sha256), {})))
         parts = item.display_folder.split('/') if item.display_folder else []
         item.library_ancestors = ['/'.join(parts[:n]) for n in range(1, len(parts)+1)]
-        for path in item.library_ancestors:
-            directories.setdefault(folder_key(path), path)
+        if selected:
+            for path in item.library_ancestors:
+                directories.setdefault(directory_key(path), path)
     if selected and selected not in directories:
         raise Http404('目录不存在或未获授权')
     current = directories.get(selected, '')
     params = {'q':query, 'kind':kind, 'state':state, 'project':project, 'folder':selected}
+    library_url = reverse('workbench:document_library')
+
     def url(**changes):
         values = {**params, **changes}
-        return reverse('workbench:document_library') + '?' + urlencode({k:v for k,v in values.items() if v})
+        return library_url + '?' + urlencode({k:v for k,v in values.items() if v})
     filtered = []
     for item in occurrences:
         if project and str(item.cluster_id) != project:
@@ -93,10 +101,11 @@ def discover(request, policy):
                     continue
             elif ntpath.dirname(path).replace('\\', '/') != current:
                 continue
-            key = folder_key(path)
-            entry = folders.setdefault(key, {'key':key, 'name':ntpath.basename(path), 'path':path,
-                'count':0, 'url':url(folder=key, q='')})
-            entry['count'] += 1
+            key = directory_key(path)
+            if key not in folders:
+                folders[key] = {'key':key, 'name':ntpath.basename(path), 'path':path,
+                                'count':0, 'url':url(folder=key, q='')}
+            folders[key]['count'] += 1
     files = []
     for item in filtered:
         text = ' '.join([item.display_name, item.display_folder, item.project_name, *item.contract_labels]).casefold()
@@ -111,11 +120,11 @@ def discover(request, policy):
     parts = current.split('/') if current else []
     for n in range(1, len(parts)+1):
         path = '/'.join(parts[:n])
-        breadcrumbs.append({'name':parts[n-1], 'url':url(folder=folder_key(path), q='')})
+        breadcrumbs.append({'name':parts[n-1], 'url':url(folder=directory_key(path), q='')})
     parent = '/'.join(parts[:-1])
     return {'q':query, 'kind':kind, 'state':state, 'project':project, 'folder':selected,
         'kinds':KINDS, 'states':STATES, 'projects':sorted(projects.items(), key=lambda p:p[1]),
         'folders':sorted(folders.values(), key=lambda f:f['path'].casefold()), 'files':files,
         'content_scope':filtered, 'current_folder':current, 'breadcrumbs':breadcrumbs,
-        'root_url':url(folder='', q=''), 'parent_url':url(folder=folder_key(parent) if parent else '', q='') if current else '',
+        'root_url':url(folder='', q=''), 'parent_url':url(folder=directory_key(parent) if parent else '', q='') if current else '',
         'page_query':url().split('?',1)[1]}

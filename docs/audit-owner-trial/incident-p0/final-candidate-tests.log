@@ -1,0 +1,17 @@
+Found 101 test(s).
+Creating test database for alias 'default'...
+System check identified no issues (0 silenced).
+access_origin_denied assertion_present=True
+access_origin_denied assertion_present=False
+access_origin_denied assertion_present=True
+..Forbidden (Origin checking failed - https://foreign.invalid does not match any trusted origins.): /login/
+Forbidden (CSRF cookie not set.): /login/
+.Forbidden (CSRF token from POST incorrect.): /login/
+..........................Forbidden (CSRF cookie not set.): /system/document-permissions/
+.............................................................access_origin_denied assertion_present=True
+...........
+----------------------------------------------------------------------
+Ran 101 tests in 25.717s
+
+OK
+Destroying test database for alias 'default'...

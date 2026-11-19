@@ -35,6 +35,9 @@ PDF_QUOTATION_WORK_PAUSED = True
 SESSION_COOKIE_NAME = 'rongke_nas_session'
 CSRF_COOKIE_NAME = 'rongke_nas_csrf'
 SESSION_COOKIE_SECURE = True
+# Access returns from a separate site in a top-level GET. Keep the existing
+# signed-in session across that navigation; cross-site POST still needs CSRF.
+SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 SECURE_SSL_REDIRECT = True
 SECURE_HSTS_SECONDS = 300

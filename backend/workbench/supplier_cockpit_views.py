@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from backend.suppliers import cockpit, geo, insight
@@ -171,6 +172,7 @@ def script(request):
 
 @require_GET
 @login_required
+@gzip_page
 def echarts(request):
     view_perm(request.user)
     return _file(STATIC / 'vendor' / 'echarts-5.6.0.min.js', 'text/javascript; charset=utf-8')
@@ -178,6 +180,7 @@ def echarts(request):
 
 @require_GET
 @login_required
+@gzip_page
 def geojson(request, name):
     view_perm(request.user)
     if name not in GEO_LAYERS:

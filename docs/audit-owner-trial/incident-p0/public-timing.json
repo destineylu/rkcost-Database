@@ -1,0 +1,49 @@
+{
+  "description": "Existing authenticated Chrome tab on owner-trial-20261118. Only known document routes, approved session cookie names and timing; no cookie values, credentials, or query strings.",
+  "rows": [
+    {
+      "path": "/",
+      "status": 200,
+      "ttfb_ms": 600,
+      "click_to_dom_ms": 2877
+    },
+    {
+      "path": "/quotations/",
+      "status": 200,
+      "ttfb_ms": 670,
+      "click_to_dom_ms": 2834
+    },
+    {
+      "path": "/framework/",
+      "status": 200,
+      "ttfb_ms": 986,
+      "click_to_dom_ms": 2930
+    },
+    {
+      "path": "/suppliers/",
+      "status": 200,
+      "ttfb_ms": 1152,
+      "click_to_dom_ms": 6869
+    },
+    {
+      "path": "/contract-search/",
+      "status": 200,
+      "ttfb_ms": 3096,
+      "click_to_dom_ms": 4638
+    }
+  ],
+  "auth_cookies_blocked_in_these_samples": false,
+  "navigation_redirects_in_these_samples": 0,
+  "lan_login_ttfb_ms": [
+    12.508,
+    47.779,
+    7.8
+  ],
+  "public_anonymous_access_redirect_ttfb_ms": [
+    2131.99,
+    1931.505,
+    2146.833
+  ],
+  "jwks_single_sample_total_ms": 2591,
+  "reporter_session_failure_observed": false
+}

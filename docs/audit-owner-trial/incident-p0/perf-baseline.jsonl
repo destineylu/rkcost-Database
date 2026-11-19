@@ -1,0 +1,9 @@
+{"path": "/", "http": [[200, 104.3, 104.4, 11389], [200, 61.7, 61.8, 11389], [200, 59.2, 59.2, 11389]], "app_ms": 661.4, "sql_count": 69, "sql_ms": 3.0}
+{"path": "/quotations/", "http": [[200, 12.2, 12.3, 8710], [200, 10.2, 10.3, 8710], [200, 8.5, 8.5, 8710]], "app_ms": 7.4, "sql_count": 9, "sql_ms": 0.0}
+{"path": "/framework/", "http": [[200, 60.4, 60.4, 12297], [200, 60.5, 60.6, 12297], [200, 58.0, 58.1, 12297]], "app_ms": 66.0, "sql_count": 77, "sql_ms": 2.0}
+{"path": "/suppliers/", "http": [[200, 33.6, 33.7, 24261], [200, 34.7, 34.8, 24261], [200, 48.7, 48.8, 24261]], "app_ms": 127.9, "sql_count": 43, "sql_ms": 4.0}
+{"path": "/contract-search/", "http": [[200, 2451.8, 2451.9, 31163], [200, 2410.1, 2410.2, 31163], [200, 2611.9, 2612.0, 31163]], "app_ms": 2522.8, "sql_count": 67, "sql_ms": 50.0}
+{"path": "/assistant/", "http": [[200, 16.5, 16.5, 12974], [200, 10.4, 10.5, 12974], [200, 13.5, 13.6, 12974]], "app_ms": 23.8, "sql_count": 11, "sql_ms": 0.0}
+{"path": "/system/settings/", "http": [[200, 17.4, 17.4, 14814], [200, 9.4, 9.5, 14814], [200, 9.0, 9.1, 14814]], "app_ms": 10.3, "sql_count": 10, "sql_ms": 0.0}
+{"asset": "/suppliers/cockpit/assets/echarts.js", "plain_bytes": 1034147, "accepted_gzip_bytes": 1034147, "encoding": null}
+{"asset": "/suppliers/cockpit/assets/geo/china.json", "plain_bytes": 1699809, "accepted_gzip_bytes": 1699809, "encoding": null}

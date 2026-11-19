@@ -1,5 +1,8 @@
 import re
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 from django.middleware.csrf import _does_token_match
 from django.test import Client, TestCase, override_settings
 from backend.settings_web_common import MIDDLEWARE
@@ -19,6 +22,7 @@ COOKIE = 'rongke_nas_csrf'
 
 @override_settings(MIDDLEWARE=STRICT_MIDDLEWARE, ALLOWED_HOSTS=[access.PUBLIC_HOST],
     CSRF_COOKIE_NAME=COOKIE, CSRF_COOKIE_SECURE=True, SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SAMESITE='Lax', CSRF_COOKIE_SAMESITE='Strict',
     CSRF_FAILURE_VIEW='backend.workbench.account_views.csrf_failure')
 class PublicLoginCsrfTests(TestCase):
     def setUp(self):
@@ -89,3 +93,42 @@ class PublicLoginCsrfTests(TestCase):
         self.assertEqual(self.get(switched).status_code,302)
         self.assertNotIn('_auth_user_id',self.client.session)
         self.assertEqual(self.get(switched).status_code,200)
+
+
+    def test_missing_or_expired_app_session_is_distinct_from_access_denial(self):
+        def menu(token):
+            return self.client.get('/quotations/', secure=True, HTTP_CF_ACCESS_JWT_ASSERTION=token)
+
+        with self.assertLogs('backend.workbench.nas_middleware', level='INFO') as missing:
+            response = menu(self.token)
+        self.assertEqual(response['Location'], '/login/?next=/quotations/')
+        self.assertIn('access_login_required session_cookie_present=False', missing.output[0])
+
+        response = self.submit(self.form_token(self.get()))
+        cookie = response.cookies[settings.SESSION_COOKIE_NAME]
+        self.assertEqual(cookie['samesite'], 'Lax')
+        self.assertTrue(cookie['secure'] and cookie['httponly'])
+        self.assertFalse(cookie['domain'])
+        self.assertEqual(response.cookies[COOKIE]['samesite'], 'Strict')
+
+        with self.assertLogs('backend.workbench.nas_middleware', level='WARNING') as denied:
+            response = menu('')
+        self.assertEqual(response.status_code, 403)
+        self.assertIn('access_origin_denied assertion_present=False', denied.output[0])
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
+        self.assertEqual(menu(self.token).status_code, 200)
+
+        Session.objects.filter(session_key=self.client.session.session_key).update(expire_date=timezone.now())
+        with self.assertLogs('backend.workbench.nas_middleware', level='INFO') as expired:
+            response = menu(self.token)
+        self.assertEqual(response['Location'], '/login/?next=/quotations/')
+        self.assertIn('access_login_required session_cookie_present=True', expired.output[0])
+
+    def test_business_403_does_not_log_out_a_public_user(self):
+        self.assertEqual(self.submit(self.form_token(self.get())).status_code, 302)
+        session_cookie = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        response = self.client.get('/suppliers/', secure=True, HTTP_CF_ACCESS_JWT_ASSERTION=self.token)
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, response.cookies)
+        self.assertEqual(self.client.cookies[settings.SESSION_COOKIE_NAME].value, session_cookie)
+        self.assertEqual(self.client.session['_auth_user_id'], str(self.user.pk))
