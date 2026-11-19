@@ -109,6 +109,16 @@ class LibraryParityTests(TestCase):
         self.assertEqual([o.pk for o in response.context['page']], [self.a.pk])
         self.assertNotContains(response, '影子')
 
+    def test_document_library_compact_search_keeps_all_filters(self):
+        response = self.get(q='卫生间', kind='pdf', project=str(self.project.pk))
+        self.assertContains(response, 'class="panel document-library-search"')
+        for control in ('library-q', 'library-kind', 'library-state', 'library-project'):
+            self.assertContains(response, 'id="' + control + '"')
+        self.assertContains(response, 'name="q" value="卫生间"')
+        self.assertContains(response, 'value="pdf" selected')
+        self.assertContains(response, 'type="submit">检索</button>')
+        self.assertContains(response, '登记及提取状态不代表业务批准')
+
     def test_filter_urls_preserve_values_and_escape_query(self):
         response = self.get(q='卫生间', kind='pdf', state='', project=str(self.project.pk))
         self.assertIn('kind=pdf', response.context['folders'][0]['url'])

@@ -1,12 +1,16 @@
 {% extends 'workbench/base.html' %}{% block title %}资料检索与文件库{% endblock %}{% block content %}
-<div class="page-heading"><div><h1>资料检索与文件库</h1><p>仅显示已授权资料。预览、下载、复制和AI读取分别授权。</p></div><a class="button" href="{% url 'workbench:document_uploads' %}">上传与审核</a>{% if permission_admin %}<a class="button" href="{% url 'workbench:document_manage' %}">用户与权限</a>{% endif %}</div>
-<form method="get" action="{% url 'workbench:document_library' %}" class="panel">
+<div class="page-heading"><div><h1>资料检索与文件库</h1><p id="library-search-hint">仅显示已授权资料；预览、下载、复制和AI读取分别授权。登记及提取状态不代表业务批准，未登记的文件须经上传审核后入库。</p></div><a class="button" href="{% url 'workbench:document_uploads' %}">上传与审核</a>{% if permission_admin %}<a class="button" href="{% url 'workbench:document_manage' %}">用户与权限</a>{% endif %}</div>
+<form method="get" action="{% url 'workbench:document_library' %}" class="panel document-library-search" aria-label="资料检索筛选" aria-describedby="library-search-hint">
 <input type="hidden" name="folder" value="{{ folder }}">
-<label>项目、合同编号、文件名、目录或正文内容<input name="q" value="{{ q }}" maxlength="150" placeholder="例如：A座装修改造、卫生间、合同编号"></label>
-<label>文件类型<select name="kind">{% for value,label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>资料状态<select name="state"><option value="">全部状态</option>{% for value,label,test in states %}{% if value != 'unregistered' %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></label>
-<label>关联项目<select name="project"><option value="">全部授权项目</option>{% for value,label in projects %}<option value="{{ value }}"{% if project == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<button class="button primary">检索</button><p class="small muted">登记及提取状态不代表业务批准。未登记的服务器文件须经上传审核后入库。</p></form>
+<label class="sr-only" for="library-q">项目、合同编号、文件名、目录或正文内容</label>
+<input id="library-q" name="q" value="{{ q }}" maxlength="150" placeholder="搜索项目、合同编号、文件名、目录或正文">
+<label class="sr-only" for="library-kind">文件类型</label>
+<select id="library-kind" name="kind">{% for value,label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<label class="sr-only" for="library-state">资料状态</label>
+<select id="library-state" name="state"><option value="">全部状态</option>{% for value,label,test in states %}{% if value != 'unregistered' %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+<label class="sr-only" for="library-project">关联项目</label>
+<select id="library-project" name="project"><option value="">全部授权项目</option>{% for value,label in projects %}<option value="{{ value }}"{% if project == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<button class="button primary" type="submit">检索</button></form>
 <nav class="panel" aria-label="资料目录"><a href="{{ root_url }}">全部授权资料</a>{% for crumb in breadcrumbs %} / <a href="{{ crumb.url }}">{{ crumb.name }}</a>{% endfor %}{% if parent_url %} · <a href="{{ parent_url }}">返回上级</a>{% endif %}</nav>
 {% if can_export %}<p><a class="button secondary" href="?{{ page_query }}&amp;export=xlsx">导出筛选台账</a></p>{% endif %}
 <section class="panel contract-folder-section" id="folder-results"><div class="result-head"><strong>{% if q %}文件夹命中{% else %}目录导航{% endif %} · {{ folders|length }} 项</strong><span class="small muted">文件数量仅统计符合筛选条件的授权资料（包含子目录）</span></div>
