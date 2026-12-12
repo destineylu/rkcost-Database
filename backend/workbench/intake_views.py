@@ -1,5 +1,6 @@
 """资料中心: one upload entry and one list of things that need a person."""
 import collections
+import re
 from django.db import transaction
 import uuid
 from django.db.models import Count
@@ -138,8 +139,21 @@ def master_problems(actor=None):
     groups = collections.defaultdict(list)
     for candidate in master_data.pending_candidates(actor):
         _, problem = master_data.auto_plan(candidate)
-        groups[(problem or '无冲突，可自动确认').split('：')[0]].append(candidate)
+        # "供应商名称有3个" and "有129个" are one reason for the person handling them.
+        groups[re.sub(r'有\d+个', '有多个', (problem or '无冲突，可自动确认').split('：')[0])].append(candidate)
     return sorted(({'reason': reason, 'count': len(items), 'examples': items[:8]} for reason, items in groups.items()), key=lambda g: -g['count'])
+
+
+def _example_names(sources, limit=6):
+    """Distinct file names of the newest problem files; folders make the line unreadable."""
+    names = []
+    for source in sources[:60]:
+        name = ((source.findings or {}).get('original_filename') or source.relative_path).replace('\\', '/').rsplit('/', 1)[-1]
+        if name not in names:
+            names.append(name)
+        if len(names) == limit:
+            break
+    return names
 
 
 @login_required
@@ -152,7 +166,7 @@ def pending(request):
     sources = native_sources(user).filter(parsing_state__in=list(PARSE_PROBLEMS)).order_by('-created_at')
     context = {
         'todos': my_todos(user, limit=50),
-        'parse_failures': sources.count(), 'parse_examples': list(sources[:8]),
+        'parse_failures': sources.count(), 'parse_examples': _example_names(sources),
         'amount_mismatches': NativeExcelPriceCandidate.objects.filter(source__in=native_sources(user),amount_check='MONEY_MISMATCH_REVIEW')
             .exclude(technical_resolution__disposition__in=['COST_ANALYSIS_NOT_BOQ', 'COLUMN_ALIGNED_ARITHMETIC']).count(),
         'can_master': user.has_perm('suppliers.review_business_master'),

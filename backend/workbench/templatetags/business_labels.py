@@ -1,6 +1,6 @@
 from django import template
 register=template.Library()
-LABELS={'draft':'草稿','proposed':'待独立确认','approved':'已批准并冻结','confirmed_as_version':'已形成批准版本','calculated':'已计算待复核','submitted':'已提交待核量','quantity_accepted':'工程量已独立确认','returned':'已退回补证','withdrawn':'已撤回','reviewed':'已复核待审批','superseded':'已由更正版本替代','legacy_unprocessed':'原待核草稿',
+LABELS={'draft':'草稿','proposed':'待独立确认','approved':'已批准并冻结','confirmed_as_version':'已形成批准版本','calculated':'已计算待审批','submitted':'已提交待核量','quantity_accepted':'工程量已独立确认','returned':'已退回补证','withdrawn':'已撤回','reviewed':'已复核待审批','superseded':'已由更正版本替代','legacy_unprocessed':'原待核草稿',
     'review_1':'第一人审核','review_2':'第二人审核','accept':'通过','reject':'退回','needs_evidence':'待补证','included':'已含税','excluded':'未含税','add':'按约定另计税费','contractor_supplied':'承包方供料','owner_supplied':'甲方供料','mixed':'混合供料','true':'是','false':'否',
     'ROUND_HALF_UP':'逐行及税费到分四舍五入','ROUND_HALF_EVEN':'逐行及税费到分银行家舍入',
     'schema':'规则格式版本','creator_id':'提议人编号','tax_mode':'税费方式','tax_rate':'另计税率百分数','measurement_basis':'计量规则','rounding':'舍入方式','rounding_scope':'舍入范围','rate_factor':'协议单价调整系数','fixed_adjustment':'每工单固定调整金额','scope':'适用范围','evidence_id':'原件依据编号','contract_sha256':'协议材料指纹','adjustment_basis':'费用与调整依据','EACH_LINE_CENTS_THEN_TAX_CENTS':'先逐行到分再汇总，税费另行到分'}

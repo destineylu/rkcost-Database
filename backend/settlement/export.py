@@ -3,7 +3,7 @@ import io
 from decimal import Decimal
 from .services import state,validate_settlement,chain_head,SETTLEMENT_SCHEMA
 
-LABELS={'calculated':'已计算待复核','reviewed':'已复核待审批','approved':'已批准并冻结','returned':'已退回','withdrawn':'已撤回','superseded':'已由更正版本替代'}
+LABELS={'calculated':'已计算待审批','reviewed':'已复核待审批','approved':'已批准并冻结','returned':'已退回','withdrawn':'已撤回','superseded':'已由更正版本替代'}
 
 def export_settlement(draft):
     from backend.workbench.templatetags.business_labels import business_state as zh

@@ -320,6 +320,35 @@ class FormalBusinessTests(TestCase):
         with self.assertRaises(ValidationError):formal.change_agreement_status(self.owner,self.agreement.pk,action='active',reason='已终止版本不能无新依据原地重新生效',expected_state='terminated',idempotency_key=uuid.uuid4())
 
 
+    def test_supplementary_rows_and_quantities_are_checked_in_one_pass(self):
+        work = self.repair_work(with_extra=True)
+        formal.transition_work(self.owner, work.pk, action='submitted', reason='填报人提交含协议外补充行的提报', idempotency_key=uuid.uuid4(), expected_state='draft')
+        self.first.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='review_work_quantity'))
+        formal.transition_work(self.first, work.pk, action='quantity_accepted', reason='一并核对补充行与工程量', idempotency_key=uuid.uuid4(), expected_state='submitted')
+        self.assertEqual(formal.state('work_order', work.pk), 'quantity_accepted')
+        self.assertEqual([a.action for a in formal.actions('work_order', work.pk)][-2:], ['supplement_approved', 'quantity_accepted'])
+        draft = formal.calculate(self.owner, work.pk, reason='按规则核算含协议外补充的结算', idempotency_key=uuid.uuid4())
+        with self.assertRaises(ValidationError):  # the person who checked the rows does not approve them
+            self.first.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='approve_settlement'))
+            formal.decide_settlement(self.first, draft.pk, action='approved', reason='审核人不得兼任审批', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
+        formal.decide_settlement(self.users['approver'], draft.pk, action='approved', reason='审批并冻结含协议外补充的结算', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
+        self.assertEqual(formal.state('settlement', draft.pk), 'approved')
+
+    def test_a_calculated_settlement_is_approved_without_a_second_review(self):
+        work = self.checked_work()
+        draft = formal.calculate(self.owner, work.pk, reason='根据已确认工程量与协议规则进行核算', idempotency_key=uuid.uuid4())
+        with self.assertRaises(ValidationError):  # the quantity checker does not approve what they checked
+            self.users['quantity'].user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='approve_settlement'))
+            formal.decide_settlement(self.users['quantity'], draft.pk, action='approved', reason='核量人不得审批', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
+        formal.decide_settlement(self.users['approver'], draft.pk, action='approved', reason='审批并冻结本次结算版本', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
+        self.assertEqual(formal.state('settlement', draft.pk), 'approved')
+
+    def test_the_approver_can_send_a_settlement_back(self):
+        work = self.checked_work()
+        draft = formal.calculate(self.owner, work.pk, reason='根据已确认工程量与协议规则进行核算', idempotency_key=uuid.uuid4())
+        formal.decide_settlement(self.users['approver'], draft.pk, action='returned', reason='税率口径与协议不符请补证', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
+        self.assertEqual(formal.state('settlement', draft.pk), 'returned')
+
     def test_self_review_and_skipped_steps_show_plain_chinese_refusal(self):
         work = self.checked_work()
         draft = formal.calculate(self.owner, work.pk, reason='根据已确认工程量与协议规则进行模拟核算', idempotency_key=uuid.uuid4())
@@ -413,9 +442,6 @@ class FormalBusinessTests(TestCase):
             formal.transition_work(self.owner, work.pk, action='supplement_approved', reason='本人不得额外审核', idempotency_key=uuid.uuid4(), expected_state='submitted')
         formal.transition_work(self.first, work.pk, action='supplement_approved', reason='独立核对协议无此项且报价有依据', idempotency_key=uuid.uuid4(), expected_state='submitted')
         self.assertEqual(formal.state('work_order', work.pk), 'supplement_approved')
-        self.first.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='review_work_quantity'))
-        with self.assertRaises(ValidationError):  # the same person cannot be extra reviewer and quantity reviewer
-            formal.transition_work(self.first, work.pk, action='quantity_accepted', reason='同一人不得兼任', idempotency_key=uuid.uuid4(), expected_state='supplement_approved')
         formal.transition_work(self.users['quantity'], work.pk, action='quantity_accepted', reason='独立核对工程量与附件一致', idempotency_key=uuid.uuid4(), expected_state='supplement_approved')
         draft = formal.calculate(self.owner, work.pk, reason='按规则核算含协议外补充的结算', idempotency_key=uuid.uuid4())
         flagged = [r for r in draft.snapshot['rows'] if r.get('supplementary')]
@@ -598,15 +624,16 @@ class FormalBusinessTests(TestCase):
         self.assertNotContains(form, 'name="grant_users"')
         self.assertNotContains(form, 'name="work_key"')
         self.assertContains(self.repair_post(client, grant_quantity=''), '请选择工程量核查人', status_code=400)
-        same = self.repair_post(client, grant_quantity=str(extra_person.pk), grant_review=str(extra_person.pk))
-        self.assertContains(same, '所选结算复核人没有本协议的相应权限', status_code=400)
+        extra_person.user_permissions.add(Permission.objects.get(content_type__app_label='core', codename='approve_settlement'))
+        same = self.repair_post(client, grant_quantity=str(extra_person.pk), grant_approve=str(extra_person.pk))
+        self.assertContains(same, '结算批准人须独立于工程量核查人及协议外补充审核人', status_code=400)
         self.assertEqual(WorkOrder.objects.count(), 0)
         ok = self.repair_post(client, grant_quantity=str(extra_person.pk))
         self.assertEqual(ok.status_code, 302)
         work = WorkOrder.objects.get()
         occurrence = Evidence.objects.get(pk=work.source_snapshot['lines'][0]['measurement_evidence_id']).occurrence
         people = set(SourceGrant.objects.filter(occurrence=occurrence).values_list('user__username', flat=True))
-        self.assertEqual(people, {'simulation-owner', 'second-checker', 'simulation-reviewer', 'simulation-approver'})
+        self.assertEqual(people, {'simulation-owner', 'second-checker', 'simulation-approver'})
 
     def test_simulation_page_offers_simulated_todos_entry(self):
         client = Client(); client.force_login(get_user_model().objects.get(pk=self.owner.pk))
@@ -656,12 +683,11 @@ class FormalBusinessTests(TestCase):
         self.assertTrue(AuditEvent.objects.get(entity_id=change.pk).payload['automatic_attachment'])
         self.assertFalse(SourceGrant.objects.get(user=filer, occurrence=self.agreement.primary_evidence.occurrence).can_review)
         self.assertEqual(set(SourceGrant.objects.filter(occurrence=occurrence).values_list('user__username', flat=True)),
-                         {'minimal-filer', 'simulation-quantity', 'simulation-reviewer', 'simulation-approver'})
+                         {'minimal-filer', 'simulation-quantity', 'simulation-approver'})
         formal.transition_work(filer, work.pk, action='submitted', reason='最小权限填报人提交工程量', idempotency_key=uuid.uuid4(), expected_state='draft')
         formal.transition_work(self.users['quantity'], work.pk, action='quantity_accepted', reason='独立核对工程量与附件一致', idempotency_key=uuid.uuid4(), expected_state='submitted')
         draft = formal.calculate(filer, work.pk, reason='按规则核算最小权限提报', idempotency_key=uuid.uuid4())
-        formal.decide_settlement(self.users['reviewer'], draft.pk, action='reviewed', reason='独立复核结算金额', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
-        formal.decide_settlement(self.users['approver'], draft.pk, action='approved', reason='批准并冻结本次结算版本', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='reviewed')
+        formal.decide_settlement(self.users['approver'], draft.pk, action='approved', reason='批准并冻结本次结算版本', snapshot_hash=draft.snapshot['snapshot_sha256'], idempotency_key=uuid.uuid4(), expected_state='calculated')
         self.assertEqual(formal.state('settlement', draft.pk), 'approved')
 
     def test_minimal_filer_keeps_no_general_source_or_catalog_rights(self):

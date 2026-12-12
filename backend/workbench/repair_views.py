@@ -36,8 +36,8 @@ logger = logging.getLogger('backend.workbench.repair')
 SUPPLEMENT_SLOTS = 3
 RETRY_DELAYS = (0.3, 0.8, 1.5)  # seconds between attempts; four attempts in total
 # (field, label, permission, always required). Every role later has to open the original, so each one needs a grant.
+# The program calculates the amount from reviewed inputs, so there is no separate settlement reviewer.
 ROLES = (('quantity', '工程量核查人', 'core.review_work_quantity', True),
-         ('review', '结算复核人', 'core.review_settlement', True),
          ('approve', '结算批准人', 'core.approve_settlement', True),
          ('extra', '协议外补充额外审核人', 'core.confirm_framework_terms', False))
 
@@ -90,8 +90,9 @@ def _chosen_grants(eligible, data, has_extra):
         if value not in {str(u.pk) for u in eligible[field]}:
             raise ValidationError(f'所选{label}没有本协议的相应权限')
         chosen[field] = int(value)
-    if len(set(chosen.values())) != len(chosen):
-        raise ValidationError('工程量核查、结算复核、结算批准及额外审核须由不同人员担任')
+    # The quantity checker may also check the supplementary rows in the same pass; the approver stays independent.
+    if chosen.get('approve') in {chosen.get('quantity'), chosen.get('extra')}:
+        raise ValidationError('结算批准人须独立于工程量核查人及协议外补充审核人')
     return chosen
 
 

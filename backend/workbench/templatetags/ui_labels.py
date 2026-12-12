@@ -60,7 +60,7 @@ def stage_label(value):
     label = STAGES.get(base)
     if label is None:
         return code
-    return label + ('（待核）' if pending else '')
+    return label
 
 
 @register.filter
@@ -75,7 +75,7 @@ def unknown_dash(value):
 
 
 CHECKS = {
-    'MONEY_MATCH': ('金额已复核', 'ok'), 'EXACT_MATCH': ('金额已复核', 'ok'),
+    'MONEY_MATCH': ('金额已核验', 'ok'), 'EXACT_MATCH': ('金额已核验', 'ok'),
     'DISPLAY_ROUNDING_ONLY': ('金额一致（显示舍入）', 'ok'),
     'CURRENT_UNIT_PRICE_ONLY': ('仅单价', 'info'), 'FRAMEWORK_COMPONENT_UNIT_RATE': ('框架协议组价单价', 'info'),
     'EXPLICIT_PRICE_MISSING_QTY_OR_AMOUNT': ('缺数量或合价', 'info'),

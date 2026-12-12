@@ -22,7 +22,7 @@ from backend.analysis.services import number
 from backend.ingestion.unified_prices import canonical_unit, unified_queryset
 
 KIND_LABELS = {'NATIVE': '原生Excel', 'PARTIAL': 'Excel单价证据', 'EXCEL': '第一批Excel', 'PDF': 'PDF识别', 'FORMAL': '已发布价格'}
-CHECK_LABELS = {'MONEY_MATCH': '金额已复核', 'MONEY_MISMATCH_REVIEW': '数量×单价与合价不符', 'MONEY_NOT_CHECKABLE': '缺数量或合价'}
+CHECK_LABELS = {'MONEY_MATCH': '金额已核验', 'MONEY_MISMATCH_REVIEW': '数量×单价与合价不符', 'MONEY_NOT_CHECKABLE': '缺数量或合价'}
 YEAR = re.compile(r'(?<!\d)(20\d{2})(?!\d)')
 MAX_ROWS = 40
 TEXT_LIMIT = 12000

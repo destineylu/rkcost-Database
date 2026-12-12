@@ -11,11 +11,11 @@ from backend.workbench.templatetags import ui_labels
 
 class LabelTests(TestCase):
     def test_stage_and_check_codes_become_plain_language(self):
-        self.assertEqual(ui_labels.stage_label('CONTRACT_ATTACHMENT_UNCONFIRMED'), '合同附件（待核）')
+        self.assertEqual(ui_labels.stage_label('CONTRACT_ATTACHMENT_UNCONFIRMED'), '合同附件')
         self.assertEqual(ui_labels.stage_label('SETTLEMENT'), '结算')
         self.assertEqual(ui_labels.stage_label(''), '阶段未知')
         self.assertEqual(ui_labels.stage_label('NEW_CODE'), 'NEW_CODE')
-        self.assertEqual(ui_labels.check_label('MONEY_MATCH'), '金额已复核')
+        self.assertEqual(ui_labels.check_label('MONEY_MATCH'), '金额已核验')
         self.assertEqual(ui_labels.check_level('MONEY_MISMATCH_REVIEW'), 'danger')
         self.assertEqual(ui_labels.check_label('MULTI_CONTEXT_RATE_COL_8'), '多口径单价')
         self.assertEqual(ui_labels.unknown_dash('UNKNOWN'), '—')

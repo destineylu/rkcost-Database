@@ -309,9 +309,14 @@ def transition_work(actor,work_id,*,action,reason,idempotency_key,expected_state
         if actor.pk==work.owner_id or present!='submitted':raise ValidationError('协议外补充额外审核需要不同于填报人的授权人员及已提交工单')
     elif action=='quantity_accepted':
         has_extra=bool(work.source_snapshot.get('supplementary'))
-        if actor.pk==work.owner_id or present!=('supplement_approved' if has_extra else 'submitted'):raise ValidationError('工程量审核需要不同于填报人的授权审核人及已提交工单；含协议外补充行的工单须先完成额外审核')
-        if has_extra and actor.pk==actions('work_order',work.pk).filter(action='supplement_approved').last().actor_id:raise ValidationError('协议外补充额外审核人不得同时作为工程量审核人')
+        # One reviewer who also holds the framework-terms permission checks the supplementary rows and the
+        # quantities in one pass; the work order is not handed to a second person to look at again.
+        combined=has_extra and present=='submitted' and actor.has_perm('core.confirm_framework_terms')
+        if actor.pk==work.owner_id or (present!=('supplement_approved' if has_extra else 'submitted') and not combined):raise ValidationError('工程量审核需要不同于填报人的授权审核人及已提交工单；含协议外补充行的工单须由有协议条款确认权限的审核人一并审核')
         normalize_lines(actor,work.agreement,RuleVersion.objects.get(pk=work.source_snapshot['rule_id']),work.source_snapshot['lines'],work.work_date) if work.source_snapshot['lines'] else None
+        if combined:
+            append(actor,'work_order',work,'supplement_approved',reason,{'work_sha256':work.source_snapshot['data_sha256'],'combined_with_quantity':True},uuid.uuid4(),expected_state=present)
+            present='supplement_approved'
     elif action=='returned':
         if actor.pk==work.owner_id or present not in ('submitted','supplement_approved','quantity_accepted'):raise ValidationError('只有独立审核人可退回已提交或已核量工单')
         if any(state('settlement',d.pk)=='approved' for d in work.settlementdraft_set.all()):raise ValidationError('已有批准结算，应建立更正工单，不撤销原批准事实')
@@ -394,6 +399,8 @@ def validate_current(actor,draft):
 def decide_settlement(actor,draft_id,*,action,reason,snapshot_hash,idempotency_key,expected_state):
     draft=SettlementDraft.objects.select_for_update().get(pk=draft_id);_lock_contract(draft.work_order.agreement)
     permission='core.approve_settlement' if action=='approved' else 'core.submit_work_order' if action=='withdrawn' else 'core.review_settlement'
+    # The approver is the one person who looks at a calculated settlement, so may also send it back.
+    if action=='returned' and fresh_actor(actor) and fresh_actor(actor).has_perm('core.approve_settlement'):permission='core.approve_settlement'
     actor=actor_for(actor,permission);require_access(actor,draft.work_order.agreement,permission)
     prior=BusinessAction.objects.filter(idempotency_key=idempotency_key).first()
     if prior:
@@ -410,11 +417,14 @@ def decide_settlement(actor,draft_id,*,action,reason,snapshot_hash,idempotency_k
         if head!='calculated' or actor.pk in (owner,quantity_event.actor_id):raise ValidationError('结算复核人需独立于填报人及工程量审核人')
         if extra_event and actor.pk==extra_event.actor_id:raise ValidationError('结算复核人需独立于协议外补充额外审核人')
     elif action=='approved':
-        reviewer=actions('settlement',draft.pk).filter(action='reviewed').last()
-        if head!='reviewed' or not reviewer or actor.pk in (owner,quantity_event.actor_id,reviewer.actor_id):raise ValidationError('审批人需独立于填报、工程量审核及结算复核人')
+        # The amount is the program's arithmetic on an independently accepted quantity, an approved rule and
+        # published unit prices, all of which were reviewed already; the approver signs it off directly.
+        # A draft reviewed under the former two-step flow keeps its reviewer out of the approval as well.
+        reviewer=actions('settlement',draft.pk).filter(action='reviewed').last() if head=='reviewed' else None
+        if head not in ('calculated','reviewed') or actor.pk in (owner,quantity_event.actor_id) or (reviewer and actor.pk==reviewer.actor_id):raise ValidationError('审批人需独立于填报人及工程量审核人')
         if extra_event and actor.pk==extra_event.actor_id:raise ValidationError('审批人需独立于协议外补充额外审核人')
-        review_actor=fresh_actor(reviewer.actor);quantity_actor=fresh_actor(quantity_event.actor)
-        if not review_actor or not review_actor.has_perm('core.review_settlement') or not quantity_actor or not quantity_actor.has_perm('core.review_work_quantity'):raise ValidationError('前置审核身份已失效')
+        quantity_actor=fresh_actor(quantity_event.actor)
+        if not quantity_actor or not quantity_actor.has_perm('core.review_work_quantity'):raise ValidationError('前置审核身份已失效')
     elif action=='returned':
         if head not in ('calculated','reviewed') or actor.pk==owner:raise ValidationError('独立复核人只能退回未批准结算')
     elif action=='withdrawn':

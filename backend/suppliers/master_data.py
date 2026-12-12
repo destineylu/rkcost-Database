@@ -98,6 +98,28 @@ AUTO_RULE='AUTO-MASTER-1'
 OWNER=re.compile('融科|联想')
 FRAGMENT=re.compile('鉴于|拟邀请|你方|我方|发包人|承包人|甲方|乙方|致：|致:')
 MIN_AMOUNT=Decimal('1000')
+# A bank in a contract is the payee's account bank, never the contractor.
+BANK=re.compile('银行')
+# Account numbers, seal marks and brackets glued to the front of a name by the text extraction.
+NAME_NOISE=re.compile(r'^(?:[\s\d:：、,，.;；()（）\[\]【】]|盖章)+')
+
+def clean_name(value):
+    return NAME_NOISE.sub('',value).strip()
+
+NOT_SUPPLIER='不是供应商：业主自身或付款银行，自动排除'
+
+def not_supplier(candidate):
+    """A supplier-name candidate that is the owner's own company or a bank: nobody needs to look at it."""
+    name=clean_name(candidate.payload.get('name') or candidate.title)
+    return candidate.kind=='supplier' and bool(OWNER.search(name) or BANK.search(name))
+
+def supplier_names(payload):
+    """Supplier names in the saved observations, cleaned, without the owner and banks; first-seen order."""
+    found={}
+    for value,item in values(payload,'supplier_names').items():
+        name=clean_name(value)
+        if name and not OWNER.search(name) and not BANK.search(name):found.setdefault(name,item)
+    return found
 
 def from_sheet(observation):
     return isinstance(observation,dict) and str(observation.get('method','')).startswith('NATIVE_')
@@ -120,11 +142,12 @@ def auto_plan(candidate):
     payload=candidate.payload;paths={s.get('path') for s in payload.get('sources') or []}
     if candidate.kind=='supplier':
         name=payload.get('name','').strip();supplier=Supplier.objects.filter(name=name).first()
+        if not_supplier(candidate):return None,NOT_SUPPLIER
         if not supplier:return None,'供应商身份需人工确认：资料里的名称可能是业主、租户或句子片段'
         source=next((o.get('source_path') for o in payload.get('observations') or [] if o.get('source_path') in paths),None)
         if not source:return None,'找不到名称所在的原文件'
         return {'supplier_name':name,'supplier_id':str(supplier.pk),'evidence_path':source,'evidence_reference':Path(source).name+' 中的供应商名称'},None
-    names={k:v for k,v in values(payload,'supplier_names').items() if not OWNER.search(k)}
+    names=supplier_names(payload)
     codes,dates=values(payload,'contract_codes'),values(payload,'dates')
     # A total in a quote sheet is often one part of the contract; only the contract text can give its amount.
     amounts=values({'amounts':[o for o in payload.get('amounts') or [] if not from_sheet(o)]},'amounts')
@@ -156,16 +179,51 @@ def auto_plan(candidate):
         if project:data['project_id']=str(project.pk)
     return data,None
 
+# Package prefix of the retired duplicate folder 融科\融科; its files are byte-identical copies of 融科2025-2026合同成本.
+RETIRED_COPY='\\融科\\融科::'
+
+def copy_key(candidate):
+    """Candidates built from exactly the same files are one contract package; a supplier is one name."""
+    if candidate.kind=='supplier':return ('supplier',(candidate.payload.get('name') or candidate.title).strip())
+    shas=frozenset(s.get('sha256') for s in candidate.payload.get('sources') or [] if isinstance(s,dict) and s.get('sha256'))
+    return ('contract',shas) if shas else ('candidate',candidate.pk)
+
+def settled_copies():
+    """Ids of undecided candidates that need nobody: a copy was already handled, or another copy stands for them."""
+    groups={}
+    handled=set(BusinessMasterDecision.objects.values_list('candidate_id',flat=True))
+    handled|=set(BusinessMasterCandidate.objects.filter(historical_contracts__decided_by__isnull=False).values_list('pk',flat=True))
+    for candidate in BusinessMasterCandidate.objects.only('id','kind','title','payload','created_at'):
+        groups.setdefault(copy_key(candidate),[]).append(candidate)
+    hidden=set()
+    for members in groups.values():
+        if len(members)<2:continue
+        if any(m.pk in handled for m in members):
+            # Reviewed once is reviewed for every copy of the same files.
+            hidden.update(m.pk for m in members if m.pk not in handled)
+            continue
+        keep=min(members,key=lambda m:(RETIRED_COPY in m.payload.get('package',''),m.created_at,str(m.pk)))
+        hidden.update(m.pk for m in members if m.pk!=keep.pk)
+    return hidden
+
 def pending_candidates(actor=None):
-    # A candidate whose historical contract a person already confirmed or excluded (as a whole) is not pending.
+    # A candidate whose historical contract a person already confirmed or excluded (as a whole) is not pending,
+    # and neither is a copy of a package that was handled or is listed once already.
     from backend.workbench.pending_scope import candidates,actor_now
-    return candidates(actor or actor_now(),BusinessMasterCandidate.objects.filter(decisions__isnull=True).exclude(historical_contracts__decided_by__isnull=False).order_by('kind','title'))
+    return candidates(actor or actor_now(),BusinessMasterCandidate.objects.filter(decisions__isnull=True).exclude(historical_contracts__decided_by__isnull=False)
+                      .exclude(pk__in=settled_copies()).order_by('kind','title'))
 
 def auto_confirm(actor):
     """Confirms every pending candidate whose facts are unambiguous; returns (confirmed, problems by candidate id)."""
     actor=require(actor);confirmed=0;problems={}
     # Contracts first: a supplier named by a confirmed contract can then be matched by its exact name.
     for candidate in sorted(pending_candidates(actor),key=lambda c:c.kind!='contract'):
+        if not_supplier(candidate):
+            try:
+                decide(actor,candidate.pk,outcome='returned',data={},expected_decision='',idempotency_key=uuid.uuid4(),
+                       reason='自动排除：名称是业主自身或付款银行，不是供应商（'+AUTO_RULE+'）')
+                continue
+            except (ValidationError,ObjectDoesNotExist):pass
         data,problem=auto_plan(candidate)
         if problem:problems[candidate.pk]=problem;continue
         data['auto_rule']=AUTO_RULE
@@ -185,15 +243,15 @@ def scaled_amount(observation):
 def propose(candidate):
     """The most likely value of each contract fact from the saved observations, for a person to check."""
     payload=candidate.payload
-    def ranked(key,keep):
+    def ranked(key,keep,clean=str.strip):
         counts=Counter()
         for o in payload.get(key) or []:
-            value=str(o.get('value') if isinstance(o,dict) else o).strip()
+            value=clean(str(o.get('value') if isinstance(o,dict) else o))
             if value and keep(value):
                 # Text read from a saved document counts more than a file-name or binary hint.
                 counts[value]+=1 if isinstance(o,dict) and 'UNVERIFIED' in str(o.get('method','')) else 2
         return [v for v,_ in counts.most_common()]
-    names=ranked('supplier_names',lambda v:not OWNER.search(v) and not FRAGMENT.search(v) and 4<=len(v)<=60)
+    names=ranked('supplier_names',lambda v:not OWNER.search(v) and not BANK.search(v) and not FRAGMENT.search(v) and 4<=len(v)<=60,clean_name)
     codes=ranked('contract_codes',lambda v:True)
     codes=[c for c in codes if c in candidate.title]+[c for c in codes if c not in candidate.title]
     if not codes:
@@ -216,6 +274,7 @@ def propose(candidate):
             'signed_date':dates[0].isoformat() if dates else '','title':candidate.title[:250],
             'project_name':(payload.get('package','').split('::')[-1] or candidate.title)[:250],'evidence_path':evidence,
             'amount_basis':'' if amount is None else ('报价表合计，需核对是否为合同总价' if amount in sheet_only else '合同正文'),
+            'folder':payload.get('package','').split('::')[-1].rpartition('/')[0],
             'other_suppliers':names[1:4],'other_amounts':[format(a.normalize(),'f') for a,_ in amounts.most_common(4)[1:]],'files':paths[:6]}
     result['complete']=all(result[k] for k in ('supplier_name','contract_number','amount','signed_date','evidence_path'))
     return result

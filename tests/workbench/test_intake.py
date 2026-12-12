@@ -67,7 +67,10 @@ class AutoConfirmTests(TestCase):
         self.assertEqual((contract.base_amount, contract.supplier.name, str(contract.signed_date)), (Decimal('38160'), '北京京海鼎峰康体设备开发有限公司', '2025-08-01'))
         self.assertEqual(item.decisions.get().data['auto_rule'], master_data.AUTO_RULE)
         self.assertEqual(supplier_name.decisions.get().supplier_id, contract.supplier_id)
-        self.assertIn(owner_name.pk, problems)
+        # The owner's own company is set aside automatically, with an audited reason, instead of waiting for a person.
+        self.assertNotIn(owner_name.pk, problems)
+        self.assertEqual(owner_name.decisions.get().outcome, 'returned')
+        self.assertIn(master_data.AUTO_RULE, owner_name.decisions.get().reason)
         self.assertEqual(AuditEvent.objects.filter(operation='business.master.confirmed').count(), 2)
         self.assertFalse(AuditEvent.objects.filter(operation='business.master.confirmed', payload__price_approval=True).exists())
 
@@ -111,6 +114,47 @@ class AutoConfirmTests(TestCase):
         with self.assertRaises(Exception):
             master_data.auto_confirm(other)
         self.assertFalse(Supplier.objects.exists())
+
+
+def package_copy(root, sha='a' * 64, title='012 A座5层装修恢复'):
+    path = root + r'\装修恢复\012\报价.xls'
+    payload = {'package': root + '::装修恢复/012', 'title': title, 'sources': [{'path': path, 'sha256': sha}]}
+    return BusinessMasterCandidate.objects.create(kind='contract', title=title, source_key=canonical_digest(['copy', root, sha]),
+                                                  payload=payload, snapshot_sha256=canonical_digest(payload))
+
+
+@override_settings(WORKBENCH_MODE='registry')
+class DuplicateCopyTests(TestCase):
+    """The same files read from two folders are one package: listed once, handled once."""
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('copy-reviewer', password='fixture-only')
+        self.user.user_permissions.add(Permission.objects.get(codename='review_business_master'))
+        self.retired = package_copy(r'D:\程序\database\融科\融科')
+        self.kept = package_copy(r'D:\程序\database\融科\融科2025-2026合同成本')
+
+    def test_a_package_read_twice_is_listed_once_from_the_kept_folder(self):
+        self.assertEqual(list(master_data.pending_candidates(self.user)), [self.kept])
+
+    def test_handling_one_copy_settles_every_copy(self):
+        master_data.return_checked(self.user, self.retired.pk, '不是合同资料')
+        self.assertFalse(master_data.pending_candidates(self.user).exists())
+
+    def test_different_files_with_the_same_name_stay_separate(self):
+        other = package_copy(r'D:\程序\database\融科\融科2025-2026合同成本', sha='b' * 64)
+        self.assertEqual(set(master_data.pending_candidates(self.user)), {self.kept, other})
+
+    def test_banks_and_account_numbers_are_not_proposed_as_the_supplier(self):
+        item = candidate(title='隔油池维保', supplier_names=['中国工商银行股份有限公司', '1453515548005北京欧力乐环保科技有限公司'])
+        proposal = master_data.propose(item)
+        self.assertEqual(proposal['supplier_name'], '北京欧力乐环保科技有限公司')
+        self.assertEqual(proposal['other_suppliers'], [])
+
+    def test_reasons_with_different_counts_form_one_group(self):
+        from backend.workbench.intake_views import master_problems
+        candidate(title='三家供应商', supplier_names=['北京甲建设有限公司', '北京乙建设有限公司', '北京丙建设有限公司'])
+        candidate(title='两家供应商', supplier_names=['北京甲建设有限公司', '北京乙建设有限公司'])
+        reasons = {g['reason']: g['count'] for g in master_problems(self.user)}
+        self.assertEqual(reasons.get('供应商名称有多个，需人工选定'), 2)
 
 
 @override_settings(WORKBENCH_MODE='registry')

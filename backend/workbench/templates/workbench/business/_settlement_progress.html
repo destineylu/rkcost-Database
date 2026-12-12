@@ -1,9 +1,8 @@
 {# stage: work state or settlement state; kind: 'work' | 'settlement'; extra: true when the order has supplementary lines #}
-<div class="stepper {% if extra %}steps-6{% else %}steps-5{% endif %} progress-{{ kind }}">
+<div class="stepper {% if extra %}steps-5{% else %}steps-4{% endif %} progress-{{ kind }}">
 <div class="{% if kind == 'settlement' or stage == 'submitted' or stage == 'supplement_approved' or stage == 'quantity_accepted' %}step-done{% elif stage == 'draft' or stage == 'returned' %}step-now{% endif %}"><span class="step-no">1</span><strong>工单与完工量</strong><p>录入实际完工工程量</p></div>
-{% if extra %}<div class="{% if kind == 'settlement' or stage == 'supplement_approved' or stage == 'quantity_accepted' %}step-done{% elif stage == 'submitted' %}step-now{% endif %}"><span class="step-no">2</span><strong>协议外补充审核</strong><p>额外审核人确认补充行</p></div>{% endif %}
+{% if extra %}<div class="{% if kind == 'settlement' or stage == 'supplement_approved' or stage == 'quantity_accepted' %}step-done{% elif stage == 'submitted' %}step-now{% endif %}"><span class="step-no">2</span><strong>协议外补充审核</strong><p>可与工程量审核一并完成</p></div>{% endif %}
 <div class="{% if kind == 'settlement' or stage == 'quantity_accepted' %}step-done{% elif extra and stage == 'supplement_approved' %}step-now{% elif not extra and stage == 'submitted' %}step-now{% endif %}"><span class="step-no">{% if extra %}3{% else %}2{% endif %}</span><strong>工程量审核</strong><p>独立确认完工量</p></div>
 <div class="{% if kind == 'settlement' %}step-done{% elif stage == 'quantity_accepted' %}step-now{% endif %}"><span class="step-no">{% if extra %}4{% else %}3{% endif %}</span><strong>自动计价</strong><p>协议单价 × 完工量</p></div>
-<div class="{% if kind == 'settlement' and stage == 'reviewed' or stage == 'approved' %}step-done{% elif kind == 'settlement' and stage == 'calculated' %}step-now{% endif %}"><span class="step-no">{% if extra %}5{% else %}4{% endif %}</span><strong>结算复核</strong><p>独立复核金额与依据</p></div>
-<div class="{% if stage == 'approved' %}step-done{% elif kind == 'settlement' and stage == 'reviewed' %}step-now{% endif %}"><span class="step-no">{% if extra %}6{% else %}5{% endif %}</span><strong>批准归档</strong><p>冻结版本，生成结算单</p></div>
+<div class="{% if stage == 'approved' %}step-done{% elif kind == 'settlement' %}step-now{% endif %}"><span class="step-no">{% if extra %}5{% else %}4{% endif %}</span><strong>审批归档</strong><p>审批人一次签批，冻结结算单</p></div>
 </div>

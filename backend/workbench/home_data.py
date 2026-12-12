@@ -74,10 +74,8 @@ def my_todos(user, include_simulated=False, limit=6):
             continue
         state = settlement.state('settlement', draft.pk)
         owner_id = draft.work_order.owner_id
-        if state == 'calculated' and user.has_perm('core.review_settlement') and owner_id != user.pk:
-            todos.append({'title': f'结算 {draft.work_order.key}', 'what': '待独立复核', 'action': '去复核', 'url_name': 'workbench:business_settlement', 'arg': draft.pk, 'when': draft.created_at})
-        elif state == 'reviewed' and user.has_perm('core.approve_settlement') and owner_id != user.pk:
-            todos.append({'title': f'结算 {draft.work_order.key}', 'what': '已复核，待批准冻结', 'action': '去批准', 'url_name': 'workbench:business_settlement', 'arg': draft.pk, 'when': draft.created_at})
+        if state in ('calculated', 'reviewed') and user.has_perm('core.approve_settlement') and owner_id != user.pk:
+            todos.append({'title': f'结算 {draft.work_order.key}', 'what': '已计算，待审批冻结', 'action': '去审批', 'url_name': 'workbench:business_settlement', 'arg': draft.pk, 'when': draft.created_at})
     todos.sort(key=lambda t: t['when'], reverse=True)
     return todos[:limit]
 

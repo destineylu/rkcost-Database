@@ -1,5 +1,5 @@
 {% extends 'workbench/base.html' %}{% load business_labels %}{% block title %}框架协议结算{% endblock %}{% block breadcrumb %}协议与结算{% endblock %}{% block content %}
-<div class="page-heading"><div><h1>框架协议结算</h1><p>协议单价 → 工单 → 完工计量 → 自动计价 → 独立复核 → 批准归档。协议单价中的组价基数不作为完工工程量。</p></div>
+<div class="page-heading"><div><h1>框架协议结算</h1><p>协议单价 → 工单 → 完工计量 → 自动计价 → 审批归档。已核定的工程量和已发布的单价不再重复复核。协议单价中的组价基数不作为完工工程量。</p></div>
 <div class="actions"><a class="button secondary" href="{% url 'workbench:framework_agreements' %}">协议资料台账</a>{% if perms.core.confirm_contract_authority %}<a class="button primary" href="{% url 'workbench:business_authority_new' %}">＋ 登记协议版本</a>{% endif %}</div></div>
 
 {% if next_step %}<div class="notice neutral next-step"><p><strong>下一步：</strong>{{ next_step.text }}</p>{% if next_step.url_name %}{% if next_step.arg %}<a class="button primary compact" href="{% url next_step.url_name next_step.arg %}">{{ next_step.button }}</a>{% else %}<a class="button primary compact" href="{% url next_step.url_name %}">{{ next_step.button }}</a>{% endif %}{% endif %}</div>{% endif %}
@@ -18,8 +18,8 @@
 {% else %}
 <div class="step-unavailable"><span class="step-no">4</span><strong>工单与计量</strong><span class="step-count">{{ stages.works }}</span><p>需先完成协议准备及授权</p></div>
 {% endif %}
-<a class="step-link" href="{% url 'workbench:framework_summary' %}"><span class="step-no">5</span><strong>结算复核</strong><span class="step-count">{{ stages.drafts }}</span><p>自动计价、独立复核</p><span class="step-action">查看结算汇总 →</span></a>
-<a class="step-link {% if stages.approved %}step-done{% endif %}" href="{% url 'workbench:framework_summary' %}"><span class="step-no">6</span><strong>批准归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p><span class="step-action">查看归档汇总 →</span></a>
+<a class="step-link" href="{% url 'workbench:framework_summary' %}"><span class="step-no">5</span><strong>自动计价</strong><span class="step-count">{{ stages.drafts }}</span><p>程序按规则计算，待审批</p><span class="step-action">查看结算汇总 →</span></a>
+<a class="step-link {% if stages.approved %}step-done{% endif %}" href="{% url 'workbench:framework_summary' %}"><span class="step-no">6</span><strong>审批归档</strong><span class="step-count">{{ stages.approved }}</span><p>真实批准结算金额 {{ summary.total }}</p><span class="step-action">查看归档汇总 →</span></a>
 </nav>
 
 <div class="grid-2">

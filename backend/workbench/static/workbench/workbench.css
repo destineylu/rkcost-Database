@@ -627,7 +627,7 @@ tfoot th,tfoot td{background:var(--surface-2);color:var(--ink);font-weight:600;b
 .quote-excel-table td:last-child{min-width:135px}
 .quote-excel-table .button{margin-top:7px}
 .quote-excel-reference-form .quote-excel-ack{background:var(--blue-50)}
-.price-table{min-width:1150px}.price-table td.name-cell{min-width:240px;max-width:360px}.price-table .check-col,.price-table td:has(>input[name=selection]){width:44px}.price-table td.source-cell{max-width:260px}
+.price-table{min-width:1040px}.price-table td.name-cell{min-width:220px;max-width:340px}.price-table .check-col,.price-table td:has(>input[name=selection]){width:44px}.price-table td.source-cell{max-width:260px}
 .source-cell span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .quote-mode a{font-weight:700}
 .supplier-layout{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}

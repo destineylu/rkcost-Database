@@ -249,8 +249,9 @@ class PriceSearchTests(PriceFixture):
     def test_unapproved_rows_are_shown_and_labelled_with_source_position(self):
         self.price(self.second, '拆除地面')
         html = self.search(q='拆除 地面').content.decode()
-        self.assertIn('人工参考，未批准', html);self.assertIn('第二批原生Excel', html)
-        self.assertIn('清单 · 第2行', html);self.assertIn('金额已复核', html)
+        self.assertIn('历史原件价', html);self.assertIn('第二批原生Excel', html)
+        self.assertIn('清单 · 第2行', html);self.assertIn('金额已核验', html)
+        self.assertNotIn('人工参考，未批准', html);self.assertNotIn('（待核）', html)
         self.assertIn('B座拆除报价.xlsx', html)
 
     def test_row_that_cannot_be_priced_stays_visible_without_a_selector(self):
